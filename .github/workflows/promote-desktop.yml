@@ -34,7 +34,11 @@ jobs:
           set -euo pipefail
           version="$(tr -d '\r\n' < VERSION)"
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          [[ "$GITHUB_REF_NAME" == "preview/$version" || "$GITHUB_REF_NAME" == "publish/$version" ]]
+          case "$GITHUB_REF_NAME" in
+            "preview/$version"|"publish/$version") ;;
+            "publish/$version"-r*) retry="${GITHUB_REF_NAME#publish/$version-r}"; [[ "$retry" =~ ^[1-9][0-9]*$ ]] ;;
+            *) echo 'Promotion tag must match VERSION, with an optional numbered publish retry.' >&2; exit 1 ;;
+          esac
           gh release view "$version" --json isDraft,isPrerelease,targetCommitish > "$RUNNER_TEMP/release.json"
           commit="$(jq -r .targetCommitish "$RUNNER_TEMP/release.json")"
           [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
@@ -79,7 +83,7 @@ jobs:
           mkdir "$RUNNER_TEMP/final-assets"
           gh release download "$VERSION" --dir "$RUNNER_TEMP/final-assets"
           python3 - <<'PY'
-          import base64, hashlib, json, os, pathlib, urllib.request
+          import base64, hashlib, json, os, pathlib, time, urllib.error, urllib.request
           version, commit = os.environ['VERSION'], os.environ['RELEASE_COMMIT']
           receipt = json.loads(pathlib.Path('release/published-' + version + '.json').read_text())
           assert receipt['version'] == version and receipt['commit'] == commit
@@ -99,7 +103,17 @@ jobs:
               expected = 'https://video-b.qianxunjuhe.com/software/qianxun-juhe/channels/' + ('stable/' if platform == 'windows-amd64' else 'preview/') + platform + '.json'
               assert item['url'] == expected
               target = destination / filename
-              urllib.request.urlretrieve(expected, target)
+              for attempt in range(4):
+                  try:
+                      with urllib.request.urlopen(expected, timeout=45) as response:
+                          data = response.read(1024 * 1024 + 1)
+                      assert len(data) <= 1024 * 1024
+                      target.write_bytes(data)
+                      break
+                  except (urllib.error.URLError, TimeoutError, OSError):
+                      if attempt == 3:
+                          raise
+                      time.sleep(2 ** attempt)
               assert hashlib.file_digest(target.open('rb'), 'sha256').hexdigest() == item['sha256']
               envelope = json.loads(target.read_text())
               body = json.loads(base64.b64decode(envelope['payload'], validate=True))
