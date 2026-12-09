@@ -10,6 +10,10 @@ fi
 source_directory=${1%/}
 destination_directory=${2%/}
 
+# rsync interprets native drive letters as remote hosts; normalize MSYS input.
+case "$source_directory" in [A-Za-z]:*) source_directory=$(cygpath -u "$source_directory");; esac
+case "$destination_directory" in [A-Za-z]:*) destination_directory=$(cygpath -u "$destination_directory");; esac
+
 if [ ! -d "$source_directory" ]; then
     echo "source directory does not exist: $source_directory" >&2
     exit 66
@@ -30,6 +34,9 @@ done
 mkdir -p "$destination_directory"
 
 rsync -a \
+    --exclude='.local/' \
+    --exclude='node_modules/' \
+    --exclude='/dist/' \
     --exclude='.git/' \
     --exclude='.worktrees/' \
     --exclude='.playwright-mcp/' \

@@ -8,6 +8,7 @@ if [ "$#" -ne 1 ]; then
 fi
 
 root=${1%/}
+case "$root" in [A-Za-z]:*) root=$(cygpath -u "$root");; esac
 if [ ! -d "$root" ]; then
     echo "public source directory does not exist: $root" >&2
     exit 66
@@ -30,7 +31,7 @@ done
 find "$root" -mindepth 1 \( -path "$root/.git" -o -path "$root/.git/*" \) -prune -o -print | while IFS= read -r path; do
     relative=${path#"$root"/}
     case "/$relative/" in
-        */.worktrees/*|*/.playwright-mcp/*|*/web/.playwright/*|*/artifacts/*|*/test-evidence/*|*/data/*|*/backend/data/*|*/backend/cmd/desktop/build/*)
+        */.local/*|*/node_modules/*|/dist/*|*/.worktrees/*|*/.playwright-mcp/*|*/web/.playwright/*|*/artifacts/*|*/test-evidence/*|*/data/*|*/backend/data/*|*/backend/cmd/desktop/build/*)
             printf '%s\n' "$relative"
             ;;
     esac

@@ -42,6 +42,9 @@ describe("public release boundary", () => {
         fixtureFile(source, "web/scripts/beeftv-local-network-audit.mjs", "export {};\n");
         fixtureFile(source, "web/scripts/private-audit.mjs", "export {};\n");
         fixtureFile(source, ".git/config");
+        fixtureFile(source, ".local/release-keys/updater.private", "test-only-private-state");
+        fixtureFile(source, "node_modules/example/index.js");
+        fixtureFile(source, "dist/release.zip");
         fixtureFile(source, ".worktrees/private/HEAD");
         fixtureFile(source, ".playwright-mcp/profile/Cookies");
         fixtureFile(source, "web/.playwright/profile/Cookies");
@@ -65,6 +68,9 @@ describe("public release boundary", () => {
         expect(existsSync(join(destination, "web/scripts/beeftv-local-network-audit.mjs"))).toBe(true);
         expect(existsSync(join(destination, "web/scripts/private-audit.mjs"))).toBe(false);
         expect(existsSync(join(destination, ".git"))).toBe(false);
+        expect(existsSync(join(destination, ".local"))).toBe(false);
+        expect(existsSync(join(destination, "node_modules"))).toBe(false);
+        expect(existsSync(join(destination, "dist"))).toBe(false);
         expect(existsSync(join(destination, ".worktrees"))).toBe(false);
         expect(existsSync(join(destination, ".playwright-mcp"))).toBe(false);
         expect(existsSync(join(destination, "web/.playwright"))).toBe(false);
