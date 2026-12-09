@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -27,7 +28,12 @@ def package(version, platform, payload, output, local_test=False):
     if platform == 'windows-amd64':
         shutil.copy2(ROOT / 'assets/brand/qianxun-juhe/qianxun-juhe.ico', payload / 'qianxun-juhe.ico')
         (payload / 'licenses').mkdir(exist_ok=True)
-        shutil.copy2(ROOT / 'licenses/energye-systray-LICENSE.txt', payload / 'licenses/energye-systray-LICENSE.txt')
+        license_source = ROOT / 'licenses/energye-systray-LICENSE.txt'
+        license_target = payload / 'licenses/energye-systray-LICENSE.txt'
+        if not license_target.exists() or license_target.read_bytes() != license_source.read_bytes():
+            if license_target.exists():
+                license_target.chmod(license_target.stat().st_mode | stat.S_IWUSR)
+            shutil.copy2(license_source, license_target)
     if platform.startswith('darwin-'):
         subprocess.run(['codesign', '--verify', '--deep', '--strict', str(payload)], check=True)
         with tempfile.TemporaryDirectory(prefix='beeftv-dmg-') as directory:

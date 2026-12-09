@@ -61,6 +61,10 @@ class WindowsInstallerContractTests(unittest.TestCase):
             payload = root / 'payload'
             payload.mkdir()
             (payload / 'QianxunTV.exe').write_bytes(b'fixture')
+            license_file = payload / 'licenses/energye-systray-LICENSE.txt'
+            license_file.parent.mkdir()
+            license_file.write_bytes((Path(__file__).resolve().parents[1] / 'licenses/energye-systray-LICENSE.txt').read_bytes())
+            license_file.chmod(0o444)
             out_dir = root / 'dist'
             result = subprocess.run(
                 [sys.executable, str(packager_path), '--platform', 'windows-amd64',
@@ -70,6 +74,7 @@ class WindowsInstallerContractTests(unittest.TestCase):
             self.assertIn('(UTF8)', result.stdout)
             self.assertNotIn('warning', result.stdout.lower())
             self.assertEqual(len(list(out_dir.glob('QianxunJuhe-*-windows-amd64-setup.exe'))), 1)
+            license_file.chmod(0o644)
 
 
 @unittest.skipUnless(sys.platform == 'darwin', 'native macOS disk image verification')
