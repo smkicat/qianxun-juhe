@@ -11,7 +11,6 @@ in the payload. Requires Go, Bun, Node 24.15.0, Python, UCRT GCC and NSIS.
 param()
 
 $ErrorActionPreference = 'Stop'
-Import-Module Microsoft.PowerShell.Utility -Global -ErrorAction Stop
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $toolRoot = Join-Path $repoRoot '.local\tools'
 $oldPath = $env:PATH
@@ -65,7 +64,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Updater archive validation failed.' }
     Get-ChildItem -LiteralPath (Join-Path $repoRoot 'dist') -Filter "QianxunJuhe-$version-windows-amd64*" |
         ForEach-Object {
-            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $stream = [IO.File]::OpenRead($_.FullName)
+            $algorithm = [Security.Cryptography.SHA256]::Create()
+            try { $hash = ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+            finally { $algorithm.Dispose(); $stream.Dispose() }
             Write-Output "$hash  $($_.Name) ($($_.Length) bytes)"
         }
 } finally {

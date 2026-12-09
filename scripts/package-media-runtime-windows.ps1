@@ -5,7 +5,15 @@ param(
     [string]$ArchivePath
 )
 $ErrorActionPreference = "Stop"
-Import-Module Microsoft.PowerShell.Utility -Global -Force -ErrorAction Stop
+$ProgressPreference = 'SilentlyContinue'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+function Get-ReleaseFileSHA256([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    $algorithm = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+    finally { $algorithm.Dispose(); $stream.Dispose() }
+}
 if ($env:OS -ne "Windows_NT") { throw "Native Windows packaging is required" }
 $version = "8.0.1"
 $url = "https://github.com/GyanD/codexffmpeg/releases/download/8.0.1/ffmpeg-8.0.1-essentials_build.zip"
@@ -15,11 +23,18 @@ $scratch = Join-Path ([IO.Path]::GetTempPath()) ("beeftv-media-" + [guid]::NewGu
 New-Item -ItemType Directory -Path $scratch | Out-Null
 try {
     if (-not $ArchivePath) {
-        $ArchivePath = Join-Path $scratch "upstream.zip"
-        Invoke-WebRequest -Uri $url -OutFile $ArchivePath -UseBasicParsing
+        $cacheDir = Join-Path (Split-Path -Parent $PSScriptRoot) '.local\downloads'
+        New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+        $ArchivePath = Join-Path $cacheDir 'ffmpeg-windows.zip'
+        if (-not (Test-Path -LiteralPath $ArchivePath) -or (Get-ReleaseFileSHA256 $ArchivePath) -ne $sha) {
+            $download = Join-Path $scratch 'upstream.zip'
+            Invoke-WebRequest -Uri $url -OutFile $download -UseBasicParsing
+            if ((Get-ReleaseFileSHA256 $download) -ne $sha) { throw 'FFmpeg archive checksum mismatch' }
+            Copy-Item -LiteralPath $download -Destination $ArchivePath -Force
+        }
     }
-    if ((Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $sha) { throw "FFmpeg archive checksum mismatch" }
-    Expand-Archive -LiteralPath $ArchivePath -DestinationPath (Join-Path $scratch "unpacked")
+    if ((Get-ReleaseFileSHA256 $ArchivePath) -ne $sha) { throw "FFmpeg archive checksum mismatch" }
+    [IO.Compression.ZipFile]::ExtractToDirectory($ArchivePath, (Join-Path $scratch 'unpacked'))
     $upstream = Join-Path $scratch "unpacked\ffmpeg-8.0.1-essentials_build"
     $stage = Join-Path $scratch "media-runtime"
     New-Item -ItemType Directory -Path $stage | Out-Null
@@ -40,7 +55,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Bundled FFprobe smoke failed" }
     $facts = ($facts -join "`n") | ConvertFrom-Json
     if ($facts.streams[0].width -ne 64 -or $facts.streams[0].height -ne 48 -or [double]$facts.format.duration -le 0) { throw "Bundled FFprobe returned invalid metadata" }
-    $manifest = [ordered]@{version=$version; archiveURL=$url; archiveSHA256=$sha; binarySHA256=(Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant(); probeSHA256=(Get-FileHash -LiteralPath $probe -Algorithm SHA256).Hash.ToLowerInvariant(); license="GPL-3.0-or-later"; source="https://github.com/FFmpeg/FFmpeg/commit/894da5ca7d"}
+    $manifest = [ordered]@{version=$version; archiveURL=$url; archiveSHA256=$sha; binarySHA256=(Get-ReleaseFileSHA256 $binary); probeSHA256=(Get-ReleaseFileSHA256 $probe); license="GPL-3.0-or-later"; source="https://github.com/FFmpeg/FFmpeg/commit/894da5ca7d"}
     $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage "manifest.json") -Encoding UTF8
     New-Item -ItemType Directory -Path (Split-Path -Parent ([IO.Path]::GetFullPath($Destination))) -Force | Out-Null
     Copy-Item -LiteralPath $stage -Destination $Destination -Recurse
