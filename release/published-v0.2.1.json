@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "version": "v0.2.1",
+  "commit": "71e1f1f0919b842cb457470dc87553920e584875",
+  "releaseId": 475797594,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.2.1-darwin-amd64.dmg",
+      "size": 170447459,
+      "sha256": "6847a9c5a048e3f163d94e958c6c156d1fb4c42e58f995150736c11b5197b4d1",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.2.1/QianxunJuhe-v0.2.1-darwin-amd64.dmg",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.2.1/QianxunJuhe-v0.2.1-darwin-amd64.dmg"
+    },
+    {
+      "filename": "QianxunJuhe-v0.2.1-darwin-amd64.zip",
+      "size": 157399044,
+      "sha256": "9c67d93a225628d837205c2f35f959a2983f03bab65a0e13ba70da0647c033fa",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.2.1/QianxunJuhe-v0.2.1-darwin-amd64.zip",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.2.1/QianxunJuhe-v0.2.1-darwin-amd64.zip"
+    },
+    {
+      "filename": "QianxunJuhe-v0.2.1-darwin-arm64.dmg",
+      "size": 166791752,
+      "sha256": "f2eac4a78bbd9f91514a0215aed075608051a6e01593b397e6df5bb9437bee49",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.2.1/QianxunJuhe-v0.2.1-darwin-arm64.dmg",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.2.1/QianxunJuhe-v0.2.1-darwin-arm64.dmg"
+    },
+    {
+      "filename": "QianxunJuhe-v0.2.1-darwin-arm64.zip",
+      "size": 154591662,
+      "sha256": "7558f8cc23b12208542c3db0c4a96b4a6ebaad085c194bd347f9ef79ae7e9058",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.2.1/QianxunJuhe-v0.2.1-darwin-arm64.zip",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.2.1/QianxunJuhe-v0.2.1-darwin-arm64.zip"
+    },
+    {
+      "filename": "QianxunJuhe-v0.2.1-source.tar.gz",
+      "size": 77334673,
+      "sha256": "c0f10cc0c0beca36d03394d26d7c950dbbe44e8031477aaf0054ed06b8d21d07",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.2.1/QianxunJuhe-v0.2.1-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.2.1/QianxunJuhe-v0.2.1-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.2.1-windows-amd64-setup.exe",
+      "size": 119120379,
+      "sha256": "44fffdbf1dd5eb51ac881ac7497e98f09fb8b915acad34a1da476209560ad74e",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.2.1/QianxunJuhe-v0.2.1-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.2.1/QianxunJuhe-v0.2.1-windows-amd64-setup.exe"
+    },
+    {
+      "filename": "QianxunJuhe-v0.2.1-windows-amd64.zip",
+      "size": 172065243,
+      "sha256": "a3df6ffaf022d5b8a957ecf60e727da29f1be203c894c86161a598b2ec987fc8",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.2.1/QianxunJuhe-v0.2.1-windows-amd64.zip",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.2.1/QianxunJuhe-v0.2.1-windows-amd64.zip"
+    }
+  ],
+  "feeds": {
+    "windows-amd64": {
+      "filename": "desktop-update-windows-amd64-stable.json",
+      "sha256": "a3122889030ebb51f090464ad0c1d02130ecbfdbd8093283a29c0e72ec6d7739",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/channels/stable/windows-amd64.json"
+    },
+    "darwin-arm64": {
+      "filename": "desktop-update-darwin-arm64-preview.json",
+      "sha256": "5398adc6b52e64c9d1225bd257979e62d41a7bd9027c06d8ec1f30bb0778bdf0",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/channels/preview/darwin-arm64.json"
+    },
+    "darwin-amd64": {
+      "filename": "desktop-update-darwin-amd64-preview.json",
+      "sha256": "c3781cf53be45c93f4d7ab97a430567a0546525ee8a53275a83341f831c1fd60",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/channels/preview/darwin-amd64.json"
+    }
+  },
+  "macOSPreview": true,
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "fromVersion": "v0.2.0",
+    "inAppUpgrade": true,
+    "officialInstallerExitCode": 0,
+    "accountRetained": true,
+    "retainedProjectCount": 4,
+    "existingVideoPlaybackSeconds": 5,
+    "newPaidModelCalls": 0,
+    "closeKeepsTrayProcess": true,
+    "minimizeAndSingleInstanceRestore": true,
+    "installedMainSHA256": "3aab7310259c56770dc905587ee8a8d4a3241d53bbc7f55d9e0eeb47ea3d8ba6",
+    "verifiedQualityRun": 48418500374,
+    "verifiedNativeBuildRun": 48413838403
+  }
+}

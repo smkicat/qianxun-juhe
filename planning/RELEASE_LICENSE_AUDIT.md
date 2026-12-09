@@ -2,6 +2,9 @@
 
 ## v0.2.1 自行构建与来源闭合
 
+- 三平台最终运行时对应提交 `71e1f1f0919b842cb457470dc87553920e584875`。客户端源码包 77334673 字节，SHA256 `c0f10cc0c0beca36d03394d26d7c950dbbe44e8031477aaf0054ed06b8d21d07`；PAX 注明运行时提交，`RELEASE_SOURCE_PROVENANCE.json` 另注明验证提交 `4c3903a9993b5e74d8466c56d2987184c73f7c9f` 及仅测试/验收文档的更新，未修改运行时源码。
+- B 节点七个客户端发布文件与 GitHub 实际附件 digest 一致，三份平台更新清单通过本机、公服下载和服务器 Ed25519 验证；Windows 应用内 v0.2.0→v0.2.1、官方安装器覆盖安装、长期登录保留和既有视频播放均已实机验收，细节及边界见 `planning/WINDOWS_ACCEPTANCE.md`。最终发布收据单独记录所有文件与清单哈希；未宣称 Mac 真机验收或全量上游功能覆盖。
+
 - 已改为自行构建媒体组件 v0.2.1-3，移除预编译 npm core 与 Gyan Windows 包。21 个 Git 输入（含子模块）和 SDK SDL2 源码包全部固定，锁文件为 `release/media-sources.lock.json`，运行时与源码哈希映射为 `release/media-runtime.json`。
 - 实际对应源码包 147912711 字节，SHA256 `6cd799d29930c6e33894e75982ae4f2b35977ddfaa8d497f70bb11be652b104c`，包括 FFmpeg、全部外部库、SDL2 原包及解包、Emscripten 源码、不可变 SDK 镜像引用和本次构建脚本。未宣称发行版编译器包更新后仍可逐字节复现。
 - Windows FFmpeg/ffprobe 8.0.1 与 x264/x265 自建成功。x265 原始 pkg-config 私有链接项自动带入共享 libgcc_s，已在明确记录的构建脚本中改用静态 libgcc_eh；检查最终 PE 导入表仅含 Windows 系统 DLL。
