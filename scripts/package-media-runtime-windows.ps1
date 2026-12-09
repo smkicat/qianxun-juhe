@@ -5,7 +5,7 @@ param(
     [string]$ArchivePath
 )
 $ErrorActionPreference = "Stop"
-Import-Module Microsoft.PowerShell.Utility -ErrorAction Stop
+Import-Module Microsoft.PowerShell.Utility -Global -Force -ErrorAction Stop
 if ($env:OS -ne "Windows_NT") { throw "Native Windows packaging is required" }
 $version = "8.0.1"
 $url = "https://github.com/GyanD/codexffmpeg/releases/download/8.0.1/ffmpeg-8.0.1-essentials_build.zip"

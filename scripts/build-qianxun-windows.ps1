@@ -11,7 +11,7 @@ in the payload. Requires Go, Bun, Node 24.15.0, Python, UCRT GCC and NSIS.
 param()
 
 $ErrorActionPreference = 'Stop'
-Import-Module Microsoft.PowerShell.Utility -ErrorAction Stop
+Import-Module Microsoft.PowerShell.Utility -Global -ErrorAction Stop
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $toolRoot = Join-Path $repoRoot '.local\tools'
 $oldPath = $env:PATH

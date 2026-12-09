@@ -443,9 +443,11 @@ Get-ChildItem -LiteralPath (Join-Path $repoRoot 'licenses') -File | ForEach-Obje
     Copy-Item -LiteralPath $_.FullName -Destination $licenseDir -Force
 }
 
+Write-Step "Packaging the Node runtime and agent host"
 Invoke-NativeExecutable -FilePath "bun" -ArgumentList @((Join-Path $repoRoot "scripts\package-agent-host.mjs"), "windows/amd64", (Join-Path $binDir "agent-host")) -FailureMessage "Agent host packaging failed" | Out-Null
 
 # Keep media inside the sidecar tree accepted by already released updaters.
+Write-Step "Packaging and verifying the bundled media runtime"
 & (Join-Path $repoRoot "scripts\package-media-runtime-windows.ps1") -Destination (Join-Path $binDir "agent-host\media-runtime")
 & (Join-Path $repoRoot "scripts\test-media-runtime-windows.ps1") -Runtime (Join-Path $binDir "agent-host\media-runtime")
 
