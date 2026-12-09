@@ -45,5 +45,8 @@ try {
     Copy-Item -LiteralPath $stage -Destination $Destination -Recurse
     Write-Host "Packaged FFmpeg $version ($((Get-Item -LiteralPath $binary).Length) bytes)"
 } finally {
+	$resolvedScratch = [IO.Path]::GetFullPath($scratch)
+	$expectedTempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+	if (-not $resolvedScratch.StartsWith($expectedTempRoot, [StringComparison]::OrdinalIgnoreCase) -or (Split-Path -Leaf $resolvedScratch) -notlike 'beeftv-media-*') { throw "Unsafe media scratch path: $resolvedScratch" }
     Remove-Item -LiteralPath $scratch -Recurse -Force
 }

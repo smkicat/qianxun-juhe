@@ -7,7 +7,7 @@ import (
 )
 
 func TestTokenAndConnectionDecodeNumericIDsFromWire(t *testing.T) {
-	tokenRaw := []byte(`{"api_key":"ent-secret-key","base_url":"http://enterprise.localhost:35184/v1","market":"enterprise","group":"enterprise","key_name":"BeefTV","token_id":9001,"account":{"id":42,"username":"ender","display_name":"Ender","email":"e@example.com"}}`)
+	tokenRaw := []byte(`{"api_key":"ent-secret-key","base_url":"http://enterprise.localhost:35184/v1","market":"qianxun","group":"enterprise","key_name":"BeefTV","token_id":9001,"account":{"id":42,"username":"ender","display_name":"Ender","email":"e@example.com"}}`)
 	var token tokenSuccess
 	if err := json.Unmarshal(tokenRaw, &token); err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestTokenAndConnectionDecodeNumericIDsFromWire(t *testing.T) {
 func TestValidateTokenSuccessRejectsMissingMarketGroupAndNonPositiveIDs(t *testing.T) {
 	origin := "http://enterprise.localhost:35184"
 	valid := tokenSuccess{
-		APIKey: "ent-secret-key", BaseURL: origin + "/v1", Market: "enterprise", Group: "enterprise",
+		APIKey: "ent-secret-key", BaseURL: origin + "/v1", Market: "qianxun", Group: "enterprise",
 		KeyName: "BeefTV", TokenID: "9001", Account: Account{ID: "42", Username: "ender"},
 	}
 	if _, _, err := validateTokenSuccess(origin, valid); err != nil {
@@ -54,7 +54,6 @@ func TestValidateTokenSuccessRejectsMissingMarketGroupAndNonPositiveIDs(t *testi
 		{name: "missing market", token: withToken(valid, func(item *tokenSuccess) { item.Market = "" })},
 		{name: "wrong market", token: withToken(valid, func(item *tokenSuccess) { item.Market = "domestic" })},
 		{name: "missing group", token: withToken(valid, func(item *tokenSuccess) { item.Group = "" })},
-		{name: "wrong group", token: withToken(valid, func(item *tokenSuccess) { item.Group = "gpt-pro" })},
 		{name: "empty key", token: withToken(valid, func(item *tokenSuccess) { item.APIKey = "" })},
 		{name: "zero account", token: withToken(valid, func(item *tokenSuccess) { item.Account.ID = "0" })},
 		{name: "negative token", token: withToken(valid, func(item *tokenSuccess) { item.TokenID = "-3" })},

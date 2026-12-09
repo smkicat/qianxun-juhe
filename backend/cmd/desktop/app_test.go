@@ -175,17 +175,17 @@ func TestDesktopAppBoundMethodsStayTiny(t *testing.T) {
 	}
 }
 
-func TestDesktopAppOptionsUseDarkNativeChrome(t *testing.T) {
+func TestDesktopAppOptionsUseLightNativeChrome(t *testing.T) {
 	app := newDesktopApp(t.TempDir())
 	opts := desktopAppOptions(app)
-	if opts.BackgroundColour == nil || opts.BackgroundColour.R != 13 || opts.BackgroundColour.G != 15 || opts.BackgroundColour.B != 18 || opts.BackgroundColour.A != 255 {
-		t.Fatalf("background colour = %#v, want dark workspace surface", opts.BackgroundColour)
+	if opts.BackgroundColour == nil || opts.BackgroundColour.R != 245 || opts.BackgroundColour.G != 245 || opts.BackgroundColour.B != 245 || opts.BackgroundColour.A != 255 {
+		t.Fatalf("background colour = %#v, want light workspace surface", opts.BackgroundColour)
 	}
-	if opts.Windows == nil || opts.Windows.Theme != windows.Dark || opts.Windows.CustomTheme == nil {
-		t.Fatalf("windows options = %#v, want dark native titlebar theme", opts.Windows)
+	if opts.Windows == nil || opts.Windows.Theme != windows.Light || opts.Windows.CustomTheme == nil {
+		t.Fatalf("windows options = %#v, want light native titlebar theme", opts.Windows)
 	}
-	if opts.Windows.CustomTheme.DarkModeTitleBar != windows.RGB(13, 15, 18) || opts.Windows.CustomTheme.DarkModeTitleBarInactive != windows.RGB(13, 15, 18) {
-		t.Fatalf("windows custom titlebar = %#v, want #0d0f12", opts.Windows.CustomTheme)
+	if opts.Windows.CustomTheme.LightModeTitleBar != windows.RGB(245, 245, 245) || opts.Windows.CustomTheme.LightModeTitleBarInactive != windows.RGB(245, 245, 245) {
+		t.Fatalf("windows custom titlebar = %#v, want #f5f5f5", opts.Windows.CustomTheme)
 	}
 }
 

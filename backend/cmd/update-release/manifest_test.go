@@ -34,7 +34,7 @@ func TestSignVerifyRoundTripAndTamper(t *testing.T) {
 	envelopePath := filepath.Join(dir, "desktop-update.json")
 	var stdout bytes.Buffer
 	args := []string{
-		"sign",
+		"sign", "--download-base", "https://downloads.example.test/qianxuntv",
 		"--version", "v1.6.0",
 		"--commit", testCommit,
 		"--changelog", notesPath,
@@ -84,7 +84,7 @@ func TestSignVerifyRoundTripAndTamper(t *testing.T) {
 		t.Fatalf("notes %q", body.Notes)
 	}
 	asset := body.Platforms[platformDarwinARM64]
-	if asset.URL != "https://beeftv-components-1481187348.cos.ap-guangzhou.myqcloud.com/beeftv/v1.6.0/BeefTV-v1.6.0-darwin-arm64.zip" {
+	if asset.URL != "https://downloads.example.test/qianxuntv/v1.6.0/QianxunTV-v1.6.0-darwin-arm64.zip" {
 		t.Fatalf("url %q", asset.URL)
 	}
 	if asset.Size <= 0 || len(asset.SHA256) != 64 {
@@ -134,18 +134,18 @@ func TestSignRejectsInvalidInputs(t *testing.T) {
 	}
 	zipPath := packageNamed(t, dir, platformDarwinARM64, "v1.6.0")
 	out := filepath.Join(dir, "desktop-update.json")
-	base := []string{"sign", "--private-key", privatePath, "--output", out, "--notes", "notes", "--asset", "darwin-arm64=" + zipPath}
+	base := []string{"sign", "--download-base", "https://downloads.example.test/qianxuntv", "--private-key", privatePath, "--output", out, "--notes", "notes", "--asset", "darwin-arm64=" + zipPath}
 
 	cases := []struct {
 		name string
 		args []string
 		want string
 	}{
-		{"prerelease", append([]string{"sign", "--version", "v1.6.0-rc.1", "--commit", testCommit}, base[1:]...), "stable"},
-		{"short commit", append([]string{"sign", "--version", "v1.6.0", "--commit", "abc123"}, base[1:]...), "full"},
-		{"missing notes", []string{"sign", "--version", "v1.6.0", "--commit", testCommit, "--private-key", privatePath, "--output", out, "--asset", "darwin-arm64=" + zipPath}, "notes"},
-		{"wrong name", []string{"sign", "--version", "v1.7.0", "--commit", testCommit, "--notes", "n", "--private-key", privatePath, "--output", out, "--asset", "darwin-arm64=" + zipPath}, "must be named"},
-		{"missing required platform", []string{"sign", "--version", "v1.6.0", "--commit", testCommit, "--notes", "n", "--private-key", privatePath, "--output", out, "--require-platforms", "windows-amd64", "--asset", "darwin-arm64=" + zipPath}, "requires platform"},
+		{"prerelease", append([]string{"sign", "--download-base", "https://downloads.example.test/qianxuntv", "--version", "v1.6.0-rc.1", "--commit", testCommit}, base[1:]...), "stable"},
+		{"short commit", append([]string{"sign", "--download-base", "https://downloads.example.test/qianxuntv", "--version", "v1.6.0", "--commit", "abc123"}, base[1:]...), "full"},
+		{"missing notes", []string{"sign", "--download-base", "https://downloads.example.test/qianxuntv", "--version", "v1.6.0", "--commit", testCommit, "--private-key", privatePath, "--output", out, "--asset", "darwin-arm64=" + zipPath}, "notes"},
+		{"wrong name", []string{"sign", "--download-base", "https://downloads.example.test/qianxuntv", "--version", "v1.7.0", "--commit", testCommit, "--notes", "n", "--private-key", privatePath, "--output", out, "--asset", "darwin-arm64=" + zipPath}, "must be named"},
+		{"missing required platform", []string{"sign", "--download-base", "https://downloads.example.test/qianxuntv", "--version", "v1.6.0", "--commit", testCommit, "--notes", "n", "--private-key", privatePath, "--output", out, "--require-platforms", "windows-amd64", "--asset", "darwin-arm64=" + zipPath}, "requires platform"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -161,7 +161,7 @@ func TestSignRejectsInvalidInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = run([]string{
-		"sign", "--version", "v1.6.0", "--commit", testCommit, "--notes", "n",
+		"sign", "--download-base", "https://downloads.example.test/qianxuntv", "--version", "v1.6.0", "--commit", testCommit, "--notes", "n",
 		"--private-key", privatePath, "--expect-public-key", encodeKey(other.Public().(ed25519.PublicKey)),
 		"--output", out, "--asset", "darwin-arm64=" + zipPath,
 	}, ioDiscard{}, ioDiscard{})
@@ -172,25 +172,39 @@ func TestSignRejectsInvalidInputs(t *testing.T) {
 
 func TestPrintLdflags(t *testing.T) {
 	public := encodeKey(bytes.Repeat([]byte{1}, ed25519.PublicKeySize))
+	t.Setenv(publicKeyEnv, "")
+	t.Setenv("QIANXUNTV_UPDATER_FEED_URL", "")
+	t.Setenv("BEEFTV_UPDATER_PUBLIC_KEY", public)
+	t.Setenv("BEEFTV_UPDATER_FEED_URL", "https://upstream.example.test/desktop-update.json")
 	var stdout bytes.Buffer
-	if err := run([]string{"print-ldflags", "--public-key", public}, &stdout, ioDiscard{}); err != nil {
+	if err := run([]string{"print-ldflags", "--public-key", public}, &stdout, ioDiscard{}); err == nil || stdout.Len() != 0 {
+		t.Fatalf("missing distribution feed must not use an upstream default: %v, %q", err, stdout.String())
+	}
+	feed := "https://downloads.example.test/qianxuntv/desktop-update.json"
+	if err := run([]string{"print-ldflags", "--public-key", public, "--feed-url", feed}, &stdout, ioDiscard{}); err != nil {
 		t.Fatal(err)
 	}
 	got := strings.TrimSpace(stdout.String())
-	if !strings.Contains(got, "infinite-canvas/backend/internal/desktopupdate.FeedURL="+defaultFeedURL) {
+	if !strings.Contains(got, "infinite-canvas/backend/internal/desktopupdate.FeedURL="+feed) {
 		t.Fatalf("missing feed ldflag: %s", got)
 	}
 	if !strings.Contains(got, "infinite-canvas/backend/internal/desktopupdate.PublicKey="+public) {
 		t.Fatalf("missing public key ldflag: %s", got)
 	}
 	t.Setenv(publicKeyEnv, public)
-	t.Setenv("BEEFTV_UPDATER_FEED_URL", "https://example.com/desktop-update.json")
+	t.Setenv("QIANXUNTV_UPDATER_FEED_URL", "https://example.com/desktop-update.json")
 	stdout.Reset()
 	if err := run([]string{"print-ldflags"}, &stdout, ioDiscard{}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(stdout.String(), "FeedURL=https://example.com/desktop-update.json") {
 		t.Fatalf("expected env feed URL, got %s", stdout.String())
+	}
+	for _, invalid := range []string{"http://example.com/feed", "https://", "https://user:secret@example.com/feed", "https://example.com/feed#fragment", "https://example.com/invalid path"} {
+		stdout.Reset()
+		if err := run([]string{"print-ldflags", "--feed-url", invalid}, &stdout, ioDiscard{}); err == nil || stdout.Len() != 0 {
+			t.Fatalf("invalid feed emitted build flags: %v, %q", err, stdout.String())
+		}
 	}
 	t.Setenv(publicKeyEnv, "")
 	if err := run([]string{"print-ldflags"}, ioDiscard{}, ioDiscard{}); err == nil {
@@ -210,15 +224,15 @@ func packageNamed(t *testing.T, dir, platform, version string) string {
 		}
 		writer := zip.NewWriter(file)
 		for name, body := range map[string]string{
-			"BeefTV.app/Contents/MacOS/BeefTV":                                                                   "binary",
-			"BeefTV.app/Contents/MacOS/cli/beeftv":                                                               "cli",
-			"BeefTV.app/Contents/Info.plist":                                                                     "<plist></plist>",
-			"BeefTV.app/Contents/Resources/plugin-packages/core.beeftv-plugin":                                   "plugin",
-			"BeefTV.app/Contents/Resources/agent-host/server.mjs":                                                "host",
-			"BeefTV.app/Contents/Resources/agent-host/session-identity.mjs":                                      "identity",
-			"BeefTV.app/Contents/Resources/agent-host/package.json":                                              "{}",
-			"BeefTV.app/Contents/Resources/agent-host/runtime/bin/node":                                          "node",
-			"BeefTV.app/Contents/Resources/agent-host/node_modules/@earendil-works/pi-coding-agent/package.json": "{}",
+			"QianxunTV.app/Contents/MacOS/QianxunTV":                                                                "binary",
+			"QianxunTV.app/Contents/MacOS/cli/qianxuntv":                                                            "cli",
+			"QianxunTV.app/Contents/Info.plist":                                                                     "<plist></plist>",
+			"QianxunTV.app/Contents/Resources/plugin-packages/core.beeftv-plugin":                                   "plugin",
+			"QianxunTV.app/Contents/Resources/agent-host/server.mjs":                                                "host",
+			"QianxunTV.app/Contents/Resources/agent-host/session-identity.mjs":                                      "identity",
+			"QianxunTV.app/Contents/Resources/agent-host/package.json":                                              "{}",
+			"QianxunTV.app/Contents/Resources/agent-host/runtime/bin/node":                                          "node",
+			"QianxunTV.app/Contents/Resources/agent-host/node_modules/@earendil-works/pi-coding-agent/package.json": "{}",
 		} {
 			header := &zip.FileHeader{Name: name, Method: zip.Deflate}
 			header.SetMode(0o755)
@@ -244,7 +258,7 @@ func packageNamed(t *testing.T, dir, platform, version string) string {
 	}
 	switch platform {
 	case platformDarwinARM64, platformDarwinAMD64:
-		writeFakeDarwinApp(t, filepath.Join(input, "BeefTV.app"))
+		writeFakeDarwinApp(t, filepath.Join(input, "QianxunTV.app"))
 	case platformWindowsAMD64:
 		writeFakeWindowsBin(t, input)
 	}

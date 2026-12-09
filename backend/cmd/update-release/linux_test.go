@@ -15,7 +15,7 @@ func TestPackageLinuxBundleAndExecutableModes(t *testing.T) {
 		t.Skip("Linux archives require Unix executable modes")
 	}
 	bundle := filepath.Join(t.TempDir(), linuxBundleName)
-	for _, name := range []string{"BeefTV", "cli/beeftv", "plugin-packages/core.beeftv-plugin"} {
+	for _, name := range []string{"QianxunTV", "cli/qianxuntv", "plugin-packages/core.beeftv-plugin"} {
 		file := filepath.Join(bundle, name)
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			t.Fatal(err)
@@ -25,7 +25,7 @@ func TestPackageLinuxBundleAndExecutableModes(t *testing.T) {
 		}
 	}
 	writeFakeAgentHost(t, filepath.Join(bundle, "agent-host"), "runtime/bin/node")
-	out := filepath.Join(t.TempDir(), "BeefTV-v1.7.15-linux-amd64.zip")
+	out := filepath.Join(t.TempDir(), "QianxunTV-v1.7.15-linux-amd64.zip")
 	if err := packageBundle(platformLinuxAMD64, bundle, out); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestPackageLinuxBundleAndExecutableModes(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifest := filepath.Join(t.TempDir(), "desktop-update.json")
-	args := []string{"sign", "--version", "v1.7.15", "--commit", testCommit, "--changelog", notes, "--private-key", keyPath, "--expect-public-key", encodeKey(public), "--output", manifest, "--require-platforms", "darwin-arm64,darwin-amd64,windows-amd64,linux-amd64"}
+	args := []string{"sign", "--download-base", "https://downloads.example.test/qianxuntv", "--version", "v1.7.15", "--commit", testCommit, "--changelog", notes, "--private-key", keyPath, "--expect-public-key", encodeKey(public), "--output", manifest, "--require-platforms", "darwin-arm64,darwin-amd64,windows-amd64,linux-amd64"}
 	for _, platform := range []string{platformDarwinARM64, platformDarwinAMD64, platformWindowsAMD64} {
 		args = append(args, "--asset", platform+"="+packageNamed(t, t.TempDir(), platform, "v1.7.15"))
 	}
@@ -62,7 +62,7 @@ func TestPackageLinuxBundleAndExecutableModes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	for _, name := range []string{"BeefTV-linux/BeefTV", "BeefTV-linux/cli/beeftv", "BeefTV-linux/agent-host/runtime/bin/node"} {
+	for _, name := range []string{"QianxunTV-linux/QianxunTV", "QianxunTV-linux/cli/qianxuntv", "QianxunTV-linux/agent-host/runtime/bin/node"} {
 		found := false
 		for _, entry := range reader.File {
 			if entry.Name == name {
@@ -73,7 +73,7 @@ func TestPackageLinuxBundleAndExecutableModes(t *testing.T) {
 			t.Fatalf("missing executable %s", name)
 		}
 	}
-	if err := os.Chmod(filepath.Join(bundle, "cli/beeftv"), 0o644); err != nil {
+	if err := os.Chmod(filepath.Join(bundle, "cli/qianxuntv"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := packageBundle(platformLinuxAMD64, bundle, out); err == nil {

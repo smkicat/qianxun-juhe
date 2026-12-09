@@ -1,6 +1,70 @@
 package generation
 
-import "testing"
+import (
+	"context"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestQianxunVideoPollReadsUpstreamContent(t *testing.T) {
+	url := "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/result.mp4"
+	for _, payload := range []map[string]interface{}{
+		{"status": "completed", "content": map[string]interface{}{"video_url": url}},
+		{"status": "completed", "data": map[string]interface{}{"content": map[string]interface{}{"video_url": url}}},
+		{"status": "completed", "video_url": url},
+	} {
+		status, result := SeedancePollStatusAndURL(payload)
+		if status != "completed" || result != url {
+			t.Fatalf("upstream content URL was lost: status=%q result=%q", status, result)
+		}
+	}
+}
+
+func TestQianxunVideoDeliveryUsesOnlyUpstreamURLs(t *testing.T) {
+	config := Config{BaseURL: "https://qianxunjuhe.com/v1"}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, target := range []string{"", "https://qianxunjuhe.com/v1/videos/task/content", "https://video.qianxunjuhe.com/video.mp4", "http://upstream.example/video.mp4", "data:video/mp4;base64,dGVzdA=="} {
+		_, _, err := videoURLSource(config, target).Read(ctx)
+		if err == nil || !strings.Contains(err.Error(), "上游HTTPS视频地址") {
+			t.Fatalf("gateway or inline delivery was not blocked: %q, %v", target, err)
+		}
+	}
+	freshCalls := 0
+	ctx = WithRuntime(context.Background(), taskRuntime(func(r *Runtime) { r.Images = &videoRepairCapture{} }))
+	download := VideoResultDownloader(config, "existing-task", VideoResultSource{URL: "https://upstream.example/expired.mp4", Read: func(context.Context) ([]byte, string, error) {
+		return nil, "", HTTPError{StatusCode: http.StatusForbidden}
+	}}, func(context.Context) (VideoResultSource, error) {
+		freshCalls++
+		return VideoResultSource{URL: "https://upstream.example/fresh.mp4", Read: func(context.Context) ([]byte, string, error) { return []byte("direct video"), "video/mp4", nil }}, nil
+	})
+	data, mime, err := download(ctx)
+	if err != nil || string(data) != "direct video" || mime != "video/mp4" || freshCalls != 1 {
+		t.Fatalf("direct renewal used a gateway media fallback: %q %q calls=%d err=%v", data, mime, freshCalls, err)
+	}
+}
+
+func TestQianxunVideoRequestWire(t *testing.T) {
+	for _, name := range []string{"seedance-2-0", "seedance-2-0-fast", "seedance-2-0-mini", "seedance-2-5", "seedance-2-5-flash"} {
+		t.Run(name, func(t *testing.T) {
+			input := Input{Prompt: "blue paper boat", Config: Config{BaseURL: "https://qianxunjuhe.com/v1", Model: name, Size: "16:9", VQuality: "480P", VideoSeconds: "5", VideoGenerateAudio: "false"}}
+			body, err := BeefAPIVideoRequestBody(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(body) != 6 || body["model"] != name || body["prompt"] != input.Prompt || body["seconds"] != 5 || body["resolution"] != "480p" || body["ratio"] != "16:9" || body["generate_audio"] != false {
+				t.Fatalf("configured gateway wire contract changed: %#v", body)
+			}
+			for _, value := range []string{"-1", "0", "16", "18446744073686646784", "invalid"} {
+				input.Config.VideoSeconds = value
+				if _, err := BeefAPIVideoRequestBody(input); err == nil {
+					t.Fatalf("invalid duration accepted: %s", value)
+				}
+			}
+		})
+	}
+}
 
 func TestBeefAPIVideoSingleReferencePreservesSelectedRatio(t *testing.T) {
 	for _, name := range []string{"seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "seedance-2.0-portrait"} {

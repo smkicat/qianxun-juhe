@@ -19,6 +19,8 @@ on:
 
 permissions:
   contents: read
+env:
+  QIANXUNTV_UPDATER_FEED_URL: ${{ vars.QIANXUNTV_UPDATER_FEED_URL }}
 concurrency:
   group: installers-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
@@ -96,7 +98,7 @@ jobs:
         env:
           BEEFTV_SKIP_LOCAL_VERIFY: '1'
           BEEFTV_WAILS_PLATFORM: ${{ matrix.target }}
-          BEEFTV_UPDATER_PUBLIC_KEY: ${{ vars.BEEFTV_UPDATER_PUBLIC_KEY }}
+          QIANXUNTV_UPDATER_PUBLIC_KEY: ${{ vars.QIANXUNTV_UPDATER_PUBLIC_KEY }}
         run: |
           sh plugin-packages/build-packages.sh
           ./scripts/build-beeftv-release.sh
@@ -104,7 +106,7 @@ jobs:
         if: runner.os == 'Windows'
         env:
           CGO_ENABLED: '1'
-          BEEFTV_UPDATER_PUBLIC_KEY: ${{ vars.BEEFTV_UPDATER_PUBLIC_KEY }}
+          QIANXUNTV_UPDATER_PUBLIC_KEY: ${{ vars.QIANXUNTV_UPDATER_PUBLIC_KEY }}
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-beeftv-windows-release.ps1
       - name: Package native installer
@@ -118,19 +120,19 @@ jobs:
           platform='${{ matrix.platform }}'
           payload='backend/cmd/desktop/build/bin'
           suffix='-setup.exe'
-          if [[ "$platform" == darwin-* ]]; then payload="$payload/BeefTV.app"; suffix='.dmg'; fi
-          if [[ "$platform" == linux-* ]]; then payload="$payload/BeefTV-linux"; suffix='.deb'; fi
-          command=(python scripts/smoke-desktop-installer.py --platform "$platform" --installer "dist/BeefTV-${version}-${platform}${suffix}" --payload "$payload")
+          if [[ "$platform" == darwin-* ]]; then payload="$payload/QianxunTV.app"; suffix='.dmg'; fi
+          if [[ "$platform" == linux-* ]]; then payload="$payload/QianxunTV-linux"; suffix='.deb'; fi
+          command=(python scripts/smoke-desktop-installer.py --platform "$platform" --installer "dist/QianxunTV-${version}-${platform}${suffix}" --payload "$payload")
           if [[ "$platform" == linux-* ]]; then xvfb-run -a dbus-run-session -- "${command[@]}"; else "${command[@]}"; fi
       - name: Verify DEB dependencies on clean Ubuntu
         if: runner.os == 'Linux'
         run: |
           docker run --rm -v "${PWD}/dist:/packages:ro" ubuntu:24.04 sh -ec '
             apt-get update
-            apt-get install -y /packages/BeefTV-*.deb
+            apt-get install -y /packages/QianxunTV-*.deb
             dpkg --audit
-            dpkg --verify beeftv
-            ldd /opt/beeftv/BeefTV-linux/BeefTV > /tmp/links
+            dpkg --verify qianxuntv
+            ldd /opt/qianxuntv/QianxunTV-linux/QianxunTV > /tmp/links
             cat /tmp/links
             ! grep -q "not found" /tmp/links
           '
@@ -139,6 +141,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: installer-check-${{ matrix.platform }}
-          path: dist/BeefTV-*
+          path: dist/QianxunTV-*
           retention-days: 7
           if-no-files-found: error

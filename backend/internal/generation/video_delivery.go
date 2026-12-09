@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"infinite-canvas/backend/internal/protocol"
+	"infinite-canvas/backend/internal/providerpreset"
 )
 
 const videoDeliveryIdleTimeout = 10 * time.Second
@@ -173,6 +174,9 @@ func videoResultDownloader(config Config, rawURL, taskID string, renew ...videoR
 
 func videoURLSource(config Config, rawURL string) VideoResultSource {
 	return VideoResultSource{URL: rawURL, Read: func(ctx context.Context) ([]byte, string, error) {
+		if err := validateQianxunVideoResultURL(config, rawURL); err != nil {
+			return nil, "", err
+		}
 		if strings.TrimSpace(rawURL) == "" {
 			return nil, "", errors.New("原视频任务没有返回可取回的结果")
 		}
@@ -189,9 +193,12 @@ func videoURLSource(config Config, rawURL string) VideoResultSource {
 func VideoResultDownloader(config Config, taskID string, primary VideoResultSource, renew func(context.Context) (VideoResultSource, error)) func(context.Context) ([]byte, string, error) {
 	refresh := false
 	readFresh := func(ctx context.Context) ([]byte, string, error) {
-		if IsBeefAPIVideoConfig(ctx, config) {
+		if IsBeefAPIVideoConfig(ctx, config) && !providerpreset.IsBeefAPIEndpoint(config.BaseURL) {
 			backupURL := APIURL(config.BaseURL, "/videos/"+url.PathEscape(taskID)+"/content") + "?delivery=backup"
 			return getVideoBinaryWithIdleTimeout(ctx, config, backupURL, videoDeliveryIdleTimeout)
+		}
+		if renew == nil {
+			return nil, "", errors.New("原视频任务未提供可续期的上游直连地址")
 		}
 		fresh, err := renew(withDownloadObserver(ctx, nil))
 		if err != nil {

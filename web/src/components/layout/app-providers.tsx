@@ -30,6 +30,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
     useLayoutEffect(() => {
         document.documentElement.classList.toggle("dark", dark);
         document.documentElement.style.colorScheme = theme;
+        const nativeRuntime = (window as Window & { runtime?: { WindowSetLightTheme?: () => void; WindowSetDarkTheme?: () => void } }).runtime;
+        if (dark) nativeRuntime?.WindowSetDarkTheme?.();
+        else nativeRuntime?.WindowSetLightTheme?.();
         applySkinTheme(appearance.activeSkin, theme);
         applyAppearanceMetadata(appearance);
     }, [appearance, dark, theme]);

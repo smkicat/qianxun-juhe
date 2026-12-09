@@ -10,6 +10,14 @@ afterEach(() => {
 });
 
 describe("canvas theme ownership", () => {
+    test("a fresh workspace starts light while the canvas keeps its own default", () => {
+        expect(useThemeStore.getInitialState().theme).toBe("light");
+        expect(useCanvasThemeStore.getInitialState().theme).toBe("dark");
+        useThemeStore.getState().setTheme("invalid");
+        expect(useThemeStore.getState().theme).toBe("light");
+        useThemeStore.getState().setTheme("dark");
+        expect(useThemeStore.getState().theme).toBe("dark");
+    });
     test("editing the canvas theme never mutates the workspace preference", () => {
         useThemeStore.setState({ theme: "light" });
         useCanvasThemeStore.setState({ active: true });

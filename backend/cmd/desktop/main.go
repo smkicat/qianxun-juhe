@@ -10,6 +10,7 @@ import (
 
 	"infinite-canvas/backend/internal/desktopstorage"
 	"infinite-canvas/backend/internal/desktopupdate"
+	"infinite-canvas/backend/internal/product"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -55,24 +56,30 @@ func main() {
 
 func desktopAppOptions(app *DesktopApp) *options.App {
 	return &options.App{
-		Title:            "BeefTV",
+		Title:            product.Name,
 		Width:            1440,
 		Height:           960,
-		BackgroundColour: &options.RGBA{R: 13, G: 15, B: 18, A: 255},
+		BackgroundColour: &options.RGBA{R: 245, G: 245, B: 245, A: 255},
 		Mac: &mac.Options{
 			// WKWebView disables element fullscreen by default, including the
 			// video player's fullscreen control.
 			Preferences: &mac.Preferences{FullscreenEnabled: mac.Enabled},
 		},
 		Windows: &windows.Options{
-			Theme: windows.Dark,
+			Theme: windows.Light,
 			CustomTheme: &windows.ThemeSettings{
-				DarkModeTitleBar:          windows.RGB(13, 15, 18),
-				DarkModeTitleBarInactive:  windows.RGB(13, 15, 18),
-				DarkModeTitleText:         windows.RGB(244, 244, 245),
-				DarkModeTitleTextInactive: windows.RGB(161, 161, 170),
-				DarkModeBorder:            windows.RGB(39, 39, 42),
-				DarkModeBorderInactive:    windows.RGB(39, 39, 42),
+				LightModeTitleBar:          windows.RGB(245, 245, 245),
+				LightModeTitleBarInactive:  windows.RGB(245, 245, 245),
+				LightModeTitleText:         windows.RGB(24, 24, 27),
+				LightModeTitleTextInactive: windows.RGB(113, 113, 122),
+				LightModeBorder:            windows.RGB(228, 228, 231),
+				LightModeBorderInactive:    windows.RGB(228, 228, 231),
+				DarkModeTitleBar:           windows.RGB(13, 15, 18),
+				DarkModeTitleBarInactive:   windows.RGB(13, 15, 18),
+				DarkModeTitleText:          windows.RGB(244, 244, 245),
+				DarkModeTitleTextInactive:  windows.RGB(161, 161, 170),
+				DarkModeBorder:             windows.RGB(39, 39, 42),
+				DarkModeBorderInactive:     windows.RGB(39, 39, 42),
 			},
 		},
 		AssetServer: &assetserver.Options{
@@ -81,7 +88,7 @@ func desktopAppOptions(app *DesktopApp) *options.App {
 		},
 		OnStartup:  app.startup,
 		OnShutdown: app.shutdown,
-		Bind:       []interface{}{app},
+		Bind:       []any{app},
 	}
 }
 

@@ -37,5 +37,8 @@ try {
     $env:CANVAS_FFMPEG_PATH = $previousFFmpeg
     $env:CANVAS_FFPROBE_PATH = $previousFFprobe
     $env:BEEFTV_TEST_BUNDLED_MEDIA = $previousTest
+    $resolvedScratch = [IO.Path]::GetFullPath($scratch)
+    $expectedTempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+    if (-not $resolvedScratch.StartsWith($expectedTempRoot, [StringComparison]::OrdinalIgnoreCase) -or (Split-Path -Leaf $resolvedScratch) -notlike 'beeftv-media-*') { throw "Unsafe media test scratch path: $resolvedScratch" }
     if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
 }

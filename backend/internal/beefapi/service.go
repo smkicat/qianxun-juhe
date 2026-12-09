@@ -16,8 +16,8 @@ import (
 )
 
 var (
-	errRevoked      = errors.New("BeefTV 连接已失效，请重新连接")
-	errNotConnected = errors.New("尚未连接 BeefTV")
+	errRevoked      = errors.New("千寻连接已失效，请重新连接")
+	errNotConnected = errors.New("尚未连接千寻账号")
 	errStore        = errors.New("保存连接失败，请重试")
 )
 
@@ -81,7 +81,7 @@ func New(opts Options) (*Service, error) {
 		hostname, _ = os.Hostname()
 	}
 	if hostname == "" {
-		hostname = "BeefTV"
+		hostname = "QianxunTV"
 	}
 	clientVersion := strings.TrimSpace(opts.ClientVersion)
 	if clientVersion == "" {
@@ -334,7 +334,7 @@ func (s *Service) Start(ctx context.Context) (Summary, error) {
 	s.state.AuthorizationOrigin = s.origin
 	s.state.ProviderBaseURL = ""
 	s.state.Status = StateConnecting
-	s.state.LastError = "正在连接 BeefTV"
+	s.state.LastError = "正在连接千寻账号"
 	s.mu.Unlock()
 
 	device, err := s.requestDeviceCode()
@@ -619,8 +619,8 @@ func (s *Service) acceptToken(ctx context.Context, deviceCode string, token toke
 	s.state.Device.DeviceCode = deviceCode
 	s.state.EncryptedAPIKey = encrypted
 	s.state.ProviderBaseURL = ProviderBaseURL(origin)
-	s.state.Market = "enterprise"
-	s.state.Group = "enterprise"
+	s.state.Market = token.Market
+	s.state.Group = token.Group
 	s.state.Account = &account
 	s.state.KeyName = token.KeyName
 	s.state.TokenID = tokenID

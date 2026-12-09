@@ -56,7 +56,7 @@ func newEnterpriseServer(t *testing.T, fake *fakeEnterprise) *httptest.Server {
 			writeNumericToken(w, r, "", "enterprise")
 			return
 		case "nogroup":
-			writeNumericToken(w, r, "enterprise", "")
+			writeNumericToken(w, r, "qianxun", "")
 			return
 		}
 		if fake.pending.Add(-1) >= 0 {
@@ -64,7 +64,7 @@ func newEnterpriseServer(t *testing.T, fake *fakeEnterprise) *httptest.Server {
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "authorization_pending"})
 			return
 		}
-		writeNumericToken(w, r, "enterprise", "enterprise")
+		writeNumericToken(w, r, "qianxun", "enterprise")
 	})
 	mux.HandleFunc("/api/oauth/device/complete", func(w http.ResponseWriter, r *http.Request) {
 		fake.mu.Lock()
@@ -92,7 +92,7 @@ func newEnterpriseServer(t *testing.T, fake *fakeEnterprise) *httptest.Server {
 		fake.cancels++
 		_ = json.NewEncoder(w).Encode(map[string]any{"success": true})
 	})
-	mux.HandleFunc("/v1/beeftv/connection", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/v1/qianxuntv/connection", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodDelete {
 			fake.deletes++
 			w.WriteHeader(http.StatusNoContent)
@@ -263,7 +263,7 @@ func TestConnectionHappyPathSavesBeforeAckAndHidesKey(t *testing.T) {
 	if connected.Account == nil || connected.Account.ID.String() != "42" || connected.TokenID != "9001" || !connected.HasCredential {
 		t.Fatalf("connected = %#v", connected)
 	}
-	if !strings.HasSuffix(connected.WalletURL, "/console/topup") {
+	if !strings.HasSuffix(connected.WalletURL, "/wallet") {
 		t.Fatalf("wallet = %q", connected.WalletURL)
 	}
 	if strings.Contains(mustJSON(t, connected), "ent-secret-key") {
@@ -572,7 +572,7 @@ func TestOpenWalletUsesConsoleTopup(t *testing.T) {
 	if err := svc.OpenWallet(); err != nil {
 		t.Fatal(err)
 	}
-	if len(fake.opened) != 1 || !strings.HasSuffix(fake.opened[0], "/console/topup") || !strings.Contains(fake.opened[0], PreviewLocalHost) {
+	if len(fake.opened) != 1 || !strings.HasSuffix(fake.opened[0], "/wallet") || !strings.Contains(fake.opened[0], PreviewLocalHost) {
 		t.Fatalf("opened = %#v", fake.opened)
 	}
 }
@@ -629,7 +629,7 @@ func TestAcceptTokenReplacesCatalogAndRevokesPriorKeyOnAccountSwitch(t *testing.
 	}
 	fake.mu.Unlock()
 	if err := svc.acceptToken(context.Background(), "dev-switch", tokenSuccess{
-		APIKey: "ent-secret-key-2", BaseURL: TokenBaseURL(svc.Origin()), Market: "enterprise", Group: "enterprise",
+		APIKey: "ent-secret-key-2", BaseURL: TokenBaseURL(svc.Origin()), Market: "qianxun", Group: "enterprise",
 		KeyName: "BeefTV-2", TokenID: wireID("9002"),
 		Account: Account{ID: wireID("99"), Username: "other", DisplayName: "Other"},
 	}); err != nil {

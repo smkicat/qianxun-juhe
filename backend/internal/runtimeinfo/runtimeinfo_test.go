@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"infinite-canvas/backend/internal/desktopstorage"
 )
 
 func TestMain(m *testing.M) {
@@ -151,6 +153,34 @@ func TestDefaultDataDirHonorsOverrides(t *testing.T) {
 	}
 	if got != filepath.Join("tmp", "cli-data") {
 		t.Fatalf("BEEFTV_DATA_DIR 应优先，得到 %q", got)
+	}
+}
+
+func TestDefaultDiscoveryMatchesDesktopWorkspace(t *testing.T) {
+	profile := t.TempDir()
+	t.Setenv("APPDATA", profile)
+	t.Setenv("XDG_CONFIG_HOME", profile)
+	t.Setenv("HOME", profile)
+	t.Setenv("USERPROFILE", profile)
+	t.Setenv("BEEFTV_DATA_DIR", "")
+	t.Setenv("CANVAS_DESKTOP_DATA_DIR", "")
+	configRoot, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(filepath.Join(configRoot, "BeefTV"), "http://127.0.0.1:53212/api", "upstream"); err != nil {
+		t.Fatal(err)
+	}
+	desktopRoot, err := desktopstorage.DefaultRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(desktopRoot, "http://127.0.0.1:53211/api", "qianxuntv"); err != nil {
+		t.Fatal(err)
+	}
+	info, ok := Discover("")
+	if !ok || info.Version != "qianxuntv" || info.BaseURL != "http://127.0.0.1:53211/api" {
+		t.Fatalf("CLI did not discover the desktop's workspace: %+v, found=%v", info, ok)
 	}
 }
 

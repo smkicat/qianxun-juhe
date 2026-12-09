@@ -9,15 +9,15 @@ import (
 )
 
 const (
-	ProductionOrigin = "https://beeftv.app"
-	LegacyOrigin     = "https://enterprise.beefapi.com"
+	ProductionOrigin = "https://qianxunjuhe.com"
+	LegacyOrigin     = ProductionOrigin
 	PreviewLocalHost = "enterprise.localhost"
-	ClientID         = "beeftv-enterprise-v1"
+	ClientID         = "qianxuntv-desktop-v1"
 	ClientScope      = "inference"
 	CredentialRef    = "beefapi-enterprise"
 	ChannelID        = "beefapi"
-	TestOriginEnv    = "BEEFTV_ENTERPRISE_TEST_ORIGIN"
-	WalletPath       = "/console/topup"
+	TestOriginEnv    = "QIANXUNTV_TEST_ORIGIN"
+	WalletPath       = "/wallet"
 )
 
 // CanonicalOrigin defaults to BeefTV and only accepts the legacy enterprise
@@ -146,5 +146,5 @@ func IsEnterpriseBaseURL(baseURL string) bool {
 		return false
 	}
 	host := strings.ToLower(parsed.Hostname())
-	return parsed.Scheme == "https" && parsed.User == nil && (parsed.Port() == "" || parsed.Port() == "443") && (host == "enterprise.beefapi.com" || host == "beeftv.app")
+	return parsed.Scheme == "https" && parsed.User == nil && (parsed.Port() == "" || parsed.Port() == "443") && host == "qianxunjuhe.com"
 }

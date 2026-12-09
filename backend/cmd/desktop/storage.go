@@ -12,6 +12,7 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 	"infinite-canvas/backend/internal/bootstrap"
 	"infinite-canvas/backend/internal/desktopstorage"
+	"infinite-canvas/backend/internal/product"
 	"infinite-canvas/backend/internal/runtimeinfo"
 )
 
@@ -73,9 +74,9 @@ func (a *DesktopApp) ChooseStorageDirectory() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	path, err := wailsruntime.OpenDirectoryDialog(ctx, wailsruntime.OpenDialogOptions{Title: "选择 BeefTV 数据存储文件夹"})
+	path, err := wailsruntime.OpenDirectoryDialog(ctx, wailsruntime.OpenDialogOptions{Title: "选择" + product.Name + "数据存储文件夹"})
 	if err == nil && path != "" && filepath.Dir(path) == path {
-		path = filepath.Join(path, "BeefTV")
+		path = filepath.Join(path, product.ExecutableName)
 	}
 	return path, err
 }

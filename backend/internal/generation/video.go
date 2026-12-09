@@ -161,7 +161,7 @@ func NewAPIVideoResultURL(state map[string]interface{}) string {
 
 func NestedNewAPIVideoResultURL(payload map[string]interface{}, allowResultURL bool, depth int) string {
 	if depth < 2 {
-		for _, key := range []string{"data", "result", "video"} {
+		for _, key := range []string{"data", "result", "video", "content"} {
 			if nested, ok := payload[key].(map[string]interface{}); ok {
 				if videoURL := NestedNewAPIVideoResultURL(nested, true, depth+1); videoURL != "" {
 					return videoURL
@@ -300,7 +300,7 @@ func RunSeedanceVideosTask(ctx context.Context, input Input, pollPolicy VideoPol
 // terminal state as authoritative and use its URL for the content download.
 func SeedancePollStatusAndURL(state map[string]interface{}) (string, string) {
 	status := strings.ToLower(stringField(state, "status"))
-	videoURL := stringField(state, "video_url")
+	videoURL := NewAPIVideoResultURL(state)
 	if metadata, ok := state["metadata"].(map[string]interface{}); ok {
 		if generationStatus := strings.ToLower(stringField(metadata, "generation_status")); generationStatus != "" {
 			status = generationStatus
@@ -318,6 +318,9 @@ func SeedancePollStatusAndURL(state map[string]interface{}) (string, string) {
 // 2.5 uses explicit roles even for one frame; 2.0 retains the legacy image field
 // only when the single image has explicit frame intent.
 func BeefAPIVideoRequestBody(input Input) (map[string]interface{}, error) {
+	if providerpreset.IsBeefAPIEndpoint(input.Config.BaseURL) {
+		return qianxunVideoRequestBody(input)
+	}
 	if IsBeefAPIH3Model(input.Config.Model) {
 		return beefAPIH3VideoBody(input)
 	}

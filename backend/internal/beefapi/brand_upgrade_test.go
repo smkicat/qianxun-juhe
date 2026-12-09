@@ -65,7 +65,7 @@ func TestBrandUpgradePreservesEncryptedIssuerAndRedactsUI(t *testing.T) {
 			if _, err := svc.Disconnect(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if requested != origin+"/v1/beeftv/connection" {
+			if requested != origin+"/v1/qianxuntv/connection" {
 				t.Fatalf("revoke issuer = %s", requested)
 			}
 			// The empty device response intentionally stops before polling.

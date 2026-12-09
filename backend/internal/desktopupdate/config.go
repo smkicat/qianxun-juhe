@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"runtime"
 	"strings"
+
+	"infinite-canvas/backend/internal/product"
 )
 
 // Link-time variables. Release builds inject an HTTPS feed and a base64 raw
@@ -16,17 +18,17 @@ var (
 )
 
 const (
-	helperFlag      = "--beeftv-update-helper"
-	appBundleName   = "BeefTV.app"
-	linuxBundleName = "BeefTV-linux"
-	windowsExeName  = "BeefTV.exe"
+	helperFlag      = "--qianxuntv-update-helper"
+	appBundleName   = product.ExecutableName + ".app"
+	linuxBundleName = product.ExecutableName + "-linux"
+	windowsExeName  = product.ExecutableName + ".exe"
 	pluginDirName   = "plugin-packages"
 	// 随包 CLI：外部 Agent 的接入入口，升级包里必须带上，否则升级一次就断了接入。
 	// 它必须待在自己的 cli 目录里：macOS 与 Windows 的文件名都不分大小写，
-	// beeftv 直接放在主程序旁边会和 BeefTV / BeefTV.exe 撞成同一个文件。
+	// CLI与主程序必须分目录，避免不区分大小写的文件系统将两者视为同一文件。
 	cliDirName      = "cli"
-	darwinCLIName   = "beeftv"
-	windowsCLIName  = "beeftv.exe"
+	darwinCLIName   = product.Slug
+	windowsCLIName  = product.Slug + ".exe"
 	pluginExtension = ".beeftv-plugin"
 	payloadSchema   = 1
 	maxFeedBytes    = 1 << 20

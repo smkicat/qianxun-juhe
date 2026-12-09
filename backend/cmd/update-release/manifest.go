@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,8 +15,8 @@ import (
 
 const (
 	payloadSchema       = 1
-	defaultFeedURL      = "https://beeftv-components-1481187348.cos.ap-guangzhou.myqcloud.com/beeftv/desktop-update.json"
-	defaultDownloadHost = "https://beeftv-components-1481187348.cos.ap-guangzhou.myqcloud.com/beeftv"
+	defaultFeedURL      = ""
+	defaultDownloadHost = ""
 	updaterImportPath   = "infinite-canvas/backend/internal/desktopupdate"
 )
 
@@ -51,7 +52,7 @@ func cmdSign(args []string, stdout, stderr io.Writer) error {
 	downloadBase := fs.String("download-base", defaultDownloadHost, "prefix for per-version asset URLs")
 	requirePlatforms := fs.String("require-platforms", "", "comma-separated platforms that must all be present")
 	var assets assetFlags
-	fs.Var(&assets, "asset", "platform=path, repeatable (example: darwin-arm64=/tmp/BeefTV-v1.6.0-darwin-arm64.zip)")
+	fs.Var(&assets, "asset", "platform=path, repeatable (example: darwin-arm64=/tmp/QianxunTV-v1.6.0-darwin-arm64.zip)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -78,7 +79,7 @@ func cmdSign(args []string, stdout, stderr io.Writer) error {
 			return err
 		}
 		if !derivedPublicEquals(private, public) {
-			return fmt.Errorf("private key does not match --expect-public-key / BEEFTV_UPDATER_PUBLIC_KEY")
+			return fmt.Errorf("private key does not match --expect-public-key / QIANXUNTV_UPDATER_PUBLIC_KEY")
 		}
 	}
 
@@ -170,11 +171,12 @@ func cmdPrintLdflags(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("print-ldflags: %w; unsigned desktop builds cannot publish an updater feed", err)
 	}
 	feed := strings.TrimSpace(*feedURL)
-	if envFeed := strings.TrimSpace(os.Getenv("BEEFTV_UPDATER_FEED_URL")); envFeed != "" && feed == defaultFeedURL {
+	if envFeed := strings.TrimSpace(os.Getenv("QIANXUNTV_UPDATER_FEED_URL")); envFeed != "" && feed == defaultFeedURL {
 		feed = envFeed
 	}
-	if !strings.HasPrefix(feed, "https://") {
-		return fmt.Errorf("feed URL must be HTTPS")
+	parsedFeed, err := url.Parse(feed)
+	if err != nil || parsedFeed.Scheme != "https" || parsedFeed.Hostname() == "" || parsedFeed.User != nil || parsedFeed.Fragment != "" || strings.ContainsAny(feed, " \t\r\n") {
+		return fmt.Errorf("an explicit HTTPS feed URL without credentials or fragments is required")
 	}
 	fmt.Fprintln(stdout, formatLdflags(feed, publicText))
 	return nil

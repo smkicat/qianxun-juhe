@@ -7,6 +7,35 @@ import (
 	"testing"
 )
 
+func TestDefaultWorkspaceDoesNotAdoptAnotherProductStorage(t *testing.T) {
+	profile := t.TempDir()
+	t.Setenv("APPDATA", profile)
+	t.Setenv("XDG_CONFIG_HOME", profile)
+	t.Setenv("HOME", profile)
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	previousRoot := filepath.Join(configDir, "BeefTV")
+	previousData := t.TempDir()
+	if err := Save(previousRoot, previousData, ""); err != nil {
+		t.Fatal(err)
+	}
+	root, err := DefaultRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root == previousRoot || root == previousData {
+		t.Fatalf("adopted another product's workspace: %s", root)
+	}
+	if actual, err := Resolve(root); err != nil || actual != root {
+		t.Fatalf("fresh workspace = %q, error = %v", actual, err)
+	}
+	if actual, err := Resolve(previousRoot); err != nil || actual != previousData {
+		t.Fatalf("changed another product's storage pointer: %q, %v", actual, err)
+	}
+}
+
 func TestMigrationCopiesAndVerifiesCompleteWorkspaceAndKeepsSource(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "old")
 	target := filepath.Join(t.TempDir(), "new")

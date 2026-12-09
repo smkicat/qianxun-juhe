@@ -1,4 +1,4 @@
-name: Release desktop
+name: QianxunTV release preparation
 
 on:
   workflow_dispatch:
@@ -17,11 +17,12 @@ permissions:
 
 env:
   GOTOOLCHAIN: local
-  BEEFTV_UPDATER_FEED_URL: https://beeftv-components-1481187348.cos.ap-guangzhou.myqcloud.com/beeftv/desktop-update.json
-  UPDATER_DOWNLOAD_BASE: https://beeftv-components-1481187348.cos.ap-guangzhou.myqcloud.com/beeftv
-  RELEASE_ENDPOINT: https://cos.ap-guangzhou.myqcloud.com
-  RELEASE_REGION: ap-guangzhou
-  RELEASE_BUCKET: beeftv-components-1481187348
+  QIANXUNTV_UPDATER_FEED_URL: ${{ vars.QIANXUNTV_UPDATER_FEED_URL }}
+  UPDATER_DOWNLOAD_BASE: ${{ vars.QIANXUNTV_UPDATER_DOWNLOAD_BASE }}
+  RELEASE_ENDPOINT: ${{ vars.QIANXUNTV_RELEASE_ENDPOINT }}
+  RELEASE_REGION: ${{ vars.QIANXUNTV_RELEASE_REGION }}
+  RELEASE_BUCKET: ${{ vars.QIANXUNTV_RELEASE_BUCKET }}
+  RELEASE_REPOSITORY: ${{ vars.QIANXUNTV_RELEASE_REPOSITORY }}
 
 jobs:
   preflight:
@@ -36,17 +37,29 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       commit: ${{ steps.meta.outputs.commit }}
     steps:
-      - name: Require official main
+      # P7 must replace the inherited uploader and published-product upgrade
+      # fixtures before this workflow can create releases or write cloud objects.
+      - name: Stop before unimplemented QianxunTV publication
+        run: |
+          echo "::error::QianxunTV public publication is not enabled yet. Complete the P7 uploader and published-upgrade migration before enabling this workflow."
+          exit 1
+      - name: Require configured QianxunTV release repository
         run: |
           set -euo pipefail
           if [[ "${{ github.ref }}" != "refs/heads/main" ]]; then
             echo "Desktop updater releases can only be dispatched from main. Current ref: ${{ github.ref }}"
             exit 1
           fi
-          if [[ "${{ github.repository }}" != "glanderness/BeefTV" ]]; then
-            echo "This workflow publishes production updater assets for glanderness/BeefTV only."
+          if [[ -z "$RELEASE_REPOSITORY" || "${{ github.repository }}" != "$RELEASE_REPOSITORY" ]]; then
+            echo "Configure QIANXUNTV_RELEASE_REPOSITORY for this QianxunTV repository before publishing."
             exit 1
           fi
+          for variable in QIANXUNTV_UPDATER_FEED_URL UPDATER_DOWNLOAD_BASE RELEASE_ENDPOINT RELEASE_REGION RELEASE_BUCKET; do
+            if [[ -z "${!variable}" ]]; then
+              echo "Missing QianxunTV release configuration: $variable"
+              exit 1
+            fi
+          done
 
       - uses: actions/checkout@v4
         with:
@@ -67,8 +80,8 @@ jobs:
 
       - name: Require updater keys
         env:
-          BEEFTV_UPDATER_PRIVATE_KEY: ${{ secrets.BEEFTV_UPDATER_PRIVATE_KEY }}
-          BEEFTV_UPDATER_PUBLIC_KEY: ${{ vars.BEEFTV_UPDATER_PUBLIC_KEY }}
+          QIANXUNTV_UPDATER_PRIVATE_KEY: ${{ secrets.QIANXUNTV_UPDATER_PRIVATE_KEY }}
+          QIANXUNTV_UPDATER_PUBLIC_KEY: ${{ vars.QIANXUNTV_UPDATER_PUBLIC_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.BEEFTV_COS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.BEEFTV_COS_SECRET_ACCESS_KEY }}
         run: |
@@ -80,8 +93,8 @@ jobs:
           python3 scripts/publish-desktop-r2.py check-store --provider cos \
             --endpoint-url "$RELEASE_ENDPOINT" --region "$RELEASE_REGION" \
             --bucket "$RELEASE_BUCKET" --public-base "$UPDATER_DOWNLOAD_BASE"
-          if [[ -z "${BEEFTV_UPDATER_PRIVATE_KEY:-}" ]]; then
-            echo "Missing GitHub Actions secret BEEFTV_UPDATER_PRIVATE_KEY."
+          if [[ -z "${QIANXUNTV_UPDATER_PRIVATE_KEY:-}" ]]; then
+            echo "Missing GitHub Actions secret QIANXUNTV_UPDATER_PRIVATE_KEY."
             echo "It must be standard base64 of a 64-byte Ed25519 private key."
             echo "Generate a keypair locally with:"
             echo "  cd backend && go run ./cmd/update-release gen-key --private-key /path/to/beeftv-updater.private --public-key /path/to/beeftv-updater.public"
@@ -89,8 +102,8 @@ jobs:
             echo "Unsigned automatic updates are not published."
             exit 1
           fi
-          if [[ -z "${BEEFTV_UPDATER_PUBLIC_KEY:-}" ]]; then
-            echo "Missing GitHub Actions variable BEEFTV_UPDATER_PUBLIC_KEY."
+          if [[ -z "${QIANXUNTV_UPDATER_PUBLIC_KEY:-}" ]]; then
+            echo "Missing GitHub Actions variable QIANXUNTV_UPDATER_PUBLIC_KEY."
             echo "It must be standard base64 of the matching 32-byte Ed25519 public key."
             echo "Unsigned automatic updates are not published."
             exit 1
@@ -99,8 +112,8 @@ jobs:
       - name: Validate version, changelog, keys, and uniqueness
         id: meta
         env:
-          BEEFTV_UPDATER_PRIVATE_KEY: ${{ secrets.BEEFTV_UPDATER_PRIVATE_KEY }}
-          BEEFTV_UPDATER_PUBLIC_KEY: ${{ vars.BEEFTV_UPDATER_PUBLIC_KEY }}
+          QIANXUNTV_UPDATER_PRIVATE_KEY: ${{ secrets.QIANXUNTV_UPDATER_PRIVATE_KEY }}
+          QIANXUNTV_UPDATER_PUBLIC_KEY: ${{ vars.QIANXUNTV_UPDATER_PUBLIC_KEY }}
           CONFIRM_VERSION: ${{ inputs.confirm_version }}
         working-directory: backend
         run: |
@@ -137,9 +150,9 @@ jobs:
           go run ./cmd/update-release print-ldflags >/dev/null
 
           derived="$(go run ./cmd/update-release public-key | tr -d '\r\n')"
-          expected="$(printf '%s' "$BEEFTV_UPDATER_PUBLIC_KEY" | tr -d '\r\n')"
+          expected="$(printf '%s' "$QIANXUNTV_UPDATER_PUBLIC_KEY" | tr -d '\r\n')"
           if [[ "$derived" != "$expected" ]]; then
-            echo "Private key does not derive GitHub variable BEEFTV_UPDATER_PUBLIC_KEY."
+            echo "Private key does not derive GitHub variable QIANXUNTV_UPDATER_PUBLIC_KEY."
             echo "Release binaries and the signed feed must use the same public key."
             exit 1
           fi
@@ -173,7 +186,7 @@ jobs:
           set -euo pipefail
           gh release create "$VERSION" \
             --draft \
-            --title "BeefTV $VERSION" \
+            --title "QianxunTV $VERSION" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             --target "${{ github.sha }}"
 
@@ -257,14 +270,14 @@ jobs:
         env:
           BEEFTV_SKIP_LOCAL_VERIFY: "1"
           BEEFTV_WAILS_PLATFORM: ${{ matrix.wails_platform }}
-          BEEFTV_UPDATER_PUBLIC_KEY: ${{ vars.BEEFTV_UPDATER_PUBLIC_KEY }}
+          QIANXUNTV_UPDATER_PUBLIC_KEY: ${{ vars.QIANXUNTV_UPDATER_PUBLIC_KEY }}
         run: ./scripts/build-beeftv-release.sh
 
       - name: Build Windows desktop
         if: runner.os == 'Windows'
         env:
-          BEEFTV_UPDATER_PUBLIC_KEY: ${{ vars.BEEFTV_UPDATER_PUBLIC_KEY }}
-          BEEFTV_EXTRA_LDFLAGS: -X infinite-canvas/backend/internal/app.depthWindowsManifestPublicKeyBase64=${{ vars.BEEFTV_UPDATER_PUBLIC_KEY }}
+          QIANXUNTV_UPDATER_PUBLIC_KEY: ${{ vars.QIANXUNTV_UPDATER_PUBLIC_KEY }}
+          BEEFTV_EXTRA_LDFLAGS: -X infinite-canvas/backend/internal/app.depthWindowsManifestPublicKeyBase64=${{ vars.QIANXUNTV_UPDATER_PUBLIC_KEY }}
           CGO_ENABLED: "1"
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-beeftv-windows-release.ps1
@@ -290,14 +303,14 @@ jobs:
           mkdir -p ../dist
           input="cmd/desktop/build/bin"
           if [[ "$PLATFORM" == darwin-* ]]; then
-            input="$input/BeefTV.app"
+            input="$input/QianxunTV.app"
           elif [[ "$PLATFORM" == linux-amd64 ]]; then
-            input="$input/BeefTV-linux"
+            input="$input/QianxunTV-linux"
           fi
           go run ./cmd/update-release package \
             --platform "$PLATFORM" \
             --input "$input" \
-            --output "../dist/BeefTV-${VERSION}-${PLATFORM}.zip"
+            --output "../dist/QianxunTV-${VERSION}-${PLATFORM}.zip"
 
       - uses: actions/setup-python@v5
         with:
@@ -322,9 +335,9 @@ jobs:
           set -euo pipefail
           payload='backend/cmd/desktop/build/bin'
           suffix='-setup.exe'
-          if [[ "$PLATFORM" == darwin-* ]]; then payload="$payload/BeefTV.app"; suffix='.dmg'; fi
-          if [[ "$PLATFORM" == linux-* ]]; then payload="$payload/BeefTV-linux"; suffix='.deb'; fi
-          command=(python scripts/smoke-desktop-installer.py --platform "$PLATFORM" --installer "dist/BeefTV-${VERSION}-${PLATFORM}${suffix}" --payload "$payload")
+          if [[ "$PLATFORM" == darwin-* ]]; then payload="$payload/QianxunTV.app"; suffix='.dmg'; fi
+          if [[ "$PLATFORM" == linux-* ]]; then payload="$payload/QianxunTV-linux"; suffix='.deb'; fi
+          command=(python scripts/smoke-desktop-installer.py --platform "$PLATFORM" --installer "dist/QianxunTV-${VERSION}-${PLATFORM}${suffix}" --payload "$payload")
           if [[ "$PLATFORM" == linux-* ]]; then xvfb-run -a dbus-run-session -- "${command[@]}"; else "${command[@]}"; fi
 
       - name: Verify MCP from final packaged CLI
@@ -334,16 +347,16 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: |
           python scripts/smoke-packaged-cli_test.py
-          python scripts/smoke-packaged-cli.py --archive "dist/BeefTV-${VERSION}-${PLATFORM}.zip" --platform "$PLATFORM"
+          python scripts/smoke-packaged-cli.py --archive "dist/QianxunTV-${VERSION}-${PLATFORM}.zip" --platform "$PLATFORM"
 
       - name: Verify upgrades from released Windows clients
         if: runner.os == 'Windows'
         shell: pwsh
-        run: python scripts/test-windows-published-upgrade.py --archive "dist/BeefTV-${{ needs.preflight.outputs.version }}-windows-amd64.zip" --version "${{ needs.preflight.outputs.version }}" --output dist/windows-upgrade-evidence.json
+        run: python scripts/test-windows-published-upgrade.py --archive "dist/QianxunTV-${{ needs.preflight.outputs.version }}-windows-amd64.zip" --version "${{ needs.preflight.outputs.version }}" --output dist/windows-upgrade-evidence.json
 
       - name: Verify Linux desktop window from final archive
         if: runner.os == 'Linux'
-        run: xvfb-run -a dbus-run-session -- python3 scripts/smoke-linux-desktop.py --archive "dist/BeefTV-${{ needs.preflight.outputs.version }}-linux-amd64.zip"
+        run: xvfb-run -a dbus-run-session -- python3 scripts/smoke-linux-desktop.py --archive "dist/QianxunTV-${{ needs.preflight.outputs.version }}-linux-amd64.zip"
 
       - name: Preserve Windows upgrade acceptance
         if: always() && runner.os == 'Windows'
@@ -356,7 +369,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.platform }}
-          path: dist/BeefTV-${{ needs.preflight.outputs.version }}-${{ matrix.platform }}*
+          path: dist/QianxunTV-${{ needs.preflight.outputs.version }}-${{ matrix.platform }}*
           retention-days: 7
           if-no-files-found: error
 
@@ -371,8 +384,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.preflight.outputs.version }}
       COMMIT: ${{ needs.preflight.outputs.commit }}
-      BEEFTV_UPDATER_PRIVATE_KEY: ${{ secrets.BEEFTV_UPDATER_PRIVATE_KEY }}
-      BEEFTV_UPDATER_PUBLIC_KEY: ${{ vars.BEEFTV_UPDATER_PUBLIC_KEY }}
+      QIANXUNTV_UPDATER_PRIVATE_KEY: ${{ secrets.QIANXUNTV_UPDATER_PRIVATE_KEY }}
+      QIANXUNTV_UPDATER_PUBLIC_KEY: ${{ vars.QIANXUNTV_UPDATER_PUBLIC_KEY }}
       AWS_ACCESS_KEY_ID: ${{ secrets.BEEFTV_COS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.BEEFTV_COS_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: ap-guangzhou
@@ -405,14 +418,14 @@ jobs:
       - name: Check complete platform set
         run: |
           set -euo pipefail
-          mapfile -t zips < <(find dist -maxdepth 1 -name "BeefTV-${VERSION}-*.zip" | LC_ALL=C sort)
+          mapfile -t zips < <(find dist -maxdepth 1 -name "QianxunTV-${VERSION}-*.zip" | LC_ALL=C sort)
           if [[ "${#zips[@]}" -ne 4 ]]; then
             echo "Expected 4 platform zips on draft $VERSION before signing desktop-update.json, found ${#zips[@]}."
             printf '%s\n' "${zips[@]}"
             exit 1
           fi
           for name in "darwin-arm64.dmg" "darwin-amd64.dmg" "windows-amd64-setup.exe" "linux-amd64.deb"; do
-            test -s "dist/BeefTV-${VERSION}-${name}"
+            test -s "dist/QianxunTV-${VERSION}-${name}"
           done
 
       - name: Sign and verify desktop-update.json
@@ -424,16 +437,16 @@ jobs:
             --commit "$COMMIT" \
             --changelog ../CHANGELOG.md \
             --download-base "$UPDATER_DOWNLOAD_BASE" \
-            --expect-public-key "$BEEFTV_UPDATER_PUBLIC_KEY" \
+            --expect-public-key "$QIANXUNTV_UPDATER_PUBLIC_KEY" \
             --require-platforms darwin-arm64,darwin-amd64,windows-amd64,linux-amd64 \
-            --asset "darwin-arm64=../dist/BeefTV-${VERSION}-darwin-arm64.zip" \
-            --asset "darwin-amd64=../dist/BeefTV-${VERSION}-darwin-amd64.zip" \
-            --asset "windows-amd64=../dist/BeefTV-${VERSION}-windows-amd64.zip" \
-            --asset "linux-amd64=../dist/BeefTV-${VERSION}-linux-amd64.zip" \
+            --asset "darwin-arm64=../dist/QianxunTV-${VERSION}-darwin-arm64.zip" \
+            --asset "darwin-amd64=../dist/QianxunTV-${VERSION}-darwin-amd64.zip" \
+            --asset "windows-amd64=../dist/QianxunTV-${VERSION}-windows-amd64.zip" \
+            --asset "linux-amd64=../dist/QianxunTV-${VERSION}-linux-amd64.zip" \
             --output "../dist/desktop-update.json"
           go run ./cmd/update-release verify \
             --envelope "../dist/desktop-update.json" \
-            --public-key-text "$BEEFTV_UPDATER_PUBLIC_KEY"
+            --public-key-text "$QIANXUNTV_UPDATER_PUBLIC_KEY"
 
       - name: Stage and verify immutable COS assets
         run: |
@@ -446,7 +459,7 @@ jobs:
       - name: Publish signed GitHub release
         run: |
           set -euo pipefail
-          gh release upload "$VERSION" "dist/desktop-update.json" dist/BeefTV-"$VERSION"-*.zip dist/BeefTV-"$VERSION"-*.dmg dist/BeefTV-"$VERSION"-*-setup.exe dist/BeefTV-"$VERSION"-*.deb
+          gh release upload "$VERSION" "dist/desktop-update.json" dist/QianxunTV-"$VERSION"-*.zip dist/QianxunTV-"$VERSION"-*.dmg dist/QianxunTV-"$VERSION"-*-setup.exe dist/QianxunTV-"$VERSION"-*.deb
           gh release edit "$VERSION" --draft=false --latest
 
       - name: Activate verified COS update feed
@@ -456,4 +469,4 @@ jobs:
             --verifier "$RUNNER_TEMP/update-release" --provider cos \
             --endpoint-url "$RELEASE_ENDPOINT" --region "$RELEASE_REGION" \
             --bucket "$RELEASE_BUCKET" --public-base "$UPDATER_DOWNLOAD_BASE"
-          echo "Published $VERSION at $BEEFTV_UPDATER_FEED_URL."
+          echo "Published $VERSION at $QIANXUNTV_UPDATER_FEED_URL."

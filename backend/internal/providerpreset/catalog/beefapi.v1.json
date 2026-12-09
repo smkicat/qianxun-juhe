@@ -1,7 +1,7 @@
 {
   "id": "beefapi",
-  "displayName": "BeefTV",
-  "baseUrl": "https://beeftv.app",
+  "displayName": "千寻聚合",
+  "baseUrl": "https://qianxunjuhe.com",
   "catalogProtocol": "openai",
   "presetVersion": 1,
   "pinned": true,

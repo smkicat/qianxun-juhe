@@ -13,6 +13,7 @@ import (
 
 	"infinite-canvas/backend/internal/agentops"
 	"infinite-canvas/backend/internal/app"
+	"infinite-canvas/backend/internal/product"
 )
 
 // 外部 Agent 接入的签发面：只有桌面自己的界面能开客户端凭据，外部客户端拿到的
@@ -141,15 +142,14 @@ func clientView(item agentops.ClientRegistration) gin.H {
 // bundledCLIPath 给出随包 CLI 的绝对路径。
 //
 // 安装版里 CLI 在主程序旁边的 cli 目录里：macOS 是
-// BeefTV.app/Contents/MacOS/cli/beeftv，Windows 是 BeefTV.exe 旁边的 cli\beeftv.exe。
-// 它不能直接放在主程序同一层：macOS 与 Windows 的文件名都不分大小写，beeftv 会和
-// BeefTV / BeefTV.exe 变成同一个文件，把主程序覆盖掉。
+// QianxunTV.app/Contents/MacOS/cli/qianxuntv，Windows 是主程序旁边的 cli\qianxuntv.exe。
+// 它不能直接放在主程序同一层，避免不区分大小写的文件系统把CLI与主程序视为同一文件。
 //
-// 缺失时不回退 PATH：Windows 会把 beeftv.exe 解析成桌面主程序 BeefTV.exe。
+// 缺失时不回退 PATH，防止解析到桌面主程序或其他安装位置的CLI。
 func bundledCLIPath() (string, bool) {
-	name := "beeftv"
+	name := product.Slug
 	if runtime.GOOS == "windows" {
-		name = "beeftv.exe"
+		name += ".exe"
 	}
 	executable, err := os.Executable()
 	if err != nil {
@@ -166,13 +166,13 @@ func bundledCLIPath() (string, bool) {
 	return candidate, true
 }
 
-// cliInstallCommand 把随包 CLI 接到用户的 PATH 上，方便在终端直接敲 beeftv。
+// cliInstallCommand 把随包 CLI 接到用户的 PATH 上。
 func cliInstallCommand(cliPath string) string {
 	if runtime.GOOS == "windows" {
 		dir := filepath.Dir(cliPath)
 		return `[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ` + shellQuote(";"+dir) + `, "User")`
 	}
-	return "ln -sf " + shellQuote(cliPath) + " /usr/local/bin/beeftv"
+	return "ln -sf " + shellQuote(cliPath) + " /usr/local/bin/" + product.Slug
 }
 
 // clientSetup 生成可直接粘贴的接入配置。命令里带的是客户端自己的凭据，
