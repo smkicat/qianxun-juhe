@@ -129,6 +129,8 @@ APP_BUNDLE="$DESKTOP_DIR/build/bin/QianxunTV.app"
 PLUGIN_RESOURCE_DIR="$APP_BUNDLE/Contents/Resources/plugin-packages"
 mkdir -p "$PLUGIN_RESOURCE_DIR"
 cp "$ROOT_DIR/plugin-packages/"*.beeftv-plugin "$PLUGIN_RESOURCE_DIR/"
+cp "$ROOT_DIR/LICENSE" "$ROOT_DIR/NOTICE" "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$APP_BUNDLE/Contents/Resources/"
+cp -R "$ROOT_DIR/licenses" "$APP_BUNDLE/Contents/Resources/licenses"
 
 bun "$ROOT_DIR/scripts/package-agent-host.mjs" "$AGENT_TARGET" \
   "$APP_BUNDLE/Contents/Resources/agent-host"
@@ -174,7 +176,7 @@ if [[ -f "$APP_PLIST" ]] && command -v plutil >/dev/null 2>&1; then
   plutil -replace CFBundleShortVersionString -string "$MACOS_VERSION" "$APP_PLIST"
   plutil -replace CFBundleVersion -string "$MACOS_VERSION" "$APP_PLIST"
   plutil -replace CFBundleIdentifier -string "com.qianxunjuhe.qianxuntv" "$APP_PLIST"
-  plutil -replace CFBundleDisplayName -string "千寻TV" "$APP_PLIST"
+  plutil -replace CFBundleDisplayName -string "千寻聚合" "$APP_PLIST"
 fi
 
 # The plist edit and the bundled CLI both invalidate Wails' ad-hoc signature;

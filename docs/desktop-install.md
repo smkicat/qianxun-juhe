@@ -1,6 +1,12 @@
-# 安装 QianxunTV
+# 安装千寻聚合
 
-安装包不使用付费代码签名证书。Windows 可能显示“未知发布者”或 SmartScreen 提示；macOS 可能要求在“系统设置 → 隐私与安全性”中允许打开。受组织策略或 Smart App Control 限制的设备可能无法运行。请只从 QianxunTV 官网或官方 GitHub Releases 下载。
+安装包不使用付费代码签名证书。Windows 可能显示“未知发布者”或 SmartScreen 提示；macOS 未经过 Apple 公证，首次打开可能被系统阻止。受组织策略或 Smart App Control 限制的设备可能无法运行。请从千寻聚合官网发布中心或 [smkicat/qianxun-juhe Releases](https://github.com/smkicat/qianxun-juhe/releases) 下载，并核对 SHA256。
+
+Windows 安装包命名为 `QianxunJuhe-vX.Y.Z-windows-amd64-setup.exe`；macOS 的 ARM64 与 Intel amd64 DMG 先以预览版提供，尚未经用户侧真实 Mac 交互安装验收。下文的 QianxunTV 可执行文件和数据目录是兼容标识，保留以便已有账号和项目继续使用。
+
+Windows 点击右上角 × 会隐藏到系统托盘；最小化按钮进入任务栏；点击托盘图标可恢复。真正退出请使用托盘菜单“退出千寻聚合”。覆盖安装和卸载会请求明确退出，未能正常退出时可重试或取消。
+
+本项目基于 [glanderness/BeefTV 历史 MIT 提交 2327ee2d](https://github.com/glanderness/BeefTV/commit/2327ee2d80282b10dd8bef0f26b48990d46f5c3b) 独立开发。MIT 材料允许商业使用并须保留版权及许可；后续新增材料及 FFmpeg 等第三方组件适用各自条款。安装包在 `agent-host/licenses`（macOS 为应用包内的 `Contents/Resources/agent-host/licenses`）保留项目来源和许可。
 
 - Windows：运行 `QianxunTV-vX.Y.Z-windows-amd64-setup.exe`。打开后直接确认安装位置即可一键安装，默认 `%LOCALAPPDATA%\Programs\QianxunTV`，覆盖安装会沿用上次的位置；无论选盘符根目录还是文件夹，都会自动装入其下的 `QianxunTV` 子目录。安装时会自动关闭正在运行的旧版 QianxunTV，默认创建开始菜单与桌面快捷方式，完成后可直接勾选启动。安装包以当前用户权限运行，无需管理员权限，因此不能写入 `Program Files` 等位置。WebView2 是运行依赖，缺失时应用会提示下载安装。
 - macOS：打开对应芯片的 `.dmg`，将 `QianxunTV.app` 拖到“Applications”，退出磁盘映像后从“应用程序”启动。已有版本时先退出 QianxunTV，再替换应用。

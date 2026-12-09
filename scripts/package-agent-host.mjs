@@ -49,6 +49,15 @@ export function packageAgentHost({ runtime, target, destination, source = path.j
     mkdirSync(path.dirname(bundledNode), { recursive: true });
     cpSync(node, bundledNode, { dereference: true });
     chmodSync(bundledNode, 0o755);
+    const nodeLicense = path.join(runtime, 'LICENSE');
+    if (!existsSync(nodeLicense)) throw new Error('Bundled Node runtime must include its official LICENSE');
+    cpSync(nodeLicense, path.join(stage, 'runtime/LICENSE'));
+    const notices = path.join(stage, 'licenses');
+    mkdirSync(notices, { recursive: true });
+    for (const name of ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md']) {
+      cpSync(path.join(root, name), path.join(notices, name));
+    }
+    cpSync(path.join(root, 'licenses'), path.join(notices, 'components'), { recursive: true });
     // Resolve precisely the host imports under the shipped Node and shipped dependency tree.
     const imports = ['@earendil-works/pi-coding-agent', '@earendil-works/pi-ai',
       '@earendil-works/pi-durable', '@earendil-works/pi-durable/storage/sqlite/node',

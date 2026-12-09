@@ -23,8 +23,10 @@ Commands:
   verify-depth       Verify a signed Windows depth runtime manifest
 
 The private key is never written to stdout or stderr. Generate it only to an
-explicit file with mode 0600. Production publishing uses GitHub secret
-QIANXUNTV_UPDATER_PRIVATE_KEY and repository variable QIANXUNTV_UPDATER_PUBLIC_KEY.
+explicit file with mode 0600. Draft builds use release/updater-public-key.txt.
+Final manifests can be signed locally with --private-key or the
+QIANXUNTV_UPDATER_PRIVATE_KEY environment variable. Never commit the private
+key or include it in a built distribution.
 `
 
 func main() {

@@ -25,11 +25,14 @@ test('bundled runtime, locked dependencies, and paths with spaces', () => {
     const relative = process.platform === 'win32' ? 'node.exe' : 'bin/node';
     mkdirSync(path.dirname(path.join(runtimeCopy, relative)), { recursive: true });
     cpSync(path.join(runtime, relative), path.join(runtimeCopy, relative), { dereference: true });
+    cpSync(path.join(runtime, 'LICENSE'), path.join(runtimeCopy, 'LICENSE'));
     expect(() => verifyRuntime(runtimeCopy, target === 'darwin/arm64' ? 'darwin/amd64' : 'darwin/arm64')).toThrow();
     const destination = path.join(scratch, 'release with spaces', 'agent-host');
     packageAgentHost({ runtime: runtimeCopy, target, destination });
     const bundled = path.join(destination, 'runtime', relative);
     expect(existsSync(bundled)).toBe(true);
+    expect(existsSync(path.join(destination, 'runtime/LICENSE'))).toBe(true);
+    expect(existsSync(path.join(destination, 'licenses/NOTICE'))).toBe(true);
     expect(existsSync(path.join(destination, 'model-stream-idle.mjs'))).toBe(true);
     expect(existsSync(path.join(destination, 'node_modules/@earendil-works/pi-coding-agent/package.json'))).toBe(true);
     expect(existsSync(path.join(destination, 'run-agent-host.sh'))).toBe(false);

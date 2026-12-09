@@ -67,6 +67,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: released-windows-upgrade-evidence
+          retention-days: 1
           path: upgrade-evidence/
 
   release-publisher:
@@ -153,6 +154,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: environment-check-screenshots-${{ github.sha }}
+          retention-days: 1
           path: output/environment-check/*.png
           if-no-files-found: warn
 
@@ -221,4 +223,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: database-matrix-${{ runner.os }}-${{ github.sha }}
+          retention-days: 1
           path: backend/matrix-evidence/

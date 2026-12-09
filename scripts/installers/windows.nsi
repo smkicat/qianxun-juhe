@@ -249,8 +249,15 @@ Function ${PREFIX}RequireClosed
   ${If} $3 == 1
     # Explicit exit is distinct from closing to the tray. Older installations
     # without this command can still respond to an ordinary WM_CLOSE below.
-    IfFileExists "$INSTDIR\QianxunTV.exe" 0 quit_command_done_${PREFIX}
+    IfFileExists "$INSTDIR\QianxunTV.exe" 0 quit_registered_${PREFIX}
     nsExec::ExecToStack /TIMEOUT=5000 '"$INSTDIR\QianxunTV.exe" --quit'
+    Pop $0
+    Pop $1
+    Goto quit_command_done_${PREFIX}
+    quit_registered_${PREFIX}:
+    ReadRegStr $1 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QianxunTV" "InstallLocation"
+    IfFileExists "$1\QianxunTV.exe" 0 quit_command_done_${PREFIX}
+    nsExec::ExecToStack /TIMEOUT=5000 '"$1\QianxunTV.exe" --quit'
     Pop $0
     Pop $1
     quit_command_done_${PREFIX}:

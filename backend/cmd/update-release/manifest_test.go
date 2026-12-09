@@ -35,6 +35,7 @@ func TestSignVerifyRoundTripAndTamper(t *testing.T) {
 	var stdout bytes.Buffer
 	args := []string{
 		"sign", "--download-base", "https://downloads.example.test/qianxuntv",
+		"--mirror-base", "https://github.com/example/desktop/releases/download",
 		"--version", "v1.6.0",
 		"--commit", testCommit,
 		"--changelog", notesPath,
@@ -84,11 +85,14 @@ func TestSignVerifyRoundTripAndTamper(t *testing.T) {
 		t.Fatalf("notes %q", body.Notes)
 	}
 	asset := body.Platforms[platformDarwinARM64]
-	if asset.URL != "https://downloads.example.test/qianxuntv/v1.6.0/QianxunTV-v1.6.0-darwin-arm64.zip" {
+	if asset.URL != "https://downloads.example.test/qianxuntv/v1.6.0/QianxunJuhe-v1.6.0-darwin-arm64.zip" {
 		t.Fatalf("url %q", asset.URL)
 	}
 	if asset.Size <= 0 || len(asset.SHA256) != 64 {
 		t.Fatalf("asset metadata %#v", asset)
+	}
+	if len(asset.Mirrors) != 1 || asset.Mirrors[0] != "https://github.com/example/desktop/releases/download/v1.6.0/QianxunJuhe-v1.6.0-darwin-arm64.zip" {
+		t.Fatalf("signed mirrors = %v", asset.Mirrors)
 	}
 
 	tamperedPayload := append([]byte{}, payloadBytes...)

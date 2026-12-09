@@ -111,6 +111,13 @@ func desktopInstanceID(dataDir string) string {
 		identity = current.Uid
 	}
 	dataDir = filepath.Clean(dataDir)
+	// The default instance follows the storage pointer across a migration. An
+	// explicit independent workspace still gets its own instance identity.
+	if root, err := desktopstorage.DefaultRoot(); err == nil {
+		if selected, err := desktopstorage.Resolve(root); err == nil && (filepath.Clean(selected) == dataDir || runtime.GOOS == "windows" && strings.EqualFold(filepath.Clean(selected), dataDir)) {
+			dataDir = root
+		}
+	}
 	if runtime.GOOS == "windows" {
 		dataDir = strings.ToLower(dataDir)
 	}

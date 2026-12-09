@@ -396,9 +396,8 @@ $buildDir = Join-Path $desktopDir "build"
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 Copy-Item -LiteralPath $appIconSource -Destination (Join-Path $buildDir "appicon.png") -Force
 $generatedWindowsIcon = Join-Path $buildDir "windows\icon.ico"
-if (Test-Path -LiteralPath $generatedWindowsIcon) {
-    Remove-Item -LiteralPath $generatedWindowsIcon -Force
-}
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $generatedWindowsIcon) | Out-Null
+Copy-Item -LiteralPath (Join-Path $repoRoot 'assets\brand\qianxun-juhe\qianxun-juhe.ico') -Destination $generatedWindowsIcon -Force
 Push-Location $desktopDir
 try {
     $wailsArgs = @(
@@ -433,6 +432,15 @@ foreach ($package in Get-OfficialPluginPackages $pluginSourceDir) {
 $copied = @(Get-OfficialPluginPackages $pluginResourceDir)
 if ($copied.Count -eq 0) {
     throw "Failed to copy official plugin packages next to $exePath"
+}
+
+foreach ($notice in @('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md')) {
+    Copy-Item -LiteralPath (Join-Path $repoRoot $notice) -Destination $binDir -Force
+}
+$licenseDir = Join-Path $binDir 'licenses'
+New-Item -ItemType Directory -Force -Path $licenseDir | Out-Null
+Get-ChildItem -LiteralPath (Join-Path $repoRoot 'licenses') -File | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination $licenseDir -Force
 }
 
 Invoke-NativeExecutable -FilePath "bun" -ArgumentList @((Join-Path $repoRoot "scripts\package-agent-host.mjs"), "windows/amd64", (Join-Path $binDir "agent-host")) -FailureMessage "Agent host packaging failed" | Out-Null

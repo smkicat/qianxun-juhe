@@ -5,7 +5,7 @@
   "info": {
     "companyName": "千寻聚合",
     "productName": "千寻聚合",
-    "productVersion": "0.1.7",
+    "productVersion": "0.2.0",
     "copyright": "千寻聚合 Contributors"
   },
   "frontend:dir": "../../../web",

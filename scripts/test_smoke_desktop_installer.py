@@ -42,7 +42,7 @@ class WindowsInstallerContractTests(unittest.TestCase):
         self.assertNotIn('MUI_PAGE_COMPONENTS', text)
         self.assertNotIn('StageDir', text)
         self.assertIn('!define MUI_FINISHPAGE_RUN "$INSTDIR\\QianxunTV.exe"', text)
-        self.assertIn('CreateShortcut "$DESKTOP\\QianxunTV.lnk" "$INSTDIR\\QianxunTV.exe"', text)
+        self.assertIn('CreateShortcut "$DESKTOP\\千寻聚合.lnk" "$INSTDIR\\QianxunTV.exe"', text)
         self.assertIn('taskkill.exe', text)
         self.assertIn('Windows 无法移动以下程序文件夹', text)
 
@@ -63,13 +63,13 @@ class WindowsInstallerContractTests(unittest.TestCase):
             (payload / 'QianxunTV.exe').write_bytes(b'fixture')
             out_dir = root / 'dist'
             result = subprocess.run(
-                ['python3', str(packager_path), '--platform', 'windows-amd64',
+                [sys.executable, str(packager_path), '--platform', 'windows-amd64',
                  '--input', str(payload), '--output-dir', str(out_dir)],
                 capture_output=True, text=True, check=True,
             )
             self.assertIn('(UTF8)', result.stdout)
             self.assertNotIn('warning', result.stdout.lower())
-            self.assertEqual(len(list(out_dir.glob('QianxunTV-*-windows-amd64-setup.exe'))), 1)
+            self.assertEqual(len(list(out_dir.glob('QianxunJuhe-*-windows-amd64-setup.exe'))), 1)
 
 
 @unittest.skipUnless(sys.platform == 'darwin', 'native macOS disk image verification')

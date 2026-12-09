@@ -63,9 +63,5 @@ jobs:
         run: |
           python3 scripts/smoke-packaged-cli.py --platform linux-amd64 --archive dist/BeefTV-linux-check.zip
           xvfb-run -a dbus-run-session -- python3 scripts/smoke-linux-desktop.py --archive dist/BeefTV-linux-check.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux-desktop-check
-          path: dist/BeefTV-linux-check.zip
-          retention-days: 7
-          if-no-files-found: error
+      - name: Report ephemeral package size
+        run: ls -lh dist/BeefTV-linux-check.zip

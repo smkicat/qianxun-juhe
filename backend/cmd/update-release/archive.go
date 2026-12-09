@@ -538,5 +538,5 @@ func fileSHA256AndSize(path string) (string, int64, error) {
 }
 
 func artifactFileName(version, platform string) string {
-	return fmt.Sprintf("QianxunTV-%s-%s.zip", version, platform)
+	return fmt.Sprintf("QianxunJuhe-%s-%s.zip", version, platform)
 }

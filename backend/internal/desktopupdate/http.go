@@ -40,20 +40,32 @@ func httpsRedirects(req *http.Request, via []*http.Request) error {
 }
 
 func (e *Engine) fetchFeed(ctx context.Context) (Payload, error) {
-	var data []byte
-	err := e.retry(ctx, actionCheck, feedMaxStalls, func() (bool, error) {
-		var err error
-		data, err = e.getBytes(ctx, e.feedURL, maxFeedBytes, e.feedTimeout)
-		return false, err
-	})
-	if err != nil {
-		return Payload{}, err
+	feeds := []string{e.feedURL}
+	if e.fallbackFeedURL != "" && e.fallbackFeedURL != e.feedURL {
+		feeds = append(feeds, e.fallbackFeedURL)
 	}
-	payload, _, err := verifyEnvelope(data, e.publicKey)
-	if err != nil {
-		return Payload{}, err
+	var lastErr error
+	for _, feed := range feeds {
+		if err := ctx.Err(); err != nil {
+			return Payload{}, err
+		}
+		var data []byte
+		err := e.retry(ctx, actionCheck, feedMaxStalls, func() (bool, error) {
+			var err error
+			data, err = e.getBytes(ctx, feed, maxFeedBytes, e.feedTimeout)
+			return false, err
+		})
+		if err == nil {
+			var payload Payload
+			payload, _, err = verifyEnvelope(data, e.publicKey)
+			if err == nil {
+				return payload, nil
+			}
+		}
+		lastErr = err
+		e.logf("feed unavailable route=%s: %v", e.route(feed), rawCause(err))
 	}
-	return payload, nil
+	return Payload{}, lastErr
 }
 
 func (e *Engine) getBytes(ctx context.Context, rawURL string, maxBytes int64, timeout time.Duration) ([]byte, error) {
@@ -93,6 +105,28 @@ func (e *Engine) getBytes(ctx context.Context, rawURL string, maxBytes int64, ti
 // the link dropped. Integrity never depends on the transfer: the complete file
 // is hashed against the signed manifest before it is moved into staging.
 func (e *Engine) downloadArchive(ctx context.Context, artifact PlatformArtifact, dest string) error {
+	if err := validateArtifact(artifact); err != nil {
+		return err
+	}
+	urls := append([]string{artifact.URL}, artifact.Mirrors...)
+	var lastErr error
+	for _, address := range urls {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		candidate := artifact
+		candidate.URL = address
+		if err := e.downloadArchiveFrom(ctx, candidate, dest); err == nil {
+			return nil
+		} else {
+			lastErr = err
+			e.logf("archive unavailable route=%s: %v", e.route(address), rawCause(err))
+		}
+	}
+	return lastErr
+}
+
+func (e *Engine) downloadArchiveFrom(ctx context.Context, artifact PlatformArtifact, dest string) error {
 	if _, err := normalizeFeedURL(artifact.URL); err != nil {
 		return err
 	}

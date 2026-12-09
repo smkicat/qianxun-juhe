@@ -13,8 +13,9 @@ import (
 // Link-time variables. Release builds inject an HTTPS feed and a base64 raw
 // 32-byte Ed25519 public key. Both empty disables the updater.
 var (
-	FeedURL   = ""
-	PublicKey = ""
+	FeedURL         = ""
+	FallbackFeedURL = ""
+	PublicKey       = ""
 )
 
 const (
@@ -74,7 +75,7 @@ func normalizeFeedURL(raw string) (string, error) {
 		return "", ErrIncompleteConfig
 	}
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" || strings.ContainsAny(raw, " \t\r\n") {
 		return "", ErrIncompleteConfig
 	}
 	return parsed.String(), nil

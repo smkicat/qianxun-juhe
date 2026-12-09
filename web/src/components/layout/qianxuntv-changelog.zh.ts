@@ -1,6 +1,15 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.2.0",
+        changes: [
+            "Windows 关闭窗口隐藏到系统托盘，最小化保留任务栏入口；再次启动恢复已有窗口。",
+            "区分正常关窗与明确退出，安装和更新可正常关闭本地服务。",
+            "更新清单和安装包支持签名、哈希校验及备用下载地址。",
+            "增加本机 Windows 正式打包入口，完善历史来源及随包许可说明。",
+        ],
+    },
+    {
         version: "v0.1.7-dev",
         changes: [
             "Windows 增加透明系统托盘图标，支持点击恢复主窗口、隐藏到托盘和退出软件。",

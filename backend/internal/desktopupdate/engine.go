@@ -42,61 +42,64 @@ type Host struct {
 }
 
 type Options struct {
-	PackageManaged bool
-	CurrentVersion string
-	DataDir        string
-	FeedURL        string
-	PublicKey      string
-	Platform       string
-	Client         *http.Client
-	StagingRoot    string
-	FeedTimeout    time.Duration
-	IdleTimeout    time.Duration
-	RetryBackoff   func(stall int) time.Duration
-	Locate         func() (Target, error)
-	Helper         func(HelperRequest) error
-	Quit           func() error
-	ParentPID      int
+	PackageManaged  bool
+	CurrentVersion  string
+	DataDir         string
+	FeedURL         string
+	FallbackFeedURL string
+	PublicKey       string
+	Platform        string
+	Client          *http.Client
+	StagingRoot     string
+	FeedTimeout     time.Duration
+	IdleTimeout     time.Duration
+	RetryBackoff    func(stall int) time.Duration
+	Locate          func() (Target, error)
+	Helper          func(HelperRequest) error
+	Quit            func() error
+	ParentPID       int
 }
 
 type Engine struct {
-	mu             sync.Mutex
-	action         string
-	state          UpdateState
-	enabled        bool
-	currentVersion string
-	feedURL        string
-	publicKey      ed25519.PublicKey
-	platform       string
-	client         *http.Client
-	stagingRoot    string
-	feedTimeout    time.Duration
-	idleTimeout    time.Duration
-	retryBackoff   func(stall int) time.Duration
-	systemClient   bool
-	meter          rateMeter
-	logMu          sync.Mutex
-	logPath        string
-	locate         func() (Target, error)
-	helper         func(HelperRequest) error
-	quit           func() error
-	parentPID      int
-	verified       *verifiedUpdate
-	staged         *stagedUpdate
-	helperProc     *os.Process
-	helperDone     <-chan error
-	dataDir        string
+	mu              sync.Mutex
+	action          string
+	state           UpdateState
+	enabled         bool
+	currentVersion  string
+	feedURL         string
+	fallbackFeedURL string
+	publicKey       ed25519.PublicKey
+	platform        string
+	client          *http.Client
+	stagingRoot     string
+	feedTimeout     time.Duration
+	idleTimeout     time.Duration
+	retryBackoff    func(stall int) time.Duration
+	systemClient    bool
+	meter           rateMeter
+	logMu           sync.Mutex
+	logPath         string
+	locate          func() (Target, error)
+	helper          func(HelperRequest) error
+	quit            func() error
+	parentPID       int
+	verified        *verifiedUpdate
+	staged          *stagedUpdate
+	helperProc      *os.Process
+	helperDone      <-chan error
+	dataDir         string
 }
 
 func New(host Host) *Engine {
 	opts := Options{
-		CurrentVersion: host.CurrentVersion,
-		DataDir:        host.DataDir,
-		StagingRoot:    filepath.Join(host.DataDir, "cache", "updates"),
-		Quit:           host.Quit,
-		FeedURL:        FeedURL,
-		PublicKey:      PublicKey,
-		PackageManaged: packageManagedExecutable(),
+		CurrentVersion:  host.CurrentVersion,
+		DataDir:         host.DataDir,
+		StagingRoot:     filepath.Join(host.DataDir, "cache", "updates"),
+		Quit:            host.Quit,
+		FeedURL:         FeedURL,
+		FallbackFeedURL: FallbackFeedURL,
+		PublicKey:       PublicKey,
+		PackageManaged:  packageManagedExecutable(),
 	}
 	return NewWithOptions(opts)
 }
@@ -140,6 +143,7 @@ func NewWithOptions(opts Options) *Engine {
 		}
 	}
 	feed := stringsOr(opts.FeedURL, FeedURL)
+	fallbackFeed := stringsTrim(opts.FallbackFeedURL)
 	key := stringsOr(opts.PublicKey, PublicKey)
 	if stringsTrim(feed) == "" && stringsTrim(key) == "" {
 		engine.enabled = false
@@ -149,12 +153,17 @@ func NewWithOptions(opts Options) *Engine {
 	} else {
 		normalized, err := normalizeFeedURL(feed)
 		parsedKey, keyErr := ParsePublicKey(key)
-		if err != nil || keyErr != nil {
+		var fallbackErr error
+		if fallbackFeed != "" {
+			fallbackFeed, fallbackErr = normalizeFeedURL(fallbackFeed)
+		}
+		if err != nil || keyErr != nil || fallbackErr != nil {
 			engine.enabled = false
 			engine.state.Error = "更新配置无效。"
 		} else {
 			engine.enabled = true
 			engine.feedURL = normalized
+			engine.fallbackFeedURL = fallbackFeed
 			engine.publicKey = parsedKey
 		}
 	}

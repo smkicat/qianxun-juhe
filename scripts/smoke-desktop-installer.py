@@ -45,6 +45,8 @@ def launch(exe, env, data, log_path, cleanup):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with log_path.open('w') as log:
         process = subprocess.Popen([str(exe)], env=env, stdout=log, stderr=log)
+    process.desktop_env = env
+    process.desktop_data = data
     cleanup.callback(cleanup_process, process)
     try:
         deadline = time.monotonic() + 90
@@ -88,14 +90,14 @@ def webview_profile_running(profile, parent=None):
 
 def stop(process):
     if os.name == 'nt' and process.poll() is None:
-        subprocess.run(['powershell', '-NoProfile', '-Command', f'$p=Get-Process -Id {process.pid} -ErrorAction SilentlyContinue; if ($p) {{ $p.CloseMainWindow() | Out-Null }}'], check=True)
+        subprocess.run([process.args[0], '--data-dir=' + str(process.desktop_data), '--quit'],
+                       env=process.desktop_env, check=True, timeout=15)
     else:
         process.terminate()
     try:
         process.wait(timeout=15)
     except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=10)
+        raise RuntimeError('Desktop did not shut down cleanly; refusing to count a force-kill as acceptance')
     if hasattr(process, 'webview_profile'):
         deadline = time.monotonic() + 30
         while webview_profile_running(process.webview_profile):

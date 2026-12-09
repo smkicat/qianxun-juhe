@@ -122,7 +122,7 @@ jobs:
           suffix='-setup.exe'
           if [[ "$platform" == darwin-* ]]; then payload="$payload/QianxunTV.app"; suffix='.dmg'; fi
           if [[ "$platform" == linux-* ]]; then payload="$payload/QianxunTV-linux"; suffix='.deb'; fi
-          command=(python scripts/smoke-desktop-installer.py --platform "$platform" --installer "dist/QianxunTV-${version}-${platform}${suffix}" --payload "$payload")
+          command=(python scripts/smoke-desktop-installer.py --platform "$platform" --installer "dist/QianxunJuhe-${version}-${platform}${suffix}" --payload "$payload")
           if [[ "$platform" == linux-* ]]; then xvfb-run -a dbus-run-session -- "${command[@]}"; else "${command[@]}"; fi
       - name: Verify DEB dependencies on clean Ubuntu
         if: runner.os == 'Linux'
@@ -136,11 +136,8 @@ jobs:
             cat /tmp/links
             ! grep -q "not found" /tmp/links
           '
-      - name: Preserve installer artifacts
+      - name: Report ephemeral installer sizes
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: installer-check-${{ matrix.platform }}
-          path: dist/QianxunTV-*
-          retention-days: 7
-          if-no-files-found: error
+        shell: bash
+        run: |
+          python -c 'from pathlib import Path; [print(f"{p.name}: {p.stat().st_size} bytes") for p in Path("dist").glob("QianxunJuhe-*")]'

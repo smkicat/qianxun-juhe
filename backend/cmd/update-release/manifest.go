@@ -29,9 +29,10 @@ type payload struct {
 }
 
 type platformAsset struct {
-	URL    string `json:"url"`
-	SHA256 string `json:"sha256"`
-	Size   int64  `json:"size"`
+	URL     string   `json:"url"`
+	Mirrors []string `json:"mirrors,omitempty"`
+	SHA256  string   `json:"sha256"`
+	Size    int64    `json:"size"`
 }
 
 type envelope struct {
@@ -50,6 +51,7 @@ func cmdSign(args []string, stdout, stderr io.Writer) error {
 	expectPublic := fs.String("expect-public-key", "", "base64 public key that must match the private key")
 	output := fs.String("output", "", "output path for desktop-update.json")
 	downloadBase := fs.String("download-base", defaultDownloadHost, "prefix for per-version asset URLs")
+	mirrorBase := fs.String("mirror-base", "", "optional HTTPS mirror prefix, such as a GitHub Releases download base")
 	requirePlatforms := fs.String("require-platforms", "", "comma-separated platforms that must all be present")
 	var assets assetFlags
 	fs.Var(&assets, "asset", "platform=path, repeatable (example: darwin-arm64=/tmp/QianxunTV-v1.6.0-darwin-arm64.zip)")
@@ -94,6 +96,16 @@ func cmdSign(args []string, stdout, stderr io.Writer) error {
 	for _, platform := range required {
 		if _, ok := built[platform]; !ok {
 			return fmt.Errorf("signed feed requires platform %s", platform)
+		}
+	}
+	if strings.TrimSpace(*mirrorBase) != "" {
+		parsed, err := url.Parse(strings.TrimRight(*mirrorBase, "/"))
+		if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+			return fmt.Errorf("mirror base must be an HTTPS URL without credentials, query or fragment")
+		}
+		for platform, asset := range built {
+			asset.Mirrors = []string{parsed.String() + "/" + parsedVersion.String() + "/" + artifactFileName(parsedVersion.String(), platform)}
+			built[platform] = asset
 		}
 	}
 
@@ -178,7 +190,15 @@ func cmdPrintLdflags(args []string, stdout, stderr io.Writer) error {
 	if err != nil || parsedFeed.Scheme != "https" || parsedFeed.Hostname() == "" || parsedFeed.User != nil || parsedFeed.Fragment != "" || strings.ContainsAny(feed, " \t\r\n") {
 		return fmt.Errorf("an explicit HTTPS feed URL without credentials or fragments is required")
 	}
-	fmt.Fprintln(stdout, formatLdflags(feed, publicText))
+	ldflags := formatLdflags(feed, publicText)
+	if fallback := strings.TrimSpace(os.Getenv("QIANXUNTV_UPDATER_FALLBACK_FEED_URL")); fallback != "" {
+		parsed, err := url.Parse(fallback)
+		if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" || strings.ContainsAny(fallback, " \t\r\n") {
+			return fmt.Errorf("fallback feed must be an HTTPS URL without credentials or fragments")
+		}
+		ldflags += fmt.Sprintf(" -X %s.FallbackFeedURL=%s", updaterImportPath, fallback)
+	}
+	fmt.Fprintln(stdout, ldflags)
 	return nil
 }
 
@@ -235,6 +255,12 @@ func verifyEnvelope(data []byte, public ed25519.PublicKey) (payload, error) {
 		}
 		if !strings.HasPrefix(asset.URL, "https://") {
 			return payload{}, fmt.Errorf("platform %s url must be HTTPS", platform)
+		}
+		for _, mirror := range asset.Mirrors {
+			parsed, err := url.Parse(mirror)
+			if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
+				return payload{}, fmt.Errorf("platform %s mirror must be HTTPS without credentials", platform)
+			}
 		}
 		if len(asset.SHA256) != 64 {
 			return payload{}, fmt.Errorf("platform %s sha256 must be 64 hex characters", platform)

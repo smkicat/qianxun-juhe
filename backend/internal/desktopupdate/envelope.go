@@ -25,9 +25,10 @@ type Payload struct {
 }
 
 type PlatformArtifact struct {
-	URL    string `json:"url"`
-	SHA256 string `json:"sha256"`
-	Size   int64  `json:"size"`
+	URL     string   `json:"url"`
+	Mirrors []string `json:"mirrors,omitempty"`
+	SHA256  string   `json:"sha256"`
+	Size    int64    `json:"size"`
 }
 
 func decodeJSONStrict(data []byte, dest any) error {
@@ -105,6 +106,14 @@ func validateArtifact(artifact PlatformArtifact) error {
 	parsed, err := url.Parse(strings.TrimSpace(artifact.URL))
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
 		return fmt.Errorf("更新包地址无效")
+	}
+	if len(artifact.Mirrors) > 3 {
+		return fmt.Errorf("更新备用地址过多")
+	}
+	for _, mirror := range artifact.Mirrors {
+		if _, err := normalizeFeedURL(mirror); err != nil {
+			return fmt.Errorf("更新备用地址无效")
+		}
 	}
 	if !sha256Hex.MatchString(strings.TrimSpace(artifact.SHA256)) {
 		return ErrTampered

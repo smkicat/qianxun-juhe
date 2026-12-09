@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -29,6 +30,87 @@ func TestEngineDisabledKeepsCurrentVersion(t *testing.T) {
 	}
 	if state.Status != StatusDisabled || state.CurrentVersion != "v1.5.1" {
 		t.Fatalf("%+v", state)
+	}
+}
+
+func TestUpdateMirrorsRemainSignatureAndHashVerified(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		badSignature bool
+		badArchive   bool
+	}{
+		{name: "primary unavailable uses verified mirrors"},
+		{name: "backup feed still requires project signature", badSignature: true},
+		{name: "backup archive still requires signed hash", badArchive: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			public, private, err := GenerateTestKey()
+			if err != nil {
+				t.Fatal(err)
+			}
+			archive := []byte("verified package content")
+			sum := sha256.Sum256(archive)
+			var mirrorRequests atomic.Int32
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/fallback-feed":
+					payload := testPayload("v1.6.0", "darwin-arm64", "https://"+r.Host+"/missing.zip", hex.EncodeToString(sum[:]), int64(len(archive)), "notes")
+					artifact := payload.Platforms["darwin-arm64"]
+					artifact.Mirrors = []string{"https://" + r.Host + "/mirror.zip"}
+					payload.Platforms["darwin-arm64"] = artifact
+					signingKey := private
+					if tc.badSignature {
+						_, other, err := GenerateTestKey()
+						if err != nil {
+							t.Error(err)
+							return
+						}
+						signingKey = other
+					}
+					body, err := SignEnvelope(signingKey, payload)
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					_, _ = w.Write(body)
+				case "/mirror.zip":
+					mirrorRequests.Add(1)
+					body := append([]byte(nil), archive...)
+					if tc.badArchive {
+						body[0] ^= 0xff
+					}
+					_, _ = w.Write(body)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			engine := NewWithOptions(Options{
+				CurrentVersion: "v1.5.1", PublicKey: public, Platform: "darwin-arm64",
+				FeedURL: server.URL + "/primary-feed", FallbackFeedURL: server.URL + "/fallback-feed",
+				Client: server.Client(), StagingRoot: t.TempDir(),
+			})
+			_, err = engine.CheckForUpdate(context.Background())
+			if tc.badSignature {
+				if !errors.Is(err, ErrInvalidSignature) || mirrorRequests.Load() != 0 {
+					t.Fatalf("signature bypass: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			state, err := engine.DownloadUpdate(context.Background())
+			if tc.badArchive {
+				if !errors.Is(err, ErrTampered) || state.Status == StatusReady {
+					t.Fatalf("hash bypass: %+v %v", state, err)
+				}
+				return
+			}
+			if err != nil || state.Status != StatusReady || mirrorRequests.Load() != 1 {
+				t.Fatalf("mirror download: %+v %v requests=%d", state, err, mirrorRequests.Load())
+			}
+		})
 	}
 }
 
