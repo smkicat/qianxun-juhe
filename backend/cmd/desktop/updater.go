@@ -8,8 +8,6 @@ import (
 
 	"infinite-canvas/backend/internal/buildinfo"
 	"infinite-canvas/backend/internal/desktopupdate"
-
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 var (
@@ -35,7 +33,7 @@ func (a *DesktopApp) updater() *desktopupdate.Engine {
 			}
 			go func() {
 				time.Sleep(500 * time.Millisecond)
-				wailsruntime.Quit(ctx)
+				a.quit(ctx)
 			}()
 			return nil
 		},

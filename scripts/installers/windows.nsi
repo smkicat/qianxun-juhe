@@ -247,24 +247,18 @@ Function ${PREFIX}RequireClosed
   ${EndIf}
   IntOp $3 $3 + 1
   ${If} $3 == 1
-    # Ask QianxunTV's main window to close cleanly first so SQLite and WebView2
-    # flush state before exiting.
+    # Explicit exit is distinct from closing to the tray. Older installations
+    # without this command can still respond to an ordinary WM_CLOSE below.
+    IfFileExists "$INSTDIR\QianxunTV.exe" 0 quit_command_done_${PREFIX}
+    nsExec::ExecToStack /TIMEOUT=5000 '"$INSTDIR\QianxunTV.exe" --quit'
+    Pop $0
+    Pop $1
+    quit_command_done_${PREFIX}:
     nsExec::Exec '"$SYSDIR\taskkill.exe" /IM QianxunTV.exe'
     Pop $0
     Sleep 500
     Goto check_closed_${PREFIX}
-  ${ElseIf} $3 <= 10
-    Sleep 500
-    Goto check_closed_${PREFIX}
-  ${ElseIf} $3 == 11
-    # Force-terminate any remaining QianxunTV or CLI process tree.
-    nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM QianxunTV.exe /T'
-    Pop $0
-    nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM qianxuntv.exe /T'
-    Pop $0
-    Sleep 500
-    Goto check_closed_${PREFIX}
-  ${ElseIf} $3 <= 20
+  ${ElseIf} $3 <= 60
     Sleep 500
     Goto check_closed_${PREFIX}
   ${EndIf}

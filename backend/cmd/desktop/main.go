@@ -2,10 +2,14 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"log"
 	"os"
+	"os/user"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 
 	"infinite-canvas/backend/internal/desktopstorage"
@@ -37,17 +41,12 @@ func main() {
 		log.Fatal(err)
 	}
 	app := newDesktopApp(dataDir)
+	app.exitRequested = slices.Contains(os.Args[1:], "--quit")
 	if err := configureDesktopTemp(dataDir); err != nil {
 		log.Fatal(err)
 	}
-	startupErrorPath := filepath.Join(dataDir, "startup-error.log")
-	if err := prepareDesktopApp(app); err != nil {
-		_ = os.MkdirAll(dataDir, 0o755)
-		_ = os.WriteFile(startupErrorPath, []byte(err.Error()+"\n"), 0o600)
-		log.Fatalf("启动本地后端失败: %v", err)
-	}
-	_ = os.Remove(startupErrorPath)
-
+	// Wails acquires the instance lock before OnStartup opens the workspace.
+	// A second launch must activate the first window without opening its database.
 	preparePlatformIdentity()
 	err = wails.Run(desktopAppOptions(app))
 	if err != nil {
@@ -58,6 +57,7 @@ func main() {
 func desktopAppOptions(app *DesktopApp) *options.App {
 	return &options.App{
 		Title:            product.Name,
+		StartHidden:      app.exitRequested,
 		Width:            1440,
 		Height:           960,
 		BackgroundColour: &options.RGBA{R: 245, G: 245, B: 245, A: 255},
@@ -87,11 +87,34 @@ func desktopAppOptions(app *DesktopApp) *options.App {
 			Assets:  assets,
 			Handler: desktopAssetHandler{app: app},
 		},
-		OnStartup:  app.startup,
-		OnDomReady: app.startTray,
-		OnShutdown: app.shutdown,
-		Bind:       []any{app},
+		OnStartup:     app.startup,
+		OnDomReady:    app.startTray,
+		OnBeforeClose: app.beforeClose,
+		OnShutdown:    app.shutdown,
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId:               desktopInstanceID(app.dataDir),
+			OnSecondInstanceLaunch: app.secondInstanceLaunch,
+		},
+		Bind: []any{app},
 	}
+}
+
+func desktopInstanceID(dataDir string) string {
+	if resolved, err := filepath.EvalSymlinks(dataDir); err == nil {
+		dataDir = resolved
+	}
+	if absolute, err := filepath.Abs(dataDir); err == nil {
+		dataDir = absolute
+	}
+	identity, _ := os.UserHomeDir()
+	if current, err := user.Current(); err == nil {
+		identity = current.Uid
+	}
+	dataDir = filepath.Clean(dataDir)
+	if runtime.GOOS == "windows" {
+		dataDir = strings.ToLower(dataDir)
+	}
+	return fmt.Sprintf("qianxun-%x", sha256.Sum256([]byte(identity+"\x00"+dataDir)))
 }
 
 func prepareDesktopApp(app *DesktopApp) error {

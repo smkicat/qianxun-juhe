@@ -9,12 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"infinite-canvas/backend/internal/bootstrap"
 
+	"github.com/wailsapp/wails/v2/pkg/options"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -30,6 +32,11 @@ type DesktopApp struct {
 	migrating       bool
 	migrationCancel context.CancelFunc
 	closing         bool
+	exitRequested   bool
+	trayHidden      bool
+	hideWindow      func(context.Context)
+	quitWindow      func(context.Context)
+	trayAvailable   func() bool
 	storageRoot     string
 	dataDir         string
 	wailsCtx        context.Context
@@ -58,13 +65,13 @@ type desktopAssetHandler struct {
 }
 
 func newDesktopApp(dataDir string) *DesktopApp {
-	return &DesktopApp{dataDir: dataDir}
+	return &DesktopApp{dataDir: dataDir, hideWindow: wailsruntime.Hide, quitWindow: wailsruntime.Quit, trayAvailable: platformTrayAvailable}
 }
 
 func (a *DesktopApp) start(ctx context.Context) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.migrating || a.closing {
+	if a.migrating || a.closing || a.exitRequested {
 		return errors.New("本地工作区正在关闭或迁移，请稍后重试")
 	}
 	if a.runtime() != nil {
@@ -135,7 +142,7 @@ func (a *DesktopApp) OpenBeefTVGitHub() error {
 	if err != nil {
 		return err
 	}
-	wailsruntime.BrowserOpenURL(ctx, "https://github.com/glanderness/BeefTV")
+	wailsruntime.BrowserOpenURL(ctx, "https://github.com/smkicat/qianxun-juhe")
 	return nil
 }
 
@@ -245,20 +252,73 @@ func (a *DesktopApp) copyMedia(resourceID, destPath string) error {
 func (a *DesktopApp) startup(ctx context.Context) {
 	a.mu.Lock()
 	a.wailsCtx = ctx
+	exitRequested := a.exitRequested
 	a.mu.Unlock()
-	if err := a.start(ctx); err != nil {
-		log.Printf("启动本地后端失败: %v", err)
-		wailsruntime.LogErrorf(ctx, "启动本地后端失败: %v", err)
-		wailsruntime.Quit(ctx)
+	if exitRequested {
+		a.quit(ctx)
 		return
 	}
+	startupErrorPath := filepath.Join(a.dataDir, "startup-error.log")
+	if err := a.start(ctx); err != nil {
+		_ = os.MkdirAll(a.dataDir, 0o700)
+		_ = os.WriteFile(startupErrorPath, []byte(err.Error()+"\n"), 0o600)
+		log.Printf("启动本地后端失败: %v", err)
+		wailsruntime.LogErrorf(ctx, "启动本地后端失败: %v", err)
+		a.quit(ctx)
+		return
+	}
+	_ = os.Remove(startupErrorPath)
+}
+
+func (a *DesktopApp) beforeClose(ctx context.Context) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.exitRequested || !a.trayAvailable() {
+		return false
+	}
+	a.trayHidden = true
+	a.hideWindow(ctx)
+	return true
+}
+
+func (a *DesktopApp) quit(ctx context.Context) {
+	a.mu.Lock()
+	a.exitRequested = true
+	a.mu.Unlock()
+	a.quitWindow(ctx)
+}
+
+func (a *DesktopApp) secondInstanceLaunch(data options.SecondInstanceData) {
+	a.mu.Lock()
+	ctx := a.wailsCtx
+	if slices.Contains(data.Args, "--quit") {
+		a.exitRequested = true
+	}
+	exitRequested := a.exitRequested
+	a.mu.Unlock()
+	if ctx == nil {
+		return
+	}
+	if exitRequested {
+		a.quit(ctx)
+		return
+	}
+	a.restoreWindow(ctx)
+}
+
+func (a *DesktopApp) restoreWindow(ctx context.Context) {
+	a.mu.Lock()
+	a.trayHidden = false
+	a.mu.Unlock()
+	wailsruntime.Show(ctx)
+	wailsruntime.WindowUnminimise(ctx)
 }
 
 func (a *DesktopApp) startTray(ctx context.Context) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.stopSystemTray == nil && !a.closing {
-		a.stopSystemTray = startPlatformTray(ctx)
+	if a.stopSystemTray == nil && !a.closing && !a.exitRequested {
+		a.stopSystemTray = startPlatformTray(ctx, a)
 	}
 }
 

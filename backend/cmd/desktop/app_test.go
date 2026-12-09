@@ -189,6 +189,61 @@ func TestDesktopAppOptionsUseLightNativeChrome(t *testing.T) {
 	}
 }
 
+func TestWindowCloseKeepsWorkspaceUntilExplicitExit(t *testing.T) {
+	app := newDesktopApp(t.TempDir())
+	if err := app.start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer app.stop(context.Background())
+	original := app.RuntimeConfig()
+	hidden, quit := false, false
+	app.trayAvailable = func() bool { return true }
+	app.hideWindow = func(context.Context) { hidden = true }
+	app.quitWindow = func(ctx context.Context) {
+		quit = !app.beforeClose(ctx)
+	}
+	if !app.beforeClose(context.Background()) || !hidden || quit {
+		t.Fatal("ordinary close must hide without exiting")
+	}
+	if app.RuntimeConfig() != original {
+		t.Fatal("hiding changed the running workspace")
+	}
+	app.quit(context.Background())
+	if !quit || !app.exitRequested {
+		t.Fatal("explicit exit must bypass close-to-tray")
+	}
+}
+
+func TestWindowCloseWithoutTrayDoesNotHide(t *testing.T) {
+	app := newDesktopApp(t.TempDir())
+	app.trayAvailable = func() bool { return false }
+	app.hideWindow = func(context.Context) { t.Fatal("unavailable tray must never hide the window") }
+	if app.beforeClose(context.Background()) {
+		t.Fatal("unavailable tray blocked normal exit")
+	}
+}
+
+func TestQuitCommandDoesNotOpenWorkspace(t *testing.T) {
+	app := newDesktopApp(t.TempDir())
+	app.exitRequested = true
+	quit := false
+	app.quitWindow = func(context.Context) { quit = true }
+	app.startup(context.Background())
+	if !quit || app.runtime() != nil {
+		t.Fatal("quit command must exit without starting a backend")
+	}
+}
+
+func TestDesktopInstanceSeparatesWorkspaces(t *testing.T) {
+	root := t.TempDir()
+	if desktopInstanceID(root) != desktopInstanceID(filepath.Join(root, ".")) {
+		t.Fatal("normalized workspace paths must identify one instance")
+	}
+	if desktopInstanceID(root) == desktopInstanceID(filepath.Join(root, "other")) {
+		t.Fatal("independent workspace instances must remain isolated")
+	}
+}
+
 func TestSaveOwnedMediaCancelReturnsNoError(t *testing.T) {
 	app := newDesktopApp(t.TempDir())
 	app.wailsCtx = context.Background()
