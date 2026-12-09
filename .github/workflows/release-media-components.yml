@@ -1,0 +1,68 @@
+name: Publish verified media source components
+
+on:
+  push:
+    tags: ['media-build/v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qianxun-media-components
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'smkicat/qianxun-juhe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.15.0
+      - name: Verify the immutable inputs and download matching source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, urllib.request, zipfile
+          metadata = json.loads(pathlib.Path('release/media-runtime.json').read_text())
+          assert os.environ['GITHUB_REF_NAME'] == 'media-build/' + metadata['version']
+          destination = pathlib.Path(os.environ['RUNNER_TEMP']) / 'media'
+          destination.mkdir()
+          for item in [metadata['source'], *metadata['artifacts'].values()]:
+              target = destination / item['filename']
+              assert target.name == item['filename']
+              urllib.request.urlretrieve(item['urls'][0], target)
+              assert target.stat().st_size == item['size']
+              assert hashlib.file_digest(target.open('rb'), 'sha256').hexdigest() == item['sha256']
+          with zipfile.ZipFile(destination / metadata['artifacts']['wasm']['filename']) as package:
+              for name in ['ffmpeg-core.js', 'ffmpeg-core.wasm']:
+                  package.extract(name, destination / 'wasm')
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write('MEDIA_VERSION=' + metadata['version'] + '\n')
+          PY
+      - name: Exercise the exact shipped browser core
+        shell: bash
+        run: node scripts/smoke-media-core.cjs "$RUNNER_TEMP/media/wasm" /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+      - name: Publish source and binaries together without changing desktop latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="media-$MEDIA_VERSION"
+          test -n "$MEDIA_VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'Component releases are immutable; choose a new component version.' >&2
+            exit 1
+          fi
+          printf '%s\n' 'Independent media components with complete captured source, pinned inputs, build recipes and third-party license texts. This prerelease is a build dependency, not a desktop installer. FFmpeg/core and linked libraries retain their own licenses; the project MIT license does not override them.' > "$RUNNER_TEMP/media-notes.txt"
+          cp release/media-runtime.json "$RUNNER_TEMP/media/media-runtime.json"
+          gh release create "$tag" "$RUNNER_TEMP"/media/*.zip "$RUNNER_TEMP"/media/*.tar.gz "$RUNNER_TEMP/media/media-runtime.json" --target "$GITHUB_SHA" --prerelease --latest=false --title "Qianxun media $MEDIA_VERSION" --notes-file "$RUNNER_TEMP/media-notes.txt"

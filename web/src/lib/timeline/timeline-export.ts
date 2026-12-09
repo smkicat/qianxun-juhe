@@ -2,6 +2,7 @@
 // returned canonical plan. This module must not re-select content from the
 // raw timeline if the endpoint fails.
 import { compileTimelineRenderPlan } from "@/services/api/timeline-tasks";
+import { ffmpegRuntimeURLs } from '../ffmpeg-runtime';
 import { getMediaBlob } from "@/services/file-storage";
 import { applySourceFacts, canonicalSourceIds, type CanonicalSourceFacts, type CanonicalSourceMeta } from "./timeline-canonical-plan";
 import { rasterizeTimelineSubtitle } from "./timeline-subtitle-image";
@@ -89,7 +90,7 @@ export async function exportTimelineToMp4(timeline: TimelineProject, sources: Ti
     }
     if (!__BEEFTV_HEAVY_MEDIA_ENABLED__) throw new Error("精简版未包含 FFmpeg 本地媒体工具，请安装完整媒体包");
     onProgress?.({ phase: "loading", percent: 0, detail: "加载 FFmpeg" });
-    const [{ FFmpeg }, { default: coreURL }, { default: wasmURL }, { fetchFile }] = await Promise.all([import("@ffmpeg/ffmpeg"), import("@ffmpeg/core?url"), import("@ffmpeg/core/wasm?url"), import("@ffmpeg/util")]);
+    const [{ FFmpeg }, { fetchFile }] = await Promise.all([import("@ffmpeg/ffmpeg"), import("@ffmpeg/util")]);
     signal?.throwIfAborted();
     // Each export owns its worker: cancellation cannot interrupt video merge or another dialog.
     const ffmpeg = new FFmpeg();
@@ -103,7 +104,7 @@ export async function exportTimelineToMp4(timeline: TimelineProject, sources: Ti
     const height = canonical.output.height;
 
     try {
-        await ffmpeg.load({ coreURL, wasmURL });
+        await ffmpeg.load(ffmpegRuntimeURLs());
         for (const sourceId of canonicalSourceIds(canonical)) {
             const source = sourceById.get(sourceId)!;
             signal?.throwIfAborted();

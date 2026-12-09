@@ -1,11 +1,13 @@
 # Third-party notices
 
-This file records direct dependencies and bundled third-party assets in the
-BeefTV public source snapshot. Transitive dependency notices remain available
-in the dependency packages installed from `bun.lock` and `backend/go.sum`.
+This file records dependencies and bundled third-party assets inherited from
+the specified historical BeefTV snapshot and used by Qianxun Juhe. Release
+packages include collected frontend, Agent and Go dependency notices under
+`agent-host/licenses/`, including version and notice SHA256 inventories.
 
-BeefTV's MIT license applies only to BeefTV-authored material. Each component
-below remains subject to its own license.
+The project's MIT license applies to project-authored material. Each component
+below remains subject to its own license; GPL media components are not relicensed
+as MIT. The historical base is `2327ee2d80282b10dd8bef0f26b48990d46f5c3b`.
 
 ## Frontend runtime dependencies
 
@@ -13,7 +15,6 @@ Versions are locked by `web/bun.lock`.
 
 | License | Direct packages |
 | --- | --- |
-| GPL-2.0-or-later | `@ffmpeg/core` |
 | Apache-2.0 | `@mediapipe/tasks-vision`, `@streamdown/code`, `class-variance-authority`, `localforage`, `react-aria-components`, `streamdown` |
 | BSD-2-Clause | `mammoth` |
 | ISC | `idb`, `lucide-react` |
@@ -25,12 +26,40 @@ licenses are MIT or Apache-2.0 and can be inspected after `bun install`.
 
 ### FFmpeg.wasm
 
-`@ffmpeg/core` 0.12.10 declares `GPL-2.0-or-later`. Its corresponding source is
-available from <https://github.com/ffmpegwasm/ffmpeg.wasm> and its package
-metadata identifies the exact version. Builds that bundle this core must
-preserve the GPL notice and satisfy the GPL source-distribution requirements.
-The MIT license at the repository root does not override this component's GPL
-terms.
+The browser core is independently rebuilt using the `ffmpegwasm/ffmpeg.wasm`
+v12.15 recipe and its core 0.12.10 API, with every source input pinned in
+`release/media-sources.lock.json`. The npm prebuilt `@ffmpeg/core` binary is
+no longer used. GPL-2.0-or-later and the individual linked-library licenses
+continue to apply; the MIT wrapper packages do not override them.
+
+The Windows native FFmpeg/ffprobe 8.0.1 tools are independently rebuilt with
+captured x264/x265 sources under GPL-3.0-or-later. macOS preview ffprobe is
+built from that same FFmpeg commit without external libraries, under
+LGPL-2.1-or-later. Compiler runtime notices are retained with native tools.
+
+The complete captured source, external libraries, SDL2 port, Emscripten source,
+fixed SDK digest and exact build recipes for component v0.2.1-2 are available
+from [the software node](https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-2/QianxunMedia-v0.2.1-2-source.tar.gz)
+and [GitHub](https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-2/QianxunMedia-v0.2.1-2-source.tar.gz).
+Source archive SHA256:
+`012e4b6be558ec1045e37ad08bcfdf17a59e8950e5319ad48eb3b512a2bbf29f`.
+`release/media-runtime.json` maps runtime archives and individual binary/core
+files to their hashes; each component ZIP also carries `SOURCE.json`, the
+source lock and collected media library license texts. Corresponding source
+is provided directly; a repository homepage alone is not the source bundle.
+
+For npm packages that omit root license files, `release/license-overrides.json`
+maps exact package versions and published license declarations to retained
+upstream notice texts, source references and hashes under `licenses/npm/`.
+License reference commits are not represented as package source commits.
+
+## Agent host
+
+The pinned `@earendil-works/pi-*` SDK packages use MIT terms (Copyright 2025
+Mario Zechner); their upstream root license is retained. Node 24.15.0 is
+distributed with its official complete `LICENSE`, including embedded components.
+The packaged production dependency graph is inventoried separately from the
+frontend graph. Additional third-party terms remain in the installed packages.
 
 ## Go runtime dependencies
 

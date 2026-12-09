@@ -1,0 +1,749 @@
+[
+  {
+    "package": "@excalidraw/excalidraw@0.18.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40excalidraw%2Fexcalidraw/0.18.1",
+    "repository": "https://github.com/excalidraw/excalidraw",
+    "commit": "a2ec2889babf7d2295469c6d90ebe77fae57df84",
+    "source": "https://raw.githubusercontent.com/excalidraw/excalidraw/a2ec2889babf7d2295469c6d90ebe77fae57df84/LICENSE",
+    "file": "notice-1352d204fdb90d5e482c.txt",
+    "sha256": "1352d204fdb90d5e482c13139d848bc2c9300a9a7de358a0a558a23e72d0d8be"
+  },
+  {
+    "package": "@ffmpeg/ffmpeg@0.12.15",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40ffmpeg%2Fffmpeg/0.12.15",
+    "repository": "https://github.com/ffmpegwasm/ffmpeg.wasm",
+    "file": "notice-3e123e29517d76504ffc.txt",
+    "sha256": "3e123e29517d76504ffce77b3f8e2ccffd4712493f27694b0aba3e376676459f",
+    "source": "https://raw.githubusercontent.com/ffmpegwasm/ffmpeg.wasm/71aa99d37c02a7b4c435275ca9ef50e612f6efa1/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@ffmpeg/util@0.12.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40ffmpeg%2Futil/0.12.2",
+    "repository": "https://github.com/ffmpegwasm/ffmpeg.wasm",
+    "file": "notice-3e123e29517d76504ffc.txt",
+    "sha256": "3e123e29517d76504ffce77b3f8e2ccffd4712493f27694b0aba3e376676459f",
+    "source": "https://raw.githubusercontent.com/ffmpegwasm/ffmpeg.wasm/71aa99d37c02a7b4c435275ca9ef50e612f6efa1/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@fix-webm-duration/fix@1.0.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40fix-webm-duration%2Ffix/1.0.1",
+    "repository": "https://github.com/yusitnikov/fix-webm-duration",
+    "commit": "72c0f8f5ec789e87d5d5ce58cc2b375f8f595721",
+    "source": "https://raw.githubusercontent.com/yusitnikov/fix-webm-duration/72c0f8f5ec789e87d5d5ce58cc2b375f8f595721/LICENSE",
+    "file": "notice-32313800857cae0018a1.txt",
+    "sha256": "32313800857cae0018a1c233717ead61a1ab70788b99da7bed2d37d125494ec8"
+  },
+  {
+    "package": "@mediapipe/tasks-vision@1.0.1",
+    "declaredLicense": "Apache-2.0",
+    "metadataURL": "https://registry.npmjs.org/%40mediapipe%2Ftasks-vision/1.0.1",
+    "file": "notice-8707eef0533987efc5b1.txt",
+    "sha256": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8",
+    "source": "https://raw.githubusercontent.com/google-ai-edge/mediapipe/85712e38d22ec8bbac50220a6aca34dc21efe6f6/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@react-three/fiber@9.6.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40react-three%2Ffiber/9.6.1",
+    "repository": "https://github.com/pmndrs/react-three-fiber",
+    "commit": "2a528745e9aa7c9e6cca41e404b59d45cf0d0cc7",
+    "source": "https://raw.githubusercontent.com/pmndrs/react-three-fiber/2a528745e9aa7c9e6cca41e404b59d45cf0d0cc7/LICENSE",
+    "file": "notice-9c35b5de7b7493a707ff.txt",
+    "sha256": "9c35b5de7b7493a707fffe4eb23bd2f7f449153c1911f7c6eefb4e591fd5349a"
+  },
+  {
+    "package": "@uiw/react-codemirror@4.25.11",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40uiw%2Freact-codemirror/4.25.11",
+    "repository": "https://github.com/uiwjs/react-codemirror",
+    "commit": "990500ad9ae72400272c873df3ae061860ff00c2",
+    "source": "https://raw.githubusercontent.com/uiwjs/react-codemirror/990500ad9ae72400272c873df3ae061860ff00c2/LICENSE",
+    "file": "notice-fd1f049b3bb5cbaf5143.txt",
+    "sha256": "fd1f049b3bb5cbaf5143516b72dbc6805cd30cca0cda94edb37160e37662fd17"
+  },
+  {
+    "package": "@radix-ui/react-popover@1.1.6",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-popover/1.1.6",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "e1bdb77ea2445407b239558f2902c2e1950586fe",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-tabs@1.0.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-tabs/1.0.2",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "robot3@0.4.1",
+    "declaredLicense": "BSD-2-Clause",
+    "metadataURL": "https://registry.npmjs.org/robot3/0.4.1",
+    "repository": "https://github.com/matthewp/robot",
+    "commit": "987fc5af90686aaffd52f49d6f8b493a7a057d19",
+    "source": "https://raw.githubusercontent.com/matthewp/robot/987fc5af90686aaffd52f49d6f8b493a7a057d19/LICENSE",
+    "file": "notice-61fbcc62a7eb86878588.txt",
+    "sha256": "61fbcc62a7eb86878588103bbc2c83624bb00e2ee3c31be51ed7f60835675fa4"
+  },
+  {
+    "package": "@ffmpeg/types@0.12.4",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40ffmpeg%2Ftypes/0.12.4",
+    "repository": "https://github.com/ffmpegwasm/ffmpeg.wasm",
+    "commit": "2afdccbe3b7c024ad9a0d607afb222a17572c0f7",
+    "source": "https://raw.githubusercontent.com/ffmpegwasm/ffmpeg.wasm/2afdccbe3b7c024ad9a0d607afb222a17572c0f7/LICENSE",
+    "file": "notice-3e123e29517d76504ffc.txt",
+    "sha256": "3e123e29517d76504ffce77b3f8e2ccffd4712493f27694b0aba3e376676459f"
+  },
+  {
+    "package": "@fix-webm-duration/parser@1.0.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40fix-webm-duration%2Fparser/1.0.1",
+    "repository": "https://github.com/yusitnikov/fix-webm-duration",
+    "commit": "72c0f8f5ec789e87d5d5ce58cc2b375f8f595721",
+    "source": "https://raw.githubusercontent.com/yusitnikov/fix-webm-duration/72c0f8f5ec789e87d5d5ce58cc2b375f8f595721/LICENSE",
+    "file": "notice-32313800857cae0018a1.txt",
+    "sha256": "32313800857cae0018a1c233717ead61a1ab70788b99da7bed2d37d125494ec8"
+  },
+  {
+    "package": "@mediapipe/tasks-vision@0.10.17",
+    "declaredLicense": "Apache-2.0",
+    "metadataURL": "https://registry.npmjs.org/%40mediapipe%2Ftasks-vision/0.10.17",
+    "file": "notice-8707eef0533987efc5b1.txt",
+    "sha256": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8",
+    "source": "https://raw.githubusercontent.com/google-ai-edge/mediapipe/85712e38d22ec8bbac50220a6aca34dc21efe6f6/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "maath@0.10.8",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/maath/0.10.8",
+    "file": "notice-f8ed15d0893b846b869d.txt",
+    "sha256": "f8ed15d0893b846b869dc0290a5aee14c82319a09d3522091ad300a0e5f73291",
+    "source": "https://raw.githubusercontent.com/pmndrs/maath/14f51529bf39e177c7664bd188caa6fba7ea542b/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "stats-gl@2.4.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/stats-gl/2.4.2",
+    "repository": "https://github.com/RenaudRohlinger/stats-gl",
+    "commit": "c12b2e391d5a88616e0b30f3c7f0577966426239",
+    "file": "notice-5893e883bbe5101f5417.txt",
+    "sha256": "5893e883bbe5101f5417264f0b700018d791b6155ce7fdda08080f49962ee693",
+    "source": "https://raw.githubusercontent.com/RenaudRohlinger/stats-gl/c12b2e391d5a88616e0b30f3c7f0577966426239/README.md",
+    "referencePurpose": "Original README and published MIT declaration; standard MIT permission/disclaimer text appended"
+  },
+  {
+    "package": "@uiw/codemirror-extensions-basic-setup@4.25.11",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40uiw%2Fcodemirror-extensions-basic-setup/4.25.11",
+    "repository": "https://github.com/uiwjs/react-codemirror",
+    "commit": "990500ad9ae72400272c873df3ae061860ff00c2",
+    "source": "https://raw.githubusercontent.com/uiwjs/react-codemirror/990500ad9ae72400272c873df3ae061860ff00c2/LICENSE",
+    "file": "notice-fd1f049b3bb5cbaf5143.txt",
+    "sha256": "fd1f049b3bb5cbaf5143516b72dbc6805cd30cca0cda94edb37160e37662fd17"
+  },
+  {
+    "package": "https-proxy-agent@5.0.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/https-proxy-agent/5.0.1",
+    "repository": "https://github.com/TooTallNate/node-https-proxy-agent",
+    "commit": "d0d80cc0482f20495aa8595f802e1a9f3b1b3409",
+    "source": "https://raw.githubusercontent.com/TooTallNate/node-https-proxy-agent/d0d80cc0482f20495aa8595f802e1a9f3b1b3409/README.md",
+    "file": "notice-58f4074efa400c8397ad.txt",
+    "sha256": "58f4074efa400c8397add18c6561d0a17e4721e24bfd1b4d1e8ca764a8cb3eca"
+  },
+  {
+    "package": "dingbat-to-unicode@1.0.1",
+    "declaredLicense": "BSD-2-Clause",
+    "metadataURL": "https://registry.npmjs.org/dingbat-to-unicode/1.0.1",
+    "repository": "https://github.com/mwilliamson/dingbat-to-unicode",
+    "file": "notice-1013cef4b629a3c7eaf7.txt",
+    "sha256": "1013cef4b629a3c7eaf737c110fb5bebbf3abbc16e154d769468d71c3653fa37",
+    "source": "https://raw.githubusercontent.com/mwilliamson/dingbat-to-unicode/9eb2d1d8b8463b7bd3cd125597eabcfa9df42128/js/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "client-only@0.0.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/client-only/0.0.1",
+    "file": "notice-da6d3703ed11cbe42bd2.txt",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
+    "source": "https://raw.githubusercontent.com/facebook/react/v19.0.0/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "draco3d@1.5.7",
+    "declaredLicense": "Apache-2.0",
+    "metadataURL": "https://registry.npmjs.org/draco3d/1.5.7",
+    "repository": "https://github.com/google/draco",
+    "commit": "8786740086a9f4d83f44aa83badfbea4dce7a1b5",
+    "source": "https://raw.githubusercontent.com/google/draco/8786740086a9f4d83f44aa83badfbea4dce7a1b5/LICENSE",
+    "file": "notice-d3709b0fb4b8a94bbb1d.txt",
+    "sha256": "d3709b0fb4b8a94bbb1d02b8a2e484f258b0d9c5c5a01f940391f3fe662cd1a4"
+  },
+  {
+    "package": "is-mobile@5.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/is-mobile/5.0.0",
+    "repository": "https://github.com/juliangruber/is-mobile",
+    "commit": "2708dd8f07d91f354a46b8dff3053abb6b840067",
+    "source": "https://raw.githubusercontent.com/juliangruber/is-mobile/2708dd8f07d91f354a46b8dff3053abb6b840067/README.md",
+    "file": "notice-66aa9feab8bb39aceebd.txt",
+    "sha256": "66aa9feab8bb39aceebd69f2a357015d57ceab486d3c7a19ff8d3d4110a6d101"
+  },
+  {
+    "package": "highlightjs-vue@1.0.0",
+    "declaredLicense": "CC0-1.0",
+    "metadataURL": "https://registry.npmjs.org/highlightjs-vue/1.0.0",
+    "repository": "https://github.com/highlightjs/highlightjs-vue",
+    "commit": "2a0d197ec24ba70e019e12a13bd42f006124506a",
+    "source": "https://raw.githubusercontent.com/highlightjs/highlightjs-vue/2a0d197ec24ba70e019e12a13bd42f006124506a/README.md",
+    "file": "notice-cd621d41e3faccf83b1b.txt",
+    "sha256": "cd621d41e3faccf83b1ba0526f20b3a84b44c1e0ec0bbbcf25b1f3a705288d6f",
+    "supplementalSource": "https://raw.githubusercontent.com/spdx/license-list-data/cc4fe1ac462bd3ad3c81a07234baf7d9541ee871/text/CC0-1.0.txt"
+  },
+  {
+    "package": "@radix-ui/primitive@1.1.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Fprimitive/1.1.1",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "3c5e05fab070dfa68212230e85baf0879269c57d",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/3c5e05fab070dfa68212230e85baf0879269c57d/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-compose-refs@1.1.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-compose-refs/1.1.1",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "3c5e05fab070dfa68212230e85baf0879269c57d",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/3c5e05fab070dfa68212230e85baf0879269c57d/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-context@1.1.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-context/1.1.1",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "157415ed1f34c53b5afbf53a047895ed6a7f957f",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/157415ed1f34c53b5afbf53a047895ed6a7f957f/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-dismissable-layer@1.1.5",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-dismissable-layer/1.1.5",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "e1bdb77ea2445407b239558f2902c2e1950586fe",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-focus-guards@1.1.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-focus-guards/1.1.1",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "157415ed1f34c53b5afbf53a047895ed6a7f957f",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/157415ed1f34c53b5afbf53a047895ed6a7f957f/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-focus-scope@1.1.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-focus-scope/1.1.2",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "e1bdb77ea2445407b239558f2902c2e1950586fe",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-id@1.1.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-id/1.1.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "704069ee4c40c3b6f342c104dff5ad873ee39c43",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/704069ee4c40c3b6f342c104dff5ad873ee39c43/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-popper@1.2.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-popper/1.2.2",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "e1bdb77ea2445407b239558f2902c2e1950586fe",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-portal@1.1.4",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-portal/1.1.4",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "e1bdb77ea2445407b239558f2902c2e1950586fe",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-presence@1.1.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-presence/1.1.2",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "3c5e05fab070dfa68212230e85baf0879269c57d",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/3c5e05fab070dfa68212230e85baf0879269c57d/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-primitive@2.0.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-primitive/2.0.2",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "e1bdb77ea2445407b239558f2902c2e1950586fe",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-slot@1.1.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-slot/1.1.2",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "e1bdb77ea2445407b239558f2902c2e1950586fe",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-use-controllable-state@1.1.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-use-controllable-state/1.1.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "704069ee4c40c3b6f342c104dff5ad873ee39c43",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/704069ee4c40c3b6f342c104dff5ad873ee39c43/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/primitive@1.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Fprimitive/1.0.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-context@1.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-context/1.0.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-direction@1.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-direction/1.0.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-id@1.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-id/1.0.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-presence@1.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-presence/1.0.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-primitive@1.0.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-primitive/1.0.1",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-roving-focus@1.0.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-roving-focus/1.0.2",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-use-controllable-state@1.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-use-controllable-state/1.0.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "agent-base@6.0.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/agent-base/6.0.2",
+    "repository": "https://github.com/TooTallNate/node-agent-base",
+    "commit": "c4b8ea2e1a11bae023bb09b708050a50418204e9",
+    "source": "https://raw.githubusercontent.com/TooTallNate/node-agent-base/c4b8ea2e1a11bae023bb09b708050a50418204e9/README.md",
+    "file": "notice-9392da8d1d2ccb224d60.txt",
+    "sha256": "9392da8d1d2ccb224d60025fee4d6223ae0b863469fcd8c6b9461145723cf1c4"
+  },
+  {
+    "package": "@radix-ui/react-use-callback-ref@1.1.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-use-callback-ref/1.1.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "704069ee4c40c3b6f342c104dff5ad873ee39c43",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/704069ee4c40c3b6f342c104dff5ad873ee39c43/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-use-escape-keydown@1.1.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-use-escape-keydown/1.1.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "704069ee4c40c3b6f342c104dff5ad873ee39c43",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/704069ee4c40c3b6f342c104dff5ad873ee39c43/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-use-layout-effect@1.1.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-use-layout-effect/1.1.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "704069ee4c40c3b6f342c104dff5ad873ee39c43",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/704069ee4c40c3b6f342c104dff5ad873ee39c43/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-arrow@1.1.2",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-arrow/1.1.2",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "e1bdb77ea2445407b239558f2902c2e1950586fe",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-use-rect@1.1.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-use-rect/1.1.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "704069ee4c40c3b6f342c104dff5ad873ee39c43",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/704069ee4c40c3b6f342c104dff5ad873ee39c43/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/react-use-size@1.1.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-use-size/1.1.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "704069ee4c40c3b6f342c104dff5ad873ee39c43",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/704069ee4c40c3b6f342c104dff5ad873ee39c43/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "@radix-ui/rect@1.1.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Frect/1.1.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "commit": "704069ee4c40c3b6f342c104dff5ad873ee39c43",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/704069ee4c40c3b6f342c104dff5ad873ee39c43/LICENSE",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+  },
+  {
+    "package": "react-remove-scroll-bar@2.3.8",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/react-remove-scroll-bar/2.3.8",
+    "repository": "https://github.com/theKashey/react-remove-scroll-bar",
+    "commit": "b3b1287aad81def2e2ae707274b74531b61ddbaf",
+    "file": "notice-a79aae0c0f21990d9d96.txt",
+    "sha256": "a79aae0c0f21990d9d963bb3c5a79cdcea9a46f8523ba55c58d7fe776b6ebc84",
+    "source": "https://raw.githubusercontent.com/theKashey/react-remove-scroll-bar/8ca9ba5ea52de03308fe8ced94f7b159a44d28ff/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-use-layout-effect@1.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-use-layout-effect/1.0.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-compose-refs@1.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-compose-refs/1.0.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-slot@1.0.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-slot/1.0.1",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-collection@1.0.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-collection/1.0.1",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@radix-ui/react-use-callback-ref@1.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40radix-ui%2Freact-use-callback-ref/1.0.0",
+    "repository": "https://github.com/radix-ui/primitives",
+    "file": "notice-0e80a2d229d2fd4fc7e8.txt",
+    "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+    "source": "https://raw.githubusercontent.com/radix-ui/primitives/e1bdb77ea2445407b239558f2902c2e1950586fe/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "isarray@1.0.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/isarray/1.0.0",
+    "repository": "https://github.com/juliangruber/isarray",
+    "commit": "2a23a281f369e9ae06394c0fb4d2381355a6ba33",
+    "source": "https://raw.githubusercontent.com/juliangruber/isarray/2a23a281f369e9ae06394c0fb4d2381355a6ba33/README.md",
+    "file": "notice-66aa9feab8bb39aceebd.txt",
+    "sha256": "66aa9feab8bb39aceebd69f2a357015d57ceab486d3c7a19ff8d3d4110a6d101"
+  },
+  {
+    "package": "format@0.2.2",
+    "declaredLicense": [
+      {
+        "type": "MIT",
+        "url": "http://sjs.mit-license.org"
+      }
+    ],
+    "metadataURL": "https://registry.npmjs.org/format/0.2.2",
+    "repository": "https://github.com/samsonjs/format",
+    "commit": "4f898096759776b7c84fa7a25b13c923dadfe46e",
+    "file": "notice-25d1b07cfc65e6af883b.txt",
+    "sha256": "25d1b07cfc65e6af883b52ab8cdc30ea79e7c18e36e6dcab0b4e9d8dbbbb2834",
+    "source": "https://raw.githubusercontent.com/samsonjs/format/4f898096759776b7c84fa7a25b13c923dadfe46e/Readme.md",
+    "referencePurpose": "Original README and published MIT declaration; standard MIT permission/disclaimer text appended"
+  },
+  {
+    "package": "@earendil-works/pi-coding-agent@1.2.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40earendil-works%2Fpi-coding-agent/1.2.0",
+    "repository": "https://github.com/earendil-works/pi",
+    "commit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/06a466935536f8c9bcacb2d5efc0fc021be1bdff/LICENSE",
+    "file": "notice-0457f5bcec3b3b211605.txt",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "package": "@earendil-works/pi-durable@1.2.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40earendil-works%2Fpi-durable/1.2.0",
+    "repository": "https://github.com/earendil-works/pi",
+    "commit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/06a466935536f8c9bcacb2d5efc0fc021be1bdff/LICENSE",
+    "file": "notice-0457f5bcec3b3b211605.txt",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "package": "@earendil-works/pi-ai@1.2.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40earendil-works%2Fpi-ai/1.2.0",
+    "repository": "https://github.com/earendil-works/pi",
+    "commit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/06a466935536f8c9bcacb2d5efc0fc021be1bdff/LICENSE",
+    "file": "notice-0457f5bcec3b3b211605.txt",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "package": "@earendil-works/chord@1.2.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40earendil-works%2Fchord/1.2.0",
+    "repository": "https://github.com/earendil-works/pi",
+    "commit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/06a466935536f8c9bcacb2d5efc0fc021be1bdff/LICENSE",
+    "file": "notice-0457f5bcec3b3b211605.txt",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "package": "@earendil-works/pi-agent-core@1.2.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40earendil-works%2Fpi-agent-core/1.2.0",
+    "repository": "https://github.com/earendil-works/pi",
+    "commit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/06a466935536f8c9bcacb2d5efc0fc021be1bdff/LICENSE",
+    "file": "notice-0457f5bcec3b3b211605.txt",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "package": "@earendil-works/pi-codemode@1.2.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40earendil-works%2Fpi-codemode/1.2.0",
+    "repository": "https://github.com/earendil-works/pi",
+    "commit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/06a466935536f8c9bcacb2d5efc0fc021be1bdff/LICENSE",
+    "file": "notice-0457f5bcec3b3b211605.txt",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "package": "@earendil-works/pi-mcp@1.2.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40earendil-works%2Fpi-mcp/1.2.0",
+    "repository": "https://github.com/earendil-works/pi",
+    "commit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/06a466935536f8c9bcacb2d5efc0fc021be1bdff/LICENSE",
+    "file": "notice-0457f5bcec3b3b211605.txt",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "package": "@earendil-works/pi-tui@1.2.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40earendil-works%2Fpi-tui/1.2.0",
+    "repository": "https://github.com/earendil-works/pi",
+    "commit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/06a466935536f8c9bcacb2d5efc0fc021be1bdff/LICENSE",
+    "file": "notice-0457f5bcec3b3b211605.txt",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "package": "@earendil-works/pi-telemetry@1.2.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/%40earendil-works%2Fpi-telemetry/1.2.0",
+    "repository": "https://github.com/earendil-works/pi",
+    "commit": "06a466935536f8c9bcacb2d5efc0fc021be1bdff",
+    "source": "https://raw.githubusercontent.com/earendil-works/pi/06a466935536f8c9bcacb2d5efc0fc021be1bdff/LICENSE",
+    "file": "notice-0457f5bcec3b3b211605.txt",
+    "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
+  },
+  {
+    "package": "standardwebhooks@1.1.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/standardwebhooks/1.1.1",
+    "repository": "https://github.com/standard-webhooks/standard-webhooks",
+    "commit": "b4d2c14fc5b4ccff3ff271e3b087dff812254c59",
+    "file": "notice-5ec8c7b26b64d881a670.txt",
+    "sha256": "5ec8c7b26b64d881a6706617bed25c049f97f2f35de034c756de8546fd6dbe27",
+    "source": "https://raw.githubusercontent.com/standard-webhooks/standard-webhooks/b4d2c14fc5b4ccff3ff271e3b087dff812254c59/libraries/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "proxy-agent-negotiate@1.1.0",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/proxy-agent-negotiate/1.1.0",
+    "repository": "https://github.com/TooTallNate/proxy-agents",
+    "commit": "b7e5f7ccce1a3ac5b339cc4c587974e8989cbc16",
+    "file": "notice-8d8c55319c7729d57be8.txt",
+    "sha256": "8d8c55319c7729d57be811c747452636688d54f19701ee0752b6b15ad3771d9a",
+    "source": "https://raw.githubusercontent.com/TooTallNate/proxy-agents/b7e5f7ccce1a3ac5b339cc4c587974e8989cbc16/packages/agent-base/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@aws-sdk/credential-provider-http@3.972.74",
+    "declaredLicense": "Apache-2.0",
+    "metadataURL": "https://registry.npmjs.org/%40aws-sdk%2Fcredential-provider-http/3.972.74",
+    "repository": "https://github.com/aws/aws-sdk-js-v3",
+    "file": "notice-edea91454b811f127fbd.txt",
+    "sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d",
+    "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/1142402824e09af52408273fe3c9bd1d90f5ab24/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@aws-sdk/nested-clients@3.997.46",
+    "declaredLicense": "Apache-2.0",
+    "metadataURL": "https://registry.npmjs.org/%40aws-sdk%2Fnested-clients/3.997.46",
+    "repository": "https://github.com/aws/aws-sdk-js-v3",
+    "file": "notice-edea91454b811f127fbd.txt",
+    "sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d",
+    "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/1142402824e09af52408273fe3c9bd1d90f5ab24/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "@aws-sdk/credential-provider-login@3.972.79",
+    "declaredLicense": "Apache-2.0",
+    "metadataURL": "https://registry.npmjs.org/%40aws-sdk%2Fcredential-provider-login/3.972.79",
+    "repository": "https://github.com/aws/aws-sdk-js-v3",
+    "file": "notice-edea91454b811f127fbd.txt",
+    "sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d",
+    "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/1142402824e09af52408273fe3c9bd1d90f5ab24/LICENSE",
+    "referencePurpose": "Upstream license reference; not a claim that this is the package source commit"
+  },
+  {
+    "package": "data-uri-to-buffer@4.0.1",
+    "declaredLicense": "MIT",
+    "metadataURL": "https://registry.npmjs.org/data-uri-to-buffer/4.0.1",
+    "repository": "https://github.com/TooTallNate/node-data-uri-to-buffer",
+    "commit": "85cd8c854aefbf1bb636789d80364cfac8ea1583",
+    "source": "https://raw.githubusercontent.com/TooTallNate/node-data-uri-to-buffer/85cd8c854aefbf1bb636789d80364cfac8ea1583/README.md",
+    "file": "notice-9b7a157a0079ef346f32.txt",
+    "sha256": "9b7a157a0079ef346f3215b964071fa460d0dd251ca93cbf581bcc91595066ca"
+  }
+]

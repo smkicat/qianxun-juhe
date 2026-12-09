@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "version": "v0.2.1-2",
+  "source": {
+    "filename": "QianxunMedia-v0.2.1-2-source.tar.gz",
+    "size": 145089343,
+    "sha256": "012e4b6be558ec1045e37ad08bcfdf17a59e8950e5319ad48eb3b512a2bbf29f",
+    "urls": [
+      "https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-2/QianxunMedia-v0.2.1-2-source.tar.gz",
+      "https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-2/QianxunMedia-v0.2.1-2-source.tar.gz"
+    ]
+  },
+  "artifacts": {
+    "wasm": {
+      "filename": "QianxunMedia-v0.2.1-2-wasm.zip",
+      "size": 10418697,
+      "sha256": "89ef8c14707a6c5ac3f85dc266a02ab43624b5cf96791a40227b6db0f61681a0",
+      "urls": [
+        "https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-2/QianxunMedia-v0.2.1-2-wasm.zip",
+        "https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-2/QianxunMedia-v0.2.1-2-wasm.zip"
+      ],
+      "files": {
+        "ffmpeg-core.js": "67a48f11645f85439f3fde4f2119042c16b374b910206b7a7a24f342e28dcae3",
+        "ffmpeg-core.wasm": "9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7"
+      }
+    },
+    "windows-amd64": {
+      "filename": "QianxunMedia-v0.2.1-2-windows-amd64.zip",
+      "size": 23340782,
+      "sha256": "8783bfc6581f106df0546afafc47f4c184dba93d57bdc9ba423abaf6cac9564f",
+      "urls": [
+        "https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-2/QianxunMedia-v0.2.1-2-windows-amd64.zip",
+        "https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-2/QianxunMedia-v0.2.1-2-windows-amd64.zip"
+      ],
+      "files": {
+        "LICENSE": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+        "config.h": "eef6dadad109969b73b84af95e0ba412fa471477e776f7b3d6faf23e646c7d7a",
+        "config.log": "b7eb427d636b30853f059e65dfc5121efdc8d43fbc064d993fe26c1c3fcc2734",
+        "config.mak": "ece3b117e1977b7af9f19050b69bef7060aea2112a84bc581d7305f39e49d744",
+        "config_components.h": "888986a468c48de31acab195ee12e625512fde751f247ce749f78f3c2cd92415",
+        "ffmpeg.exe": "02c23ce8bffc6cd7a9d1bd395ffb30f7eb1588813d905cd1d8ab0c1c21bc8bf6",
+        "ffmpeg.exe.imports.txt": "4dae3fa182290d4f0c0d229f9c86a84b9a9cd948ab66c49f83b11d4497e2a99c",
+        "ffprobe.exe": "dc85803ac2e2b70711d29f5b225d2dbbb7f03f6067c299892143acae012b9ac5",
+        "ffprobe.exe.imports.txt": "bc75b0141582f56e089a8fdf8c5d6de0c0cedee8fe2cf19048b68256afbd756d",
+        "licenses/gcc-mingw-copyright.txt": "a481f772f7a53335f13b32c6c54eb1c8577ce97704edd3757ab7ed4287a8e96a",
+        "licenses/mingw-w64-copyright.txt": "a88b3bc93337100ff09d32850afcc18d367cc6f069380029e40d4cf3fa6c40e2",
+        "licenses/x264-COPYING.txt": "32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670",
+        "licenses/x265-COPYING.txt": "d8afb1bcc7a2cfc603683b168d6987ef0a48e59e0da3693bf55c5d33b67e2b49"
+      }
+    }
+  }
+}

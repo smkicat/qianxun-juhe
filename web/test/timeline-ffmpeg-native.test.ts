@@ -9,6 +9,7 @@ import { isSubtitleFontFailure } from "../src/lib/timeline/subtitle-font-failure
 import { rasterizeTimelineSubtitle } from "../src/lib/timeline/timeline-subtitle-image";
 import type { CanonicalTimelinePlan } from "../src/lib/timeline/timeline-canonical-plan";
 import { loadEditingPlan } from "./helpers/editing-fixtures";
+import mediaRuntime from '../../release/media-runtime.json';
 
 function createNativeEngine(dir: string): TimelineRenderEngine {
     return {
@@ -111,7 +112,7 @@ test.skipIf(process.env.BEEFTV_NATIVE_FFMPEG_TEST !== "1")("native FFmpeg: share
         globals.self = { location: { href: "file:///tmp/ffmpeg-core.js" } };
         globals.importScripts = () => undefined;
         try {
-            const coreUrl = new URL("../node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.js", import.meta.url);
+            const coreUrl = new URL(`../public/qianxun-media/${mediaRuntime.version}/ffmpeg-core.js`, import.meta.url);
             const { default: createCore } = await import(coreUrl.href);
             const core = await createCore({ wasmBinary: readFileSync(new URL("ffmpeg-core.wasm", coreUrl)) });
             const plan = lowerCanonicalPlan(canonical, sources, { width: 320, height: 180, outputName: "wasm.mp4", subtitleImages: ["subtitle.png"] });

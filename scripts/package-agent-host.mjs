@@ -1,8 +1,9 @@
-import { cpSync, mkdtempSync, mkdirSync, rmSync, existsSync, chmodSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, rmSync, existsSync, chmodSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { collectNpmNotices, collectGoNotices } from './collect-third-party-licenses.mjs';
 
 export const NODE_VERSION = '24.15.0';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,6 +59,15 @@ export function packageAgentHost({ runtime, target, destination, source = path.j
       cpSync(path.join(root, name), path.join(notices, name));
     }
     cpSync(path.join(root, 'licenses'), path.join(notices, 'components'), { recursive: true });
+    const overrides = JSON.parse(readFileSync(path.join(root, 'release/license-overrides.json'), 'utf8'));
+    const dependencyReports = [
+      collectNpmNotices(stage, path.join(notices, 'agent-host'), overrides),
+      collectNpmNotices(path.join(root, 'web'), path.join(notices, 'frontend'), overrides),
+      collectGoNotices(path.join(root, 'backend'), path.join(notices, 'go')),
+    ];
+    if (dependencyReports.some(report => report.missing.length)) {
+      throw new Error(`Missing dependency license notices: ${JSON.stringify(dependencyReports.flatMap(report => report.missing))}`);
+    }
     // Resolve precisely the host imports under the shipped Node and shipped dependency tree.
     const imports = ['@earendil-works/pi-coding-agent', '@earendil-works/pi-ai',
       '@earendil-works/pi-durable', '@earendil-works/pi-durable/storage/sqlite/node',

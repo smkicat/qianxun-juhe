@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "name": "ffmpeg-wasm",
+      "repository": "https://github.com/ffmpegwasm/ffmpeg.wasm.git",
+      "ref": "v12.15",
+      "commit": "71aa99d37c02a7b4c435275ca9ef50e612f6efa1",
+      "submodules": [
+        "c81125391a0ada7599edc6bff2da51c1a3ed38d0 testdata (c811253)"
+      ]
+    },
+    {
+      "name": "x264",
+      "repository": "https://github.com/ffmpegwasm/x264.git",
+      "ref": "4-cores",
+      "commit": "33cac6b77d5b9259c552156013a817ab23119612",
+      "submodules": []
+    },
+    {
+      "name": "x265",
+      "repository": "https://github.com/ffmpegwasm/x265.git",
+      "ref": "3.4",
+      "commit": "2bb5520e9596f361bf0ed81b3b8da0d7fd999069",
+      "submodules": []
+    },
+    {
+      "name": "libvpx",
+      "repository": "https://github.com/ffmpegwasm/libvpx.git",
+      "ref": "v1.13.1",
+      "commit": "10b9492dcf05b652e2e4b370e205bd605d421972",
+      "submodules": []
+    },
+    {
+      "name": "lame",
+      "repository": "https://github.com/ffmpegwasm/lame.git",
+      "ref": "master",
+      "commit": "2badea1974ae36cb8312afe99cff1e6b3b5decee",
+      "submodules": []
+    },
+    {
+      "name": "ogg",
+      "repository": "https://github.com/ffmpegwasm/Ogg.git",
+      "ref": "v1.3.4",
+      "commit": "bada45718453ac27b56773ae663f7e65112f6a6e",
+      "submodules": []
+    },
+    {
+      "name": "theora",
+      "repository": "https://github.com/ffmpegwasm/theora.git",
+      "ref": "v1.1.1",
+      "commit": "7ffd8b2ecfc2d93ae5e16028e7528e609266bfbf",
+      "submodules": []
+    },
+    {
+      "name": "opus",
+      "repository": "https://github.com/ffmpegwasm/opus.git",
+      "ref": "v1.3.1",
+      "commit": "e85ed7726db5d677c9c0677298ea0cb9c65bdd23",
+      "submodules": []
+    },
+    {
+      "name": "vorbis",
+      "repository": "https://github.com/ffmpegwasm/vorbis.git",
+      "ref": "v1.3.3",
+      "commit": "7798164043197d7e33f02de4353ce2aa5b248225",
+      "submodules": []
+    },
+    {
+      "name": "zlib",
+      "repository": "https://github.com/ffmpegwasm/zlib.git",
+      "ref": "v1.2.11",
+      "commit": "cacf7f1d4e3d44d871b605da3b647f07d718623f",
+      "submodules": []
+    },
+    {
+      "name": "libwebp",
+      "repository": "https://github.com/ffmpegwasm/libwebp.git",
+      "ref": "v1.3.2",
+      "commit": "ca332209cb5567c9b249c86788cb2dbf8847e760",
+      "submodules": []
+    },
+    {
+      "name": "freetype2",
+      "repository": "https://github.com/ffmpegwasm/freetype2.git",
+      "ref": "VER-2-10-4",
+      "commit": "6a2b3e4007e794bfc6c91030d0ed987f925164a8",
+      "submodules": []
+    },
+    {
+      "name": "fribidi",
+      "repository": "https://github.com/fribidi/fribidi.git",
+      "ref": "v1.0.9",
+      "commit": "f9e8e71a6fbf4a4619481284c9f484d10e559995",
+      "submodules": []
+    },
+    {
+      "name": "harfbuzz",
+      "repository": "https://github.com/harfbuzz/harfbuzz.git",
+      "ref": "5.2.0",
+      "commit": "4a1d891c6317d2c83e5f3c2607ec5f5ccedffcde",
+      "submodules": []
+    },
+    {
+      "name": "libass",
+      "repository": "https://github.com/libass/libass.git",
+      "ref": "0.15.0",
+      "commit": "d149636f502f5774ae1a8fb4c554b122674393b2",
+      "submodules": []
+    },
+    {
+      "name": "ffmpeg",
+      "repository": "https://github.com/FFmpeg/FFmpeg.git",
+      "ref": "n5.1.4",
+      "commit": "4729204c17f756e186d622060088371d10b34f7e",
+      "submodules": []
+    },
+    {
+      "name": "zimg",
+      "repository": "https://github.com/sekrit-twc/zimg.git",
+      "ref": "release-3.0.5",
+      "commit": "e5b0de6bebbcbc66732ed5afaafef6b2c7dfef87",
+      "submodules": [
+        "703bd9caab50b139428cea1aaff9974ebee5742e test/extra/googletest (703bd9c)"
+      ]
+    },
+    {
+      "name": "native-ffmpeg",
+      "repository": "https://github.com/FFmpeg/FFmpeg.git",
+      "ref": "n8.0.1",
+      "commit": "894da5ca7d742e4429ffb2af534fcda0103ef593",
+      "submodules": []
+    },
+    {
+      "name": "native-x264",
+      "repository": "https://code.videolan.org/videolan/x264.git",
+      "ref": "0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee",
+      "commit": "0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee",
+      "submodules": []
+    },
+    {
+      "name": "native-x265",
+      "repository": "https://github.com/videolan/x265.git",
+      "ref": "419182243fb2e2dfbe91dfc45a51778cf704f849",
+      "commit": "419182243fb2e2dfbe91dfc45a51778cf704f849",
+      "submodules": []
+    },
+    {
+      "name": "emscripten",
+      "repository": "https://github.com/emscripten-core/emscripten.git",
+      "ref": "3.1.40",
+      "commit": "5c27e79dd0a9c4e27ef2326841698cdd4f6b5784",
+      "submodules": [
+        "4fb7039fda3f6588c7ca9664176f8c9e0a023b4a test/third_party/googletest (4fb7039)",
+        " 869e266b090a8d44e51bb040904c942556b1e4ab test/third_party/posixtestsuite (869e266)",
+        " ac9371207fc61972a21d7d086074ca690a99d14d test/third_party/wasi-test-suite (heads/master)"
+      ]
+    }
+  ],
+  "archives": [
+    {
+      "name": "sdl2",
+      "url": "https://github.com/libsdl-org/SDL/archive/release-2.24.2.zip",
+      "sha512": "b178bdc8f7c40271e09a72f639649d1d61953dda4dc12b77437259667b63b961fd3b2c67b0de6fdc5f9f9c80c49bfafd164e4c13715bc1056e550acc8bad5a3c"
+    }
+  ],
+  "sdkImage": "emscripten/emsdk@sha256:c1e807a6e03ac5bd5b37bae2ace3c46c08579e2ddeb951037a3b8dac7067f2cc",
+  "wasmBuild": {
+    "singleThread": true,
+    "cflags": "-O3 -msimd128",
+    "jobsPerStage": 2
+  }
+}

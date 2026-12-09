@@ -33,6 +33,9 @@ test('bundled runtime, locked dependencies, and paths with spaces', () => {
     expect(existsSync(bundled)).toBe(true);
     expect(existsSync(path.join(destination, 'runtime/LICENSE'))).toBe(true);
     expect(existsSync(path.join(destination, 'licenses/NOTICE'))).toBe(true);
+    expect(existsSync(path.join(destination, 'licenses/agent-host/npm-notices.json'))).toBe(true);
+    expect(existsSync(path.join(destination, 'licenses/frontend/npm-notices.json'))).toBe(true);
+    expect(existsSync(path.join(destination, 'licenses/go/go-notices.json'))).toBe(true);
     expect(existsSync(path.join(destination, 'model-stream-idle.mjs'))).toBe(true);
     expect(existsSync(path.join(destination, 'node_modules/@earendil-works/pi-coding-agent/package.json'))).toBe(true);
     expect(existsSync(path.join(destination, 'run-agent-host.sh'))).toBe(false);

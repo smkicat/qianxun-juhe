@@ -26,8 +26,7 @@ class FakeFFmpeg {
 }
 mock.module("@ffmpeg/ffmpeg", () => ({ FFmpeg: FakeFFmpeg }));
 mock.module("@ffmpeg/util", () => ({ fetchFile: async () => new Uint8Array([1]) }));
-mock.module("@ffmpeg/core?url", () => ({ default: "core.js" }));
-mock.module("@ffmpeg/core/wasm?url", () => ({ default: "core.wasm" }));
+mock.module("../../src/lib/ffmpeg-runtime", () => ({ ffmpegRuntimeURLs: () => ({ coreURL: 'core.js', wasmURL: 'core.wasm' }) }));
 mock.module("../../src/services/file-storage", () => ({ getMediaBlob: async () => new Blob(["fixture"]) }));
 mock.module("../../src/lib/timeline/timeline-subtitle-image", () => ({ rasterizeTimelineSubtitle: async () => new Uint8Array([1]) }));
 let planFail: string | null = null;

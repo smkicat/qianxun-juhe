@@ -91,3 +91,4 @@ plugin-packages/*.beeftv-plugin
 tools/depth-capture/**/__pycache__/
 *.py[cod]
 /assets/brand/qianxun-juhe-brand-assets.zip
+/web/public/qianxun-media/

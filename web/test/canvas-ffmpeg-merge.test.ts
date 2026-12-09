@@ -88,8 +88,7 @@ class FakeFFmpeg {
 
 mock.module("@ffmpeg/ffmpeg", () => ({ FFmpeg: FakeFFmpeg }));
 mock.module("@ffmpeg/util", () => ({ fetchFile: async () => new Uint8Array([1]) }));
-mock.module("@ffmpeg/core?url", () => ({ default: "core.js" }));
-mock.module("@ffmpeg/core/wasm?url", () => ({ default: "core.wasm" }));
+mock.module("../src/lib/ffmpeg-runtime", () => ({ ffmpegRuntimeURLs: () => ({ coreURL: 'core.js', wasmURL: 'core.wasm' }) }));
 mock.module("@/services/file-storage", () => ({ getMediaBlob: async () => new Blob(["fixture"], { type: "video/mp4" }) }));
 
 const { mergeVideos, loadFFmpeg, warmFFmpeg } = await import("../src/lib/canvas/canvas-video-merge");
