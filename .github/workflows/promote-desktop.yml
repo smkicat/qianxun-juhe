@@ -1,0 +1,111 @@
+name: Promote verified desktop release
+
+on:
+  push:
+    tags: ['preview/v*', 'publish/v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qianxun-desktop-promotion
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.repository == 'smkicat/qianxun-juhe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - name: Require a complete native build from main
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < VERSION)"
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_REF_NAME" == "preview/$version" || "$GITHUB_REF_NAME" == "publish/$version" ]]
+          gh release view "$version" --json isDraft,isPrerelease,targetCommitish > "$RUNNER_TEMP/release.json"
+          commit="$(jq -r .targetCommitish "$RUNNER_TEMP/release.json")"
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          git merge-base --is-ancestor "$commit" origin/main
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release-desktop.yml/runs?event=push&per_page=25" | jq -e --arg commit "$commit" '[.workflow_runs[] | select(.head_sha == $commit and .conclusion == "success")] | length > 0'
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "RELEASE_COMMIT=$commit" >> "$GITHUB_ENV"
+      - name: Expose a tested build as preview without changing latest
+        if: startsWith(github.ref_name, 'preview/')
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -e '.isDraft == true or .isPrerelease == true' "$RUNNER_TEMP/release.json"
+          gh release edit "$VERSION" --draft=false --prerelease --latest=false
+      - name: Verify the mirror receipt, release bytes and signed feeds
+        if: startsWith(github.ref_name, 'publish/')
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="release/published-$VERSION.json"
+          test -s "$receipt"
+          mkdir "$RUNNER_TEMP/final-assets"
+          gh release download "$VERSION" --dir "$RUNNER_TEMP/final-assets"
+          python3 - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.request
+          version, commit = os.environ['VERSION'], os.environ['RELEASE_COMMIT']
+          receipt = json.loads(pathlib.Path('release/published-' + version + '.json').read_text())
+          assert receipt['version'] == version and receipt['commit'] == commit
+          assert receipt['windowsAcceptance'] is True
+          assert receipt['macOSPreview'] is True
+          destination = pathlib.Path(os.environ['RUNNER_TEMP']) / 'final-assets'
+          assert len(receipt['artifacts']) == 7
+          for item in receipt['artifacts']:
+              target = destination / item['filename']
+              assert target.parent == destination
+              assert target.stat().st_size == item['size']
+              assert hashlib.file_digest(target.open('rb'), 'sha256').hexdigest() == item['sha256']
+          assert set(receipt['feeds']) == {'windows-amd64', 'darwin-arm64', 'darwin-amd64'}
+          for platform, item in receipt['feeds'].items():
+              filename = 'desktop-update-' + platform + '-' + ('stable' if platform == 'windows-amd64' else 'preview') + '.json'
+              assert item['filename'] == filename
+              expected = 'https://video-b.qianxunjuhe.com/software/qianxun-juhe/channels/' + ('stable/' if platform == 'windows-amd64' else 'preview/') + platform + '.json'
+              assert item['url'] == expected
+              target = destination / filename
+              urllib.request.urlretrieve(expected, target)
+              assert hashlib.file_digest(target.open('rb'), 'sha256').hexdigest() == item['sha256']
+              envelope = json.loads(target.read_text())
+              body = json.loads(base64.b64decode(envelope['payload'], validate=True))
+              assert body['version'] == version and body['commit'] == commit
+              assert set(body['platforms']) == {platform}
+              archive = next(asset for asset in receipt['artifacts'] if asset['filename'] == 'QianxunJuhe-' + version + '-' + platform + '.zip')
+              signed = body['platforms'][platform]
+              assert signed['sha256'] == archive['sha256'] and signed['size'] == archive['size']
+              assert signed['url'] == 'https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/' + version + '/' + archive['filename']
+          PY
+          for platform in windows-amd64 darwin-arm64 darwin-amd64; do
+            channel=preview; if [[ "$platform" == windows-amd64 ]]; then channel=stable; fi
+            (cd backend && go run ./cmd/update-release verify --envelope "$RUNNER_TEMP/final-assets/desktop-update-$platform-$channel.json" --public-key ../release/updater-public-key.txt)
+          done
+          gh release upload "$VERSION" "$RUNNER_TEMP"/final-assets/desktop-update-*.json --clobber
+      - name: Publish stable Windows with explicitly marked macOS previews
+        if: startsWith(github.ref_name, 'publish/')
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            printf '# 千寻聚合 %s\n\n' "$VERSION"
+            printf 'Windows 安装版；macOS Apple 芯片与 Intel 安装包为预览版，尚无真实 Mac 交互验收。\n\n'
+            printf '采用自由分发，未购买 Windows 发布者签名或 Apple Developer ID/公证；系统可能提示未知发布者。\n\n'
+            printf '[官网下载中心](https://qianxunjuhe.com/downloads) · [来源与第三方许可](https://github.com/smkicat/qianxun-juhe/blob/%s/THIRD_PARTY_NOTICES.md)\n\n' "$RELEASE_COMMIT"
+            printf '基于 glanderness/BeefTV 历史 MIT 提交 2327ee2d80282b10dd8bef0f26b48990d46f5c3b 独立演进，并非从其最新分支开始。保留版权与 MIT 文本；媒体和其他第三方组件适用各自许可，不能把整包视为只有 MIT。\n\n'
+            (cd backend && go run ./cmd/update-release changelog --file ../CHANGELOG.md --version "$VERSION")
+          } > "$RUNNER_TEMP/final-notes.md"
+          gh release edit "$VERSION" --draft=false --prerelease=false --latest=true --notes-file "$RUNNER_TEMP/final-notes.md"

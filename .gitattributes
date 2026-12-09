@@ -16,4 +16,4 @@
 *.woff2 binary
 
 # Retained upstream notice bytes are SHA256-verified across platforms.
-licenses/npm/*.txt -text
+licenses/npm/*.txt -text -whitespace conflict-marker-size=32
