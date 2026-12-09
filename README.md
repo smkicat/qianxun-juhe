@@ -16,7 +16,9 @@
 
 ## 源码和实施状态
 
-使用指定的历史 MIT 提交 `2327ee2d80282b10dd8bef0f26b48990d46f5c3b` 作为基座，在 `main` 上继续开发。后续上游内容仅作功能研究，未直接把当前限制许可的源码并入本基座。
+千寻聚合基于 [glanderness/BeefTV](https://github.com/glanderness/BeefTV) 在历史提交 [`2327ee2d80282b10dd8bef0f26b48990d46f5c3b`](https://github.com/glanderness/BeefTV/commit/2327ee2d80282b10dd8bef0f26b48990d46f5c3b)（v1.7.26）发布的 MIT 许可代码二次开发，在本仓库 `main` 上独立维护，开发起点为该固定历史提交。
+
+后续上游内容按功能需求研究，当前未直接合入其限制许可的新增实现。每项后续引入内容须记录来源及实际适用许可；历史 MIT 基座不自动授权所有后续代码。本项目独立维护，不代表 BeefTV 官方产品或官方背书。
 
 - [完整实施方案](QIANXUNTV_PLAN.md)
 - [实施记录](planning/IMPLEMENTATION_PROGRESS.md)
@@ -24,6 +26,7 @@
 - [最新版功能对照](planning/LATEST_UPSTREAM_COMPARISON.md)
 - [Windows 实际验收](planning/WINDOWS_ACCEPTANCE.md)
 - [来源与许可证记录](planning/SOURCE_PROVENANCE.md)
+- [打包发布与下载中心方案](planning/SIGNING_RELEASE_PLAN.md)
 
 ## 本地开发和构建
 
@@ -40,3 +43,5 @@
 ## 许可证
 
 保留 [MIT LICENSE](LICENSE)、[第三方声明](THIRD_PARTY_NOTICES.md)及各依赖的许可证。历史上游来源名称和版权声明不属于产品界面品牌，仍按相应许可保留。媒体工具和其他打包组件适用各自许可，不能仅凭根目录 MIT 声明推断全部分发物的许可。
+
+适用 MIT 的历史代码允许商业使用、修改和分发，须保留原版权及许可声明。FFmpeg 等第三方组件继续遵循各自许可及对应源码分发要求；完整安装包的许可证审核仍在实施，不将源码公开等同于全部二进制分发义务已完成。

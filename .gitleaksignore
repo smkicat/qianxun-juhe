@@ -1,0 +1,13 @@
+# Reviewed historical false positives only: API commit IDs and file SHA256s.
+184f59d7cd733a46afc07b2a98195eebff83cdc7:docs/release-evidence/v1.7.22-proof.json:generic-api-key:55
+184f59d7cd733a46afc07b2a98195eebff83cdc7:docs/release-evidence/v1.7.22-proof.json:generic-api-key:92
+184f59d7cd733a46afc07b2a98195eebff83cdc7:docs/release-evidence/v1.7.22-proof.json:generic-api-key:366
+184f59d7cd733a46afc07b2a98195eebff83cdc7:docs/release-evidence/v1.7.22-proof.json:generic-api-key:381
+184f59d7cd733a46afc07b2a98195eebff83cdc7:docs/release-evidence/v1.7.22-proof.json:generic-api-key:725
+bb5999e4339892ec9cae55f8ba3de26d78f214cb:docs/release-evidence/v1.7.21-video-proof.json:generic-api-key:5
+bb5999e4339892ec9cae55f8ba3de26d78f214cb:docs/release-evidence/v1.7.21-video-proof.json:generic-api-key:160
+# Historical browser storage key names, not credentials.
+458b4bb63c61b6b3f01159003a335d82a3e4af79:web/src/services/creation-conversation-store.ts:generic-api-key:10
+f1ad4c3f129481196f23c58c248a820d98a82a2f:web/src/services/creation-conversation-store.ts:generic-api-key:4
+# Deterministic UUID used by the local httptest Idempotency-Key fixture.
+c2042ed63bf6768f97fe88d598e3b82493a53b41:backend/internal/app/provider_test.go:generic-api-key:862

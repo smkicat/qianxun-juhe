@@ -1,3 +1,17 @@
+Qianxun Juhe / 千寻聚合
+Copyright (C) 2026 qianxun and Qianxun Juhe contributors
+
+Independent derivative maintained at https://github.com/smkicat/qianxun-juhe
+Based on glanderness/BeefTV historical MIT source at commit
+2327ee2d80282b10dd8bef0f26b48990d46f5c3b (v1.7.26).
+Development continues from that fixed commit, not from a current upstream branch.
+Applicable copyright and license notices are retained below. Later additions
+and third-party components must be evaluated under their own licenses. This
+project is independent and does not imply official BeefTV endorsement.
+
+Original historical notice
+--------------------------
+
 BeefTV
 Copyright (C) 2026 BeefTV contributors
 
