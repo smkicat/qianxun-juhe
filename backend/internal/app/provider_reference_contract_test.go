@@ -12,7 +12,7 @@ import (
 )
 
 func TestWanLocalReferencesUseVerifiedInlineContract(t *testing.T) {
-	input := canvasGenerationInput{Mode: "video", Config: providerConfig{BaseURL: "https://enterprise.beefapi.com", InterfaceType: "newapi-channel-2", Model: "wan3.0-video"}, ReferenceImages: []providerMedia{{DataURL: testGeminiReferenceImageDataURL}}}
+	input := canvasGenerationInput{Mode: "video", Config: providerConfig{BaseURL: "https://qianxunjuhe.com", InterfaceType: "newapi-channel-2", Model: "wan3.0-video"}, ReferenceImages: []providerMedia{{DataURL: testGeminiReferenceImageDataURL}}}
 	policy := providerMediaHydrationPolicyFor(context.Background(), input)
 	if policy.RequireURL || !policy.PreferHTTPS {
 		t.Fatalf("Wan local media blocked: %#v", policy)
@@ -82,7 +82,7 @@ func TestInstalledMediaContractOverridesLegacyGuess(t *testing.T) {
 
 func TestSavedBeefAPISeedanceAudioControl(t *testing.T) {
 	for _, channelID := range []string{"", "saved-channel"} {
-		for _, baseURL := range []string{"https://enterprise.beefapi.com", "https://custom.example"} {
+		for _, baseURL := range []string{"https://qianxunjuhe.com", "https://custom.example"} {
 			t.Run(channelID+baseURL, func(t *testing.T) {
 				svc, db, _, _ := creationTestService(t)
 				profile := DefaultModelCapabilityConfigForModel("newapi", "seedance-2.0-fast")

@@ -48,6 +48,26 @@ jobs:
         run: |
           set -euo pipefail
           jq -e '.isDraft == true or .isPrerelease == true' "$RUNNER_TEMP/release.json"
+          if jq -e '.isDraft == true' "$RUNNER_TEMP/release.json" >/dev/null; then
+            git archive --format=tar.gz --output="$RUNNER_TEMP/source-original.tar.gz" "$RELEASE_COMMIT"
+            python3 - <<'PY'
+          import io, json, os, pathlib, subprocess, tarfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          output = temp / ('QianxunJuhe-' + os.environ['VERSION'] + '-source.tar.gz')
+          updated = subprocess.check_output(['git', 'diff', '--name-only', os.environ['RELEASE_COMMIT'], os.environ['GITHUB_SHA'], '--', ':(glob)backend/**/*_test.go', ':(glob)web/test/**', 'planning/WINDOWS_ACCEPTANCE.md'], text=True).splitlines()
+          with tarfile.open(temp / 'source-original.tar.gz', 'r:gz') as source, tarfile.open(output, 'w:gz', pax_headers=source.pax_headers) as target:
+              for member in source:
+                  data = pathlib.Path(member.name).read_bytes() if member.name in updated else (source.extractfile(member).read() if member.isfile() else None)
+                  if data is not None:
+                      member.size = len(data)
+                  target.addfile(member, io.BytesIO(data) if data is not None else None)
+              data = (json.dumps({'runtimeSourceCommit': os.environ['RELEASE_COMMIT'], 'validationSourceCommit': os.environ['GITHUB_SHA'], 'updatedNonRuntimeFiles': updated, 'runtimeSourcesModified': False}, indent=2) + '\n').encode()
+              member = tarfile.TarInfo('RELEASE_SOURCE_PROVENANCE.json')
+              member.size = len(data)
+              target.addfile(member, io.BytesIO(data))
+          PY
+            gh release upload "$VERSION" "$RUNNER_TEMP/QianxunJuhe-$VERSION-source.tar.gz" --clobber
+          fi
           gh release edit "$VERSION" --draft=false --prerelease --latest=false
       - name: Verify the mirror receipt, release bytes and signed feeds
         if: startsWith(github.ref_name, 'publish/')

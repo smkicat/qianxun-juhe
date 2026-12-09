@@ -44,7 +44,7 @@ func (p *midjourneyImagePort) Intercept(req *http.Request) (bool, []byte, string
 }
 
 func midjourneyImageInput() Input {
-	return Input{Mode: "image", Prompt: "a red cube", Config: Config{BaseURL: "https://beeftv.app", APIKey: "synthetic", Model: "midjourney-v8.2", InterfaceType: "openai-image", Size: "1:1", Count: "4"}}
+	return Input{Mode: "image", Prompt: "a red cube", Config: Config{BaseURL: "https://qianxunjuhe.com", APIKey: "synthetic", Model: "midjourney-v8.2", InterfaceType: "openai-image", Size: "1:1", Count: "4"}}
 }
 
 func TestMidjourneySubmitsOneFourImageRequest(t *testing.T) {

@@ -76,12 +76,19 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install release verification tools
+        run: python -m pip install --disable-pip-version-check -r scripts/release-requirements.txt
       - name: Test immutable publication and activation
         run: |
           node --test scripts/image-preparation-release-contract.test.mjs
           python3 -m unittest discover -s scripts -p 'test_publish_desktop_r2.py'
           python3 -m unittest discover -s scripts -p 'test_desktop_cos_store.py'
           python3 -m unittest discover -s scripts -p 'test_smoke_desktop_installer.py'
+          python3 -m unittest scripts/test_release_capacity.py
+          node --test scripts/collect-third-party-licenses.test.mjs
 
   backend:
     name: Backend checks
@@ -149,6 +156,10 @@ jobs:
         run: |
           bunx playwright install --with-deps chromium
           bun run test
+      - name: Verify real browser media workers using the pinned core
+        run: |
+          python3 ../scripts/prepare-release-media.py
+          BEEFTV_BROWSER_WORKER_TEST=1 bun test test/canvas-ffmpeg-session.browser.test.ts --timeout 90000
       - name: Preserve environment check screenshots
         if: always()
         uses: actions/upload-artifact@v4

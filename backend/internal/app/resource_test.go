@@ -112,7 +112,7 @@ func TestBeefAPIPrefersHTTPSResourceURLWhenPublicBaseConfigured(t *testing.T) {
 		Mode:   "video",
 		Prompt: "follow the soundtrack",
 		Config: providerConfig{
-			BaseURL: "https://enterprise.beefapi.com", InterfaceType: string(model.ChannelInterfaceNewAPIVideo), Model: "seedance-2.5",
+			BaseURL: "https://qianxunjuhe.com", InterfaceType: string(model.ChannelInterfaceNewAPIVideo), Model: "seedance-2.5", VideoSeconds: "5",
 		},
 		ReferenceAudios: []providerMedia{{ID: "audio-1", StorageKey: "resource:beefapi-https-audio", URL: "https://example.com/stale-reference.mp3", DataURL: "data:audio/mpeg;base64,c3RhbGU=", MimeType: "audio/mpeg", DurationMs: 3000}},
 		Metadata:        map[string]interface{}{"videoEditOperation": "audio_to_video"},
@@ -227,7 +227,7 @@ func TestBeefAPILocalVideoReferenceHydratesInlineForFlatRequest(t *testing.T) {
 		Mode:   "video",
 		Prompt: "make the character walk",
 		Config: providerConfig{
-			BaseURL: "https://enterprise.beefapi.com", InterfaceType: string(model.ChannelInterfaceNewAPIVideo), Model: "seedance-2.5",
+			BaseURL: "https://qianxunjuhe.com", InterfaceType: string(model.ChannelInterfaceNewAPIVideo), Model: "seedance-2.5", VideoSeconds: "5", VQuality: "720p", Size: "16:9",
 		},
 		ReferenceImages: []providerMedia{{ID: "image-1", StorageKey: "resource:beefapi-local-reference", MimeType: "image/png"}},
 		Metadata:        map[string]interface{}{"videoEditOperation": "image_to_video"},
@@ -246,13 +246,26 @@ func TestBeefAPILocalVideoReferenceHydratesInlineForFlatRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	references := body["references"].([]map[string]string)
+	if len(references) != 1 || references[0]["type"] != "image" || references[0]["url"] != "https://example.com/reference.png" || body["ratio"] != "16:9" || body["seconds"] != 5 {
+		t.Fatalf("hosted URL-only reference = %#v", body)
+	}
+	input.Metadata["videoStartFrameNodeId"] = "image-1"
+	body, err = beefAPIVideoRequestBody(input)
+	if err != nil || body["input_reference"] != "https://example.com/reference.png" || body["ratio"] != "16:9" || body["content"] != nil || body["metadata"] != nil {
+		t.Fatalf("explicit hosted first frame = %#v, %v", body, err)
+	}
+	legacy := input
+	legacy.Config.BaseURL = "https://enterprise.beefapi.com"
+	legacy.Config.Size = ""
+	body, err = beefAPIVideoRequestBody(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
 	content := body["content"].([]map[string]interface{})
 	image, _ := content[0]["image_url"].(map[string]interface{})
-	if fmt.Sprint(image["url"]) != "https://example.com/reference.png" {
-		t.Fatalf("image = %#v, want URL-only reference", image)
-	}
-	if content[0]["role"] != "first_frame" || body["metadata"].(map[string]interface{})["ratio"] != "adaptive" {
-		t.Fatal("hydration lost frame constraints")
+	if fmt.Sprint(image["url"]) != "https://example.com/reference.png" || content[0]["role"] != "first_frame" || body["metadata"].(map[string]interface{})["ratio"] != "adaptive" {
+		t.Fatal("legacy third-party hydration lost frame constraints")
 	}
 }
 

@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chromium, type Browser, type Page } from "playwright";
 import { build } from "vite";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
+import mediaRuntime from '../../release/media-runtime.json';
 
 const enabled = process.env.BEEFTV_BROWSER_WORKER_TEST === "1";
 let browser: Browser, server: ReturnType<typeof Bun.serve>, dir: string, base: string;
@@ -32,6 +33,9 @@ beforeAll(async () => {
         resolve: { alias: { "@": resolve(import.meta.dir, "../src") } },
         build: { outDir: dist, emptyOutDir: true, rolldownOptions: { input: resolve(import.meta.dir, "fixtures/canvas-ffmpeg-session-harness.html") } },
     });
+    const mediaDestination = join(dist, 'qianxun-media', mediaRuntime.version);
+    mkdirSync(mediaDestination, { recursive: true });
+    cpSync(resolve(import.meta.dir, '../public/qianxun-media', mediaRuntime.version), mediaDestination, { recursive: true });
     server = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,

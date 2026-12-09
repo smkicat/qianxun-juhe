@@ -18,7 +18,7 @@ func TestResolveAssistantGenerationModelUsesEffectiveHostedVideoOverlay(t *testi
 			{
 				"id":"beefapi",
 				"name":"BeefAPI",
-				"baseUrl":"https://enterprise.beefapi.com",
+				"baseUrl":"https://qianxunjuhe.com",
 				"enabled":true,
 				"pinned":true,
 				"models":["gpt-image-2","wan3.0-video","seedance-2.0-fast"],

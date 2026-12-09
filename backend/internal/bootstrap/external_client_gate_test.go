@@ -29,7 +29,7 @@ func newDesktopHarness(t *testing.T) *desktopHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := "beeftv"
+	name := "qianxuntv"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}

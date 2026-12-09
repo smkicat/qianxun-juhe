@@ -1,0 +1,2 @@
+# Maintainer/CI verification tools; not part of the desktop runtime payload.
+cryptography==49.0.0
