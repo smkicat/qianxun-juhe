@@ -10,7 +10,7 @@ beforeAll(async () => {
     const build = await Bun.build({
         entrypoints: [import.meta.dir + "/fixtures/workspace-polish-harness.tsx"],
         target: "browser",
-        define: { __APP_VERSION__: JSON.stringify(version), "process.env.NODE_ENV": '"production"' },
+        define: { __APP_VERSION__: JSON.stringify(version), "import.meta.env": '{"DEV":false,"PROD":true,"MODE":"production","VITE_CANVAS_LOCAL_MODE":"true","VITE_CANVAS_BACKEND_URL":"/api"}', "process.env.NODE_ENV": '"production"' },
     });
     if (!build.success) throw new Error(build.logs.join("\n"));
     const js = await build.outputs.find((output) => output.path.endsWith(".js"))!.text();
