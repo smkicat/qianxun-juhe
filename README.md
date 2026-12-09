@@ -32,7 +32,7 @@
 
 前端使用 Bun，后端 Go 版本以 `backend/go.mod` 为准；桌面外壳使用 Wails v2。构建入口为 `scripts/build-beeftv-release.sh`，安装包入口为 `scripts/package-desktop-installer.py`。历史脚本和技术标识保留兼容，不代表对外软件名称。
 
-Windows 完整分发包运行 `powershell -NoProfile -File .\scripts\build-qianxun-windows.ps1`，在 `dist/` 生成正式压缩 EXE、更新 ZIP 及终端 SHA256 输出。需要 Go、Bun、Node 24.15.0、Python、UCRT GCC 与 NSIS；脚本会检查本机条件，不自动购买或安装付费服务。GitHub 的 “Build Qianxun Juhe release draft” 工作流手动触发，版本须与 VERSION 一致，产物直接进入草稿 Release。
+Windows 完整分发包运行 `scripts\build-qianxun-windows.cmd`，在 `dist/` 生成正式压缩 EXE、更新 ZIP 及终端 SHA256 输出。入口仅对本次 PowerShell 构建进程设置执行策略，不修改系统持久配置。需要 Go、Bun、Node 24.15.0、Python、UCRT GCC 与 NSIS；脚本会检查本机条件，不自动购买或安装付费服务。GitHub 的 “Build Qianxun Juhe release draft” 工作流手动触发，版本须与 VERSION 一致，产物直接进入草稿 Release。
 
 macOS Apple 芯片与 Intel 构建先作为预览版，尚未经用户侧真实 Mac 交互安装验收。安装与更新说明见 [安装指南](docs/desktop-install.md)。
 

@@ -25,7 +25,7 @@ func TestPackageLinuxBundleAndExecutableModes(t *testing.T) {
 		}
 	}
 	writeFakeAgentHost(t, filepath.Join(bundle, "agent-host"), "runtime/bin/node")
-	out := filepath.Join(t.TempDir(), "QianxunTV-v1.7.15-linux-amd64.zip")
+	out := filepath.Join(t.TempDir(), artifactFileName("v1.7.15", platformLinuxAMD64))
 	if err := packageBundle(platformLinuxAMD64, bundle, out); err != nil {
 		t.Fatal(err)
 	}
