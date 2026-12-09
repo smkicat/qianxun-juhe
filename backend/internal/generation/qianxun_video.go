@@ -88,5 +88,5 @@ func validateQianxunVideoResultURL(config Config, rawURL string) error {
 			return nil
 		}
 	}
-	return errors.New("千寻TV仅允许直接下载上游HTTPS视频地址")
+	return errors.New("千寻聚合仅允许直接下载上游HTTPS视频地址")
 }

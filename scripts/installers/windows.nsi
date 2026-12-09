@@ -6,7 +6,7 @@
 !include "FileFunc.nsh"
 ${StrStr}
 ${UnStrStr}
-Name "QianxunTV"
+Name "千寻聚合"
 OutFile "${OUTPUT}"
 RequestExecutionLevel user
 !ifdef QIANXUNTV_LOCAL_TEST_INSTALLER
@@ -34,10 +34,10 @@ Var MoveError
 Var MoveAttempt
 Var OldMoved
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "QianxunTV"
+VIAddVersionKey "ProductName" "千寻聚合"
 VIAddVersionKey "FileVersion" "${VERSION}"
-VIAddVersionKey "FileDescription" "QianxunTV Setup"
-VIAddVersionKey "LegalCopyright" "QianxunTV"
+VIAddVersionKey "FileDescription" "千寻聚合安装程序"
+VIAddVersionKey "LegalCopyright" "千寻聚合"
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirectoryPageLeave
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -48,14 +48,14 @@ VIAddVersionKey "LegalCopyright" "QianxunTV"
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
-LangString BEEFTV_DIR_FOREIGN ${LANG_ENGLISH} "This folder already holds other files and is not a QianxunTV installation. Choose an empty folder or the current QianxunTV location."
-LangString BEEFTV_DIR_FOREIGN ${LANG_SIMPCHINESE} "这个文件夹里已有其他文件，不是 QianxunTV 安装位置。请选择一个空文件夹，或当前的 QianxunTV 安装位置。"
-LangString BEEFTV_DIR_WRITE ${LANG_ENGLISH} "QianxunTV cannot write here. Administrator rights are required, so choose another folder."
+LangString BEEFTV_DIR_FOREIGN ${LANG_ENGLISH} "This folder already holds other files and is not a Qianxun Juhe installation. Choose an empty folder or the current Qianxun Juhe location."
+LangString BEEFTV_DIR_FOREIGN ${LANG_SIMPCHINESE} "这个文件夹里已有其他文件，不是 千寻聚合 安装位置。请选择一个空文件夹，或当前的 千寻聚合 安装位置。"
+LangString BEEFTV_DIR_WRITE ${LANG_ENGLISH} "Qianxun Juhe cannot write here. Administrator rights are required, so choose another folder."
 LangString BEEFTV_DIR_WRITE ${LANG_SIMPCHINESE} "需要管理员权限，请选择其他文件夹。"
-LangString BEEFTV_BUSY ${LANG_ENGLISH} "Another QianxunTV installer or uninstaller is running. Close it and try again."
-LangString BEEFTV_BUSY ${LANG_SIMPCHINESE} "另一个 QianxunTV 安装或卸载程序正在运行。请先关闭它，再试一次。"
-LangString BEEFTV_CLOSE ${LANG_ENGLISH} "Please close QianxunTV and its CLI, then choose Retry."
-LangString BEEFTV_CLOSE ${LANG_SIMPCHINESE} "请退出 QianxunTV 及其命令行程序，然后点击“重试”。"
+LangString BEEFTV_BUSY ${LANG_ENGLISH} "Another Qianxun Juhe installer or uninstaller is running. Close it and try again."
+LangString BEEFTV_BUSY ${LANG_SIMPCHINESE} "另一个 千寻聚合 安装或卸载程序正在运行。请先关闭它，再试一次。"
+LangString BEEFTV_CLOSE ${LANG_ENGLISH} "Please close Qianxun Juhe and its CLI, then choose Retry."
+LangString BEEFTV_CLOSE ${LANG_SIMPCHINESE} "请退出 千寻聚合 及其命令行程序，然后点击“重试”。"
 LangString BEEFTV_RETRY ${LANG_ENGLISH} "Windows could not move this application folder (error $MoveError):$\r$\n$MoveFrom$\r$\n$\r$\nClose programs or terminal windows using it, then choose Retry. Cancel stops this installation.$\r$\nLog: $InstallLog"
 LangString BEEFTV_RETRY ${LANG_SIMPCHINESE} "Windows 无法移动以下程序文件夹（错误 $MoveError）：$\r$\n$MoveFrom$\r$\n$\r$\n请关闭正在使用它的程序或终端窗口，然后点击“重试”。点击“取消”将停止安装。$\r$\n安装日志：$InstallLog"
 LangString BEEFTV_PRESERVED ${LANG_ENGLISH} "Installation stopped. The previous application is still at $INSTDIR. Your projects are preserved.$\r$\nLog: $InstallLog"
@@ -314,6 +314,8 @@ Function ${PREFIX}RemovePayload
   RMDir /r "$CleanDir\agent-host"
   RMDir /r "$CleanDir\plugin-packages"
   RMDir /r "$CleanDir\cli"
+  Delete "$CleanDir\licenses\energye-systray-LICENSE.txt"
+  RMDir "$CleanDir\licenses"
   RMDir /r "$CleanDir\media-runtime"
   RMDir "$CleanDir"
 FunctionEnd
@@ -477,11 +479,17 @@ Section "QianxunTV (required)" SEC_APP
   Abort
   install_registered:
   SetOutPath "$INSTDIR"
-  CreateDirectory "$SMPROGRAMS\QianxunTV"
-  CreateShortcut "$SMPROGRAMS\QianxunTV\QianxunTV.lnk" "$INSTDIR\QianxunTV.exe"
-  CreateShortcut "$SMPROGRAMS\QianxunTV\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$DESKTOP\QianxunTV.lnk" "$INSTDIR\QianxunTV.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QianxunTV" "DisplayName" "QianxunTV"
+  # Preserve the executable/data identity while replacing visible old shortcuts.
+  Delete "$DESKTOP\QianxunTV.lnk"
+  Delete "$SMPROGRAMS\QianxunTV\QianxunTV.lnk"
+  Delete "$SMPROGRAMS\QianxunTV\Uninstall.lnk"
+  RMDir "$SMPROGRAMS\QianxunTV"
+  CreateDirectory "$SMPROGRAMS\千寻聚合"
+  CreateShortcut "$SMPROGRAMS\千寻聚合\千寻聚合.lnk" "$INSTDIR\QianxunTV.exe" "" "$INSTDIR\qianxun-juhe.ico" 0
+  CreateShortcut "$SMPROGRAMS\千寻聚合\卸载千寻聚合.lnk" "$INSTDIR\Uninstall.exe"
+  CreateShortcut "$DESKTOP\千寻聚合.lnk" "$INSTDIR\QianxunTV.exe" "" "$INSTDIR\qianxun-juhe.ico" 0
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QianxunTV" "DisplayName" "千寻聚合"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QianxunTV" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QianxunTV" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QianxunTV" "QuietUninstallString" '$\"$INSTDIR\Uninstall.exe$\" /S'
@@ -518,6 +526,10 @@ Section "Uninstall"
   # or remove shortcuts for the current installation.
   ReadRegStr $RegisteredInstallDir HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QianxunTV" "InstallLocation"
   ${If} $RegisteredInstallDir == $INSTDIR
+    Delete "$DESKTOP\千寻聚合.lnk"
+    Delete "$SMPROGRAMS\千寻聚合\千寻聚合.lnk"
+    Delete "$SMPROGRAMS\千寻聚合\卸载千寻聚合.lnk"
+    RMDir "$SMPROGRAMS\千寻聚合"
     Delete "$DESKTOP\QianxunTV.lnk"
     Delete "$SMPROGRAMS\QianxunTV\QianxunTV.lnk"
     Delete "$SMPROGRAMS\QianxunTV\Uninstall.lnk"

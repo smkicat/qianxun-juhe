@@ -14,10 +14,10 @@ import { ReferenceStoragePane } from "./reference-storage-pane";
 import { getDesktopAppBinding } from "@/services/desktop-runtime";
 import { PageHeader } from "@/components/layout/workspace-page";
 
-type ConfigSectionKey = "channels" | "models" | "storage" | "diagnostics";
+type ConfigSectionKey = "account" | "channels" | "models" | "storage" | "diagnostics";
 
 export function isConfigSection(value: string | null): value is ConfigSectionKey {
-    return value === "channels" || value === "storage" || value === "diagnostics";
+    return value === "account" || value === "channels" || value === "storage" || value === "diagnostics";
 }
 
 export default function SettingsPage() {
@@ -68,6 +68,11 @@ export default function SettingsPage() {
     };
 
     const panes: Record<Exclude<ConfigSectionKey, "diagnostics">, ReactNode> = {
+        account: (
+            <SettingsPane>
+                <ChannelSettingsPane accountOnly />
+            </SettingsPane>
+        ),
         channels: (
             <SettingsPane>
                 <ChannelSettingsPane onOpenDiagnostics={() => selectSection("diagnostics")} />

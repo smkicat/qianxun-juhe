@@ -13,7 +13,7 @@ SUFFIXES = {'darwin-arm64': '.dmg', 'darwin-amd64': '.dmg',
 
 
 def installer_name(version, platform):
-    return f'QianxunTV-{version}-{platform}{SUFFIXES[platform]}'
+    return f'QianxunJuhe-{version}-{platform}{SUFFIXES[platform]}'
 
 
 def package(version, platform, payload, output, local_test=False):
@@ -24,6 +24,10 @@ def package(version, platform, payload, output, local_test=False):
     if not exe.is_file():
         raise ValueError('Release payload executable is missing')
     output.parent.mkdir(parents=True, exist_ok=True)
+    if platform == 'windows-amd64':
+        shutil.copy2(ROOT / 'assets/brand/qianxun-juhe/qianxun-juhe.ico', payload / 'qianxun-juhe.ico')
+        (payload / 'licenses').mkdir(exist_ok=True)
+        shutil.copy2(ROOT / 'licenses/energye-systray-LICENSE.txt', payload / 'licenses/energye-systray-LICENSE.txt')
     if platform.startswith('darwin-'):
         subprocess.run(['codesign', '--verify', '--deep', '--strict', str(payload)], check=True)
         with tempfile.TemporaryDirectory(prefix='beeftv-dmg-') as directory:

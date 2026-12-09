@@ -15,7 +15,7 @@ function Harness() {
             <output>{value}</output>
             <button onClick={() => setDark(!dark)}>切换主题</button>
             <button onClick={() => setNotesOpen(true)}>更新日志</button>
-            <AppChangelogDialog open={notesOpen} onClose={() => setNotesOpen(false)} />
+            <AppChangelogDialog version={__APP_VERSION__} open={notesOpen} onClose={() => setNotesOpen(false)} />
         </main>
     </App></ConfigProvider>;
 }

@@ -35,7 +35,7 @@ func (s *Service) read() (*model.SystemSetting, Setting, error) {
 func normalizeDocument(value Setting) Setting {
 	value.SchemaVersion = SchemaVersion
 	value.BrandName = strings.TrimSpace(value.BrandName)
-	if value.BrandName == "" {
+	if value.BrandName == "" || value.BrandName == "千寻TV" {
 		value.BrandName = DefaultBrandName
 	}
 	value.BrandSlug = strings.ToLower(strings.TrimSpace(value.BrandSlug))

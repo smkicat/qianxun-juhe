@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { appChangelogZh } from "../src/components/layout/app-changelog.zh";
+import { appChangelogZh } from "../src/components/layout/qianxuntv-changelog.zh";
 
 const root = resolve(import.meta.dir, "..");
 

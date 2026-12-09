@@ -1,13 +1,12 @@
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronDown } from "lucide-react";
 
-import { appChangelogZh } from "@/components/layout/app-changelog.zh";
+import { appChangelogZh } from "@/components/layout/qianxuntv-changelog.zh";
 import { AppModal } from "@/components/ui/product/app-modal/app-modal";
 import { aceternityMotion } from "@/lib/aceternity-motion";
 
-export function AppChangelogDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AppChangelogDialog({ open, onClose, version }: { open: boolean; onClose: () => void; version: string }) {
     const reducedMotion = useReducedMotion();
-    const version = `v${__APP_VERSION__.replace(/^v/, "")}`;
     const publishedNotes = appChangelogZh.filter((entry) => entry.version.localeCompare(version, undefined, { numeric: true }) <= 0);
     const notes = publishedNotes[0]?.version === version
         ? publishedNotes

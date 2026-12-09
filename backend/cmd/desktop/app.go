@@ -33,6 +33,7 @@ type DesktopApp struct {
 	storageRoot     string
 	dataDir         string
 	wailsCtx        context.Context
+	stopSystemTray  func()
 	chooseSavePath  func(ctx context.Context, fileName string) (string, error)
 	copyOwnedMedia  func(resourceID, destPath string) error
 }
@@ -249,17 +250,31 @@ func (a *DesktopApp) startup(ctx context.Context) {
 		log.Printf("启动本地后端失败: %v", err)
 		wailsruntime.LogErrorf(ctx, "启动本地后端失败: %v", err)
 		wailsruntime.Quit(ctx)
+		return
+	}
+}
+
+func (a *DesktopApp) startTray(ctx context.Context) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.stopSystemTray == nil && !a.closing {
+		a.stopSystemTray = startPlatformTray(ctx)
 	}
 }
 
 func (a *DesktopApp) shutdown(_ context.Context) {
 	a.mu.Lock()
+	stopTray := a.stopSystemTray
+	a.stopSystemTray = nil
 	a.wailsCtx = nil
 	a.closing = true
 	if a.migrationCancel != nil {
 		a.migrationCancel()
 	}
 	a.mu.Unlock()
+	if stopTray != nil {
+		stopTray()
+	}
 	a.migrationMu.Lock()
 	defer a.migrationMu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

@@ -2,6 +2,32 @@
 
 本机 Windows 安装、长期登录、真实视频生成/取回/播放/保存已完成。网关客户端媒体归档边界修正已发布；此记录不代表全部后续功能已融合或完整安全审计通过。
 
+## v0.1.6-dev / v0.1.7-dev 品牌、图标和侧栏
+
+- v0.1.6-dev 已静默安装成功：窗口和桌面入口显示「千寻聚合」；浅深主题、清晰的独立更新日志、浅色新建项目按钮已在真实窗口确认。账号仍为已连接状态，三个既有项目保留。
+- 官网原始 JPG SHA-256 仍为 `0cb9cc708eb7a22dbbd52416d3a8dbf527d9198e3cab463320a1b525a797fa80d`。最终素材按原像素去白底，不重画桥梁或中文字形，保存在 `assets/brand/qianxun-juhe`，另有 ZIP。
+- ICO 为 32 位透明图标，目录校验确认 16、20、24、32、40、48、64、128、256 九个尺寸，数据偏移和长度有效，文件 73086 字节；仅桥梁无限符号，不含文字。
+- `qianxun-juhe.ico` SHA-256 为 `0f87455e53294436fa8b694d5331f7fd985253ff3c594746a2ea3d2d1b5ef76b`。网站 `/favicon.ico` 和 `/branding/qianxun-favicon-20261210.ico` 实际下载校验一致；只替换独立静态图标，运行程序仍为并发工作已发布的 `taiyi.699293f3f61a`。
+- v0.1.7-dev 已在安装目录运行验证：侧栏只留中文字标；PanelLeft 图标可收起及展开侧栏；Windows 任务栏图标为无文字透明符号。
+- 系统托盘图标在 Windows 右下角「^」区域可见。右键菜单实际显示「打开千寻聚合 / 隐藏到托盘 / 退出千寻聚合」；窗口隐藏后进程仍运行，单击托盘图标使相同窗口 ID 重新显示。最后通过正常窗口退出关闭进程。
+- 托盘只在原生窗口就绪后启动；正常退出移除托盘；右上角关闭仍正常退出，可通过托盘菜单明确选择隐藏。Windows 以外的平台保留原行为，本轮不声称 macOS 托盘已完成。
+- 前端最终类型检查、26 项相关合同测试、完整媒体 Vite 构建通过。`go test -p 2 ./cmd/desktop -run '^TestSaveOwnedMediaClearsContextOnShutdown$' -count=1` 通过，覆盖托盘清理及关闭后的保存上下文失效；外观公开投影检查通过。
+- Windows Wails 构建通过。安装包 `QianxunJuhe-v0.1.7-windows-amd64-setup.exe` 为 646428481 字节；首次打包扫描大量运行时依赖较慢，停止后以详细日志重新打包成功。日志 `.local/tray-installer-verbose.log`。它仍是未签名本机验收包，没有公开发布。
+- 最终完整安装包静默安装退出码 0，注册信息显示「千寻聚合 / 0.1.7」，安装后 EXE 和 ICO 分别与构建物校验一致。安装包 SHA-256：`0562c37942b3fa8ebf249732a497704e086406d94b31caf4e81b1d7d7122b6b1`。从正式安装目录重新启动后仍显示 `v0.1.7-dev`、已连接账号和「退出登录」入口，最终保持浅色和展开侧栏。
+- 没有退出账号、改动密码或新增付费模型调用。已有真实视频测试结果和本机文件保留。
+
+## v0.1.4-dev 界面与第三方接入验收
+
+- 已通过 NSIS 实际升级到注册版本0.1.4，退出码0；安装后的主程序170839040字节，与构建产物SHA-256相同。安装器594720504字节。当前保留的后续版本另记，不把开发包称为正式签名发行。
+- 原生界面新增「账号与登录」页面，显示已连接fbadmin和「退出登录」按钮；升级后没有重新授权。未点击退出、修改密码或撤销用户实际凭据。
+- 从首页打开更新日志，在浅色和深色均观察到不透明面板与清晰正文；显示安装版本v0.1.4-dev，只列千寻TV自己的0.1.x记录。检查后恢复浅色。
+- 模型配置的「添加模型服务」已恢复。实机打开原有编辑器，确认第三方兼容服务/OpenAI/Gemini/火山方舟预设、服务地址、API Key、手动模型，以及文本/图片/视频/音频分类。检查草稿已取消，没有保存虚假渠道或调用真实供应商。
+- 第三方使用独立配置，千寻仍为默认内置渠道。当前千寻目录的生图/音频仍显示暂无模型；不把恢复配置入口等同于真实第三方生成已经验收。
+- `bun run typecheck`通过；`bun test test/channel-settings-pane.test.tsx test/desktop-update-ui.test.ts test/local-workspace-bootstrap.test.ts test/model-service-presets.test.ts`：26通过、0失败。最终前端完整媒体构建通过；原生Wails构建通过。证据为`.local/third-party-ui-*.log`。
+- Windows/CGO `go test -p 2 ./internal/workspace -run '^TestProviderConfigEncryptsLegacyConfigAndBackupAndRestores$' -count=1`通过，验证临时目录内自定义配置加密与恢复。
+- Windows/CGO `go test -p 2 ./internal/app -run '^TestCustomRelayOnlyInjectsBeefAPIKeyForExactConfiguredOrigin$' -count=1`通过，验证托管凭据只用于精确绑定源、其他来源保留其独立凭据。首次该测试在SQLite临时文件清理时因未关闭句柄失败；只补齐该测试的连接清理后重跑通过，未更改密钥注入实现。
+- 本批没有新增付费视频或其他真实模型调用；最新版功能对比见[单独记录](LATEST_UPSTREAM_COMPARISON.md)。
+
 ## 已完成的安装与媒体验证
 
 - 基础：指定 MIT 提交 `2327ee2d80282b10dd8bef0f26b48990d46f5c3b`，客户端独立仓库 `main`。

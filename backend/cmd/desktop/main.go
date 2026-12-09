@@ -48,6 +48,7 @@ func main() {
 	}
 	_ = os.Remove(startupErrorPath)
 
+	preparePlatformIdentity()
 	err = wails.Run(desktopAppOptions(app))
 	if err != nil {
 		log.Fatal(err)
@@ -87,6 +88,7 @@ func desktopAppOptions(app *DesktopApp) *options.App {
 			Handler: desktopAssetHandler{app: app},
 		},
 		OnStartup:  app.startup,
+		OnDomReady: app.startTray,
 		OnShutdown: app.shutdown,
 		Bind:       []any{app},
 	}

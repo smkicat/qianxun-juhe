@@ -23,13 +23,14 @@ const (
 )
 
 const (
-	DefaultBrandName = product.Name
-	DefaultBrandSlug = product.Slug
-	DefaultSkinID    = "classic"
-	DefaultLogoURL   = "/qianxun-logo.jpg"
-	DefaultVideoURL  = ""
-	DefaultPosterURL = ""
-	DefaultHeroTitle = "让一个故事，\n从文字走向银幕。"
+	DefaultBrandName   = product.Name
+	DefaultBrandSlug   = product.Slug
+	DefaultSkinID      = "classic"
+	DefaultLogoURL     = "/brand/qianxun-mark-light.png"
+	DefaultDarkLogoURL = "/brand/qianxun-mark-dark.png"
+	DefaultVideoURL    = ""
+	DefaultPosterURL   = ""
+	DefaultHeroTitle   = "让一个故事，\n从文字走向银幕。"
 )
 
 type Setting struct {

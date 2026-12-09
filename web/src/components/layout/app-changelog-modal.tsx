@@ -39,7 +39,7 @@ export function AppChangelogButton({ className, style, showVersion = false, show
             </button>
             {open ? (
                 <Suspense fallback={null}>
-                    <AppChangelogDialog open onClose={() => setOpen(false)} />
+                    <AppChangelogDialog open version={displayed} onClose={() => setOpen(false)} />
                 </Suspense>
             ) : null}
         </>

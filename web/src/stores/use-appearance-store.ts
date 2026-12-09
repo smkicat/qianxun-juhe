@@ -7,22 +7,22 @@ import { applySkinTheme, DEFAULT_CLASSIC_SKIN, normalizeSkinDefinition } from "@
 
 export const DEFAULT_PUBLIC_APPEARANCE: PublicAppearance = {
     schemaVersion: 7,
-    brandName: "千寻TV",
+    brandName: "千寻聚合",
     brandSlug: "qianxuntv",
     authHeroTitle: "让一个故事，\n从文字走向银幕。",
     authHeroDescription: "",
-    logoUrl: "/qianxun-logo.jpg",
-    darkLogoUrl: "/qianxun-logo.jpg",
+    logoUrl: "/brand/qianxun-mark-light.png",
+    darkLogoUrl: "/brand/qianxun-mark-dark.png",
     logoFrameEnabled: false,
     authVideoUrl: "",
     authVideoPosterUrl: "",
     authVideoAutoplay: false,
     skinId: "classic",
     activeSkin: DEFAULT_CLASSIC_SKIN,
-    seoTitle: "千寻TV",
-    seoDescription: "千寻TV，本地优先的开源 AI 视频创作工作台。",
+    seoTitle: "千寻聚合",
+    seoDescription: "千寻聚合，本地优先的开源 AI 视频创作工作台。",
     seoKeywords: "",
-    footerCopyright: `© ${new Date().getFullYear()} QianxunTV Contributors.`,
+    footerCopyright: `© ${new Date().getFullYear()} 千寻聚合 Contributors.`,
     icpFilingEnabled: false,
     icpFilingNumber: "",
     logoConfigured: false,
@@ -55,7 +55,7 @@ export function normalizePublicAppearance(value?: Partial<PublicAppearance> | nu
     const customDarkLogo = Boolean(value?.darkLogoConfigured);
     const logoUrl = customLogo ? safeAppearanceURL(value?.logoUrl, DEFAULT_PUBLIC_APPEARANCE.logoUrl) : DEFAULT_PUBLIC_APPEARANCE.logoUrl;
     const darkLogoUrl = customDarkLogo ? safeAppearanceURL(value?.darkLogoUrl, logoUrl) : customLogo ? logoUrl : DEFAULT_PUBLIC_APPEARANCE.darkLogoUrl;
-    const resolvedBrandName = brandName || DEFAULT_PUBLIC_APPEARANCE.brandName;
+    const resolvedBrandName = brandName === "千寻TV" ? DEFAULT_PUBLIC_APPEARANCE.brandName : brandName || DEFAULT_PUBLIC_APPEARANCE.brandName;
     const seoTitle = normalizeAppearanceCopy(value?.seoTitle, resolvedBrandName);
     const seoDescription = normalizeAppearanceCopy(value?.seoDescription, `${resolvedBrandName}，面向 AI 影视与短剧创作的工作台。`, true);
     const seoKeywords = normalizeAppearanceCopy(value?.seoKeywords, "", true);

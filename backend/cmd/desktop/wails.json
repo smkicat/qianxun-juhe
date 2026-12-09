@@ -2,6 +2,12 @@
   "$schema": "https://wails.io/schemas/config.v2.json",
   "name": "QianxunTV",
   "outputfilename": "QianxunTV",
+  "info": {
+    "companyName": "千寻聚合",
+    "productName": "千寻聚合",
+    "productVersion": "0.1.7",
+    "copyright": "千寻聚合 Contributors"
+  },
   "frontend:dir": "../../../web",
   "frontend:install": "bun install --frozen-lockfile",
   "frontend:build": "bun run build:desktop",
@@ -10,7 +16,7 @@
   "assetdir": "frontend/dist",
   "wailsjsdir": "frontend/wailsjs",
   "author": {
-    "name": "QianxunTV Contributors",
+    "name": "千寻聚合 Contributors",
     "email": "dev@qianxunjuhe.com"
   }
 }

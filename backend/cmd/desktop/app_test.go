@@ -297,7 +297,12 @@ func TestSaveOwnedMediaSuccessUsesSanitizedName(t *testing.T) {
 func TestSaveOwnedMediaClearsContextOnShutdown(t *testing.T) {
 	app := newDesktopApp(t.TempDir())
 	app.startup(context.Background())
+	trayStopped := false
+	app.stopSystemTray = func() { trayStopped = true }
 	app.shutdown(context.Background())
+	if !trayStopped || app.stopSystemTray != nil {
+		t.Fatal("shutdown must remove the tray before closing the application")
+	}
 	if _, err := app.SaveOwnedMedia("clip.mp4", "owned-id"); err == nil {
 		t.Fatal("expected closed context after shutdown")
 	}

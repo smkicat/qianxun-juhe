@@ -135,7 +135,7 @@ func Discover(dataDir string) (Info, bool) {
 }
 
 // DefaultDataDir 与桌面应用的 defaultDataDir（backend/cmd/desktop/main.go）保持同一套规则：
-// CANVAS_DESKTOP_DATA_DIR 覆盖优先，否则使用千寻TV的默认目录。
+// CANVAS_DESKTOP_DATA_DIR 覆盖优先，否则使用千寻聚合的默认目录。
 // 使用与桌面相同的已选存储目录指针，不依赖桌面 main 包。
 // BEEFTV_DATA_DIR 是 CLI 侧的显式指定，用来连非默认目录的工作区。
 func DefaultDataDir() (string, error) {

@@ -84,6 +84,9 @@ echo "Building QianxunTV $VERSION_VALUE ($COMMIT_VALUE)"
 
 mkdir -p "$DESKTOP_DIR/build"
 cp "$ROOT_DIR/assets/qianxun-app-icon.png" "$DESKTOP_DIR/build/appicon.png"
+mkdir -p "$DESKTOP_DIR/build/windows" "$DESKTOP_DIR/resources"
+cp "$ROOT_DIR/assets/brand/qianxun-juhe/qianxun-juhe.ico" "$DESKTOP_DIR/build/windows/icon.ico"
+cp "$ROOT_DIR/assets/brand/qianxun-juhe/qianxun-juhe.ico" "$DESKTOP_DIR/resources/qianxun-juhe.ico"
 
 (
   cd "$DESKTOP_DIR"

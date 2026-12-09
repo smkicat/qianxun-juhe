@@ -51,3 +51,19 @@ export function BrandLogoFrame({ className, logoClassName, fallback, alt = "", t
         </span>
     );
 }
+
+export function BrandWordmark({ className }: { className?: string }) {
+    const appearance = useAppearanceStore((state) => state.appearance);
+    const theme = useActiveTheme();
+    const source = `/brand/qianxun-wordmark-${theme === "dark" ? "dark" : "light"}.png`;
+    const [failedSource, setFailedSource] = useState<string | null>(null);
+    const useOfficialWordmark = appearance.brandName === "千寻聚合" && !appearance.logoConfigured && !appearance.darkLogoConfigured;
+
+    return (
+        <span className={className}>
+            {useOfficialWordmark && failedSource !== source ? (
+                <img src={source} alt={appearance.brandName} className="brand-wordmark-image" draggable={false} onError={() => setFailedSource(source)} />
+            ) : appearance.brandName}
+        </span>
+    );
+}

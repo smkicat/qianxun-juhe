@@ -1102,6 +1102,15 @@
 }
 
 /* Changelog: one quiet column, with the installed release open by default. */
+.app-changelog-modal {
+    /* The dialog is portaled outside the workspace's scoped theme variables. */
+    --user-page-bg: var(--popover);
+    --user-ink: var(--foreground);
+    --user-ink-muted: var(--muted-foreground);
+    --user-border: var(--border);
+    --user-accent: var(--ring);
+}
+
 .app-changelog-modal .ant-modal-container {
     display: flex;
     flex-direction: column;
@@ -1170,9 +1179,9 @@
     list-style: none;
 }
 .app-changelog-list li {
-    color: var(--user-ink-muted);
-    font-size: 13px;
-    line-height: 1.65;
+    color: var(--user-ink);
+    font-size: var(--fs-body);
+    line-height: 1.8;
 }
 
 @media (max-width: 620px) {
@@ -1238,7 +1247,7 @@
 }
 .app-user-workspace.app-product-workspace .app-workspace-nav-link[data-nav-id="new"],
 .app-user-workspace.app-product-workspace .app-workspace-nav-link[data-nav-id="new"] :is(.app-workspace-nav-title, .app-workspace-nav-icon, svg) {
-    color: var(--user-action-foreground) !important;
+    color: var(--sidebar-create-ink, var(--user-action-foreground)) !important;
 }
 .app-user-workspace.app-product-workspace .app-workspace-sidebar-footer {
     border-top-color: var(--user-border) !important;
@@ -1319,13 +1328,25 @@
     font-weight: 400 !important;
 }
 .app-user-workspace.app-product-workspace .app-workspace-nav-link[data-nav-id="new"] {
+    --sidebar-create-bg: var(--user-surface);
+    --sidebar-create-ink: var(--user-ink);
+    --sidebar-create-border: var(--user-border-strong);
+    --sidebar-create-hover: var(--user-surface-hover);
     margin-bottom: 0 !important;
-    background: var(--user-action-bg) !important;
-    color: var(--user-action-foreground) !important;
+    border: 1px solid var(--sidebar-create-border) !important;
+    background: var(--sidebar-create-bg) !important;
+    color: var(--sidebar-create-ink) !important;
+    box-shadow: none !important;
     font-weight: 400 !important;
 }
+.dark .app-user-workspace.app-product-workspace .app-workspace-nav-link[data-nav-id="new"] {
+    --sidebar-create-bg: var(--user-action-bg);
+    --sidebar-create-ink: var(--user-action-foreground);
+    --sidebar-create-border: transparent;
+    --sidebar-create-hover: var(--user-action-bg-hover);
+}
 .app-user-workspace.app-product-workspace .app-workspace-nav-link[data-nav-id="new"]:hover {
-    background: var(--user-action-bg-hover) !important;
+    background: var(--sidebar-create-hover) !important;
 }
 .app-user-workspace.app-product-workspace .app-workspace-nav-link.is-active:not([data-nav-id="new"]) {
     background: var(--user-surface-hover) !important;

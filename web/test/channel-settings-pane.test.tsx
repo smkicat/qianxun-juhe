@@ -1,7 +1,15 @@
 import { expect, test } from "bun:test";
-import { BeefAPIConnectionActions, mergeManagedBeefAPICatalog, modelConfigChannelPresentation, modelConfigChannelStatusLabel, shouldRefreshBeefAPICatalog, withChannels } from "../src/pages/settings/channel-settings-pane";
+import { BeefAPIConnectionActions, ChannelSettingsPane, mergeManagedBeefAPICatalog, modelConfigChannelPresentation, modelConfigChannelStatusLabel, shouldRefreshBeefAPICatalog, withChannels } from "../src/pages/settings/channel-settings-pane";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createModelChannel, defaultConfig } from "../src/stores/use-config-store";
+
+test("model settings expose third-party setup while account settings retain their account focus", () => {
+    const channels = renderToStaticMarkup(<ChannelSettingsPane />);
+    expect(channels).toContain("添加模型服务");
+    const account = renderToStaticMarkup(<ChannelSettingsPane accountOnly />);
+    expect(account).toContain("账号与登录");
+    expect(account).not.toContain("添加模型服务");
+});
 
 test("removing a channel clears its legacy and assistant selections", () => {
     const removed = createModelChannel({ id: "removed", apiKey: "dummy", models: ["chat"], modelProfiles: [{ model: "chat", capability: "text", protocol: "chat-completion" }] });
@@ -22,6 +30,9 @@ test("connection actions render immediate progress and a retry after network fai
     const failed = renderToStaticMarkup(<BeefAPIConnectionActions {...props} connection={{ state: "connection_error", hasCredential: false }} />);
     expect(failed).toContain("重新连接");
     expect(failed).not.toContain("disabled");
+    const connected = renderToStaticMarkup(<BeefAPIConnectionActions {...props} connection={{ state: "connected", hasCredential: true }} />);
+    expect(connected).toContain("退出登录");
+    expect(connected).not.toContain("断开连接");
 });
 
 test("pinned BeefAPI is visible and cannot be deleted before models are fetched", () => {

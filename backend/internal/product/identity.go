@@ -2,7 +2,7 @@
 package product
 
 const (
-	Name           = "千寻TV"
+	Name           = "千寻聚合"
 	ExecutableName = "QianxunTV"
 	Slug           = "qianxuntv"
 )

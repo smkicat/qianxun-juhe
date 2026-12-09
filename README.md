@@ -1,101 +1,42 @@
-<p align="center">
-  <img src="assets/readme/beeftv-wordmark.svg" width="640" alt="BeefTV — High-performance, lightweight, AI-native video workspace">
-</p>
+# 千寻聚合
 
-<p align="center"><strong>High-performance · Lightweight · AI Native</strong></p>
+![千寻聚合](assets/brand/qianxun-juhe/qianxun-wordmark-light.png)
 
-<p align="center">
-  面向 AI 时代的视频创作工作台。<br>
-  在一个自由画布中连接创意、模型与素材。
-</p>
+面向 AI 视频创作的本地桌面工作台。项目、素材、剪辑和导出保存在自己的电脑；默认连接[千寻聚合](https://qianxunjuhe.com)，也支持原有第三方模型服务。
 
-<p align="center">
-  <a href="https://github.com/glanderness/BeefTV/stargazers"><img src="https://img.shields.io/github/stars/glanderness/BeefTV?style=flat-square&amp;logo=github&amp;label=Stars&amp;labelColor=303030&amp;color=E86C36" alt="BeefTV GitHub Stars"></a>
-  <a href="https://github.com/glanderness/BeefTV/releases/latest"><img src="https://img.shields.io/github/v/release/glanderness/BeefTV?style=flat-square&amp;label=Release&amp;labelColor=303030&amp;color=525252" alt="BeefTV 最新版本"></a>
-  <a href="QUICKSTART.md#下载与首次打开"><img src="https://img.shields.io/badge/Desktop-macOS%20%7C%20Windows-525252?style=flat-square&amp;labelColor=303030" alt="桌面版支持 macOS 和 Windows"></a>
-  <a href="QUICKSTART.md"><img src="https://img.shields.io/badge/Workspace-Local--first-525252?style=flat-square&amp;labelColor=303030" alt="本地优先工作区"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-525252?style=flat-square&amp;labelColor=303030" alt="MIT 许可证"></a>
-</p>
+当前为开发验收版本。Windows 已完成本机安装、浏览器授权、真实视频生成、播放和保存验证；macOS、签名发布及部分新版功能仍在实施，不能将此版本视为全部功能已完成的正式发行版。
 
-<p align="center">
-  <a href="https://beeftv.app/"><img src="assets/readme/button-website.svg" width="180" alt="访问 BeefTV 官网"></a>
-  <a href="https://github.com/glanderness/BeefTV/releases/latest"><img src="assets/readme/button-download.svg" width="175" alt="下载 BeefTV 桌面版"></a>
-  <a href="https://beeftv.app/assets/beeftv-wecom-qr.png"><img src="assets/readme/button-community.svg" width="185" alt="扫码加入 BeefTV 社群"></a>
-  <a href="https://x.com/beefnoode"><img src="assets/readme/button-x.svg" width="180" alt="在 X 关注 @beefnoode"></a>
-</p>
+## 当前能力
 
-<p align="center">
-  <a href="#产品演示">产品演示</a> ·
-  <a href="docs/content/docs/overview/features.mdx">功能清单</a> ·
-  <a href="QUICKSTART.md">开始使用</a> ·
-  <a href="CONTRIBUTING.md">参与贡献</a>
-</p>
+- 画布、项目与素材管理，本地编辑、剪辑和导出。
+- 浏览器授权登录千寻账号，退出、改密或撤销授权后断开。
+- 自定义服务地址、API Key、模型和协议；图片、音频等能力可配置第三方服务。
+- 默认浅色，支持深色模式；独立账号入口和千寻聚合自身版本日志。
+- Windows 透明应用图标与系统托盘，提供显示、隐藏和退出菜单。
 
-## 产品演示
+## 源码和实施状态
 
-https://github.com/user-attachments/assets/94fe6a39-6933-44b3-a9a9-dbc28b2d284c
+使用指定的历史 MIT 提交 `2327ee2d80282b10dd8bef0f26b48990d46f5c3b` 作为基座，在 `main` 上继续开发。后续上游内容仅作功能研究，未直接把当前限制许可的源码并入本基座。
 
-[下载产品演示视频](https://github.com/glanderness/BeefTV/releases/download/v1.5.5/beeftv-demo.mp4)
+- [完整实施方案](QIANXUNTV_PLAN.md)
+- [实施记录](planning/IMPLEMENTATION_PROGRESS.md)
+- [完整功能矩阵](planning/FEATURE_MATRIX.md)
+- [最新版功能对照](planning/LATEST_UPSTREAM_COMPARISON.md)
+- [Windows 实际验收](planning/WINDOWS_ACCEPTANCE.md)
+- [来源与许可证记录](planning/SOURCE_PROVENANCE.md)
 
-## Why BeefTV
+## 本地开发和构建
 
-| High Performance | Lightweight | AI Native |
-| --- | --- | --- |
-| 面向复杂创作画布优化。视口渲染、节点加载、媒体预览与生成任务彼此解耦，让项目增长时仍能保持顺畅操作。 | 以低资源占用和低使用门槛为目标。一个桌面工作区即可开始创作，能力按需加载，追求轻量化 | AI 不是附加按钮，而是工作台中不可或缺的一部分。让Agent真正参与并且主导你的AIGC创作流程。 |
+前端使用 Bun，后端 Go 版本以 `backend/go.mod` 为准；桌面外壳使用 Wails v2。构建入口为 `scripts/build-beeftv-release.sh`，安装包入口为 `scripts/package-desktop-installer.py`。历史脚本和技术标识保留兼容，不代表对外软件名称。
 
-## 一个画布，完整创作链路
+本地调试数据放在 Git 忽略的 `.local/` 下。不要提交真实账号凭据、API Key、数据库、生成媒体或安装产物。
 
-- **生成**：从提示词或参考素材生成文字、图片、视频与音频。
-- **组织**：用节点和连线建立素材关系、创作上下文与生成流程。
-- **加工**：继续裁切、标注、局部重绘、拆分、引用和组合结果。
-- **迭代**：保留过程、复用素材，让一次生成变成可持续演进的工作流。
+## 品牌素材
 
-BeefTV 同时提供项目库、个人资产库、异步任务、模型渠道与创作工具。完整范围见[功能清单](docs/content/docs/overview/features.mdx)。
+官网原始 Logo、透明图标、浅深主题字标、多尺寸 ICO 和 PNG 均保存在 [品牌素材目录](assets/brand/qianxun-juhe/README.md)，可用于客户端、网站及其他界面。Windows 可用 `scripts/export-qianxun-brand.ps1` 重新导出。
 
-## 工作方式
+软件和网站小图标只使用桥梁无限符号，不包含中文字标。软件内部继续沿用原有数据目录和可执行文件标识，保留已创建项目及登录状态。
 
-```text
-想法 / 参考素材
-       ↓
-AI Native 自由画布
-       ↓
-模型 + 创作工具
-       ↓
-文字 / 图片 / 视频 / 音频 / 分镜
-       ↓
-可编辑、可复用、可继续生成的工作流
-```
+## 许可证
 
-## Open by design
-
-- 可以自由配置文本、图片、视频与音频模型渠道，不绑定单一 Provider。
-- 项目、画布、素材与任务由统一工作区管理，数据可以本地保存和迁移。
-- 桌面端基于 React、Go 与 Wails，模型协议和工作台能力可继续自定义或者扩展。
-
-## 开始使用
-
-下载桌面版及 Mac 首次打开说明见 [快速开始](QUICKSTART.md#下载与首次打开)。
-
-```bash
-git clone https://github.com/glanderness/BeefTV.git
-cd BeefTV
-./scripts/build-beeftv-release.sh
-```
-
-详细环境要求、Windows 构建与本地开发方式见 [`QUICKSTART.md`](QUICKSTART.md) 和[桌面发布文档](docs/desktop-release.md)。首次启动后，添加自己的模型渠道即可开始创作。
-
-## 贡献与许可
-
-欢迎提交 Issue 和 Pull Request。开发流程与测试要求见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
-
-项目按照 [`LICENSE`](LICENSE) 发布；上游来源、保留声明与第三方归属见 [`NOTICE`](NOTICE)。
-
-## ⭐ Star History
-
-<a href="https://www.star-history.com/?repos=glanderness%2FBeefTV&amp;type=date&amp;legend=bottom-right">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=glanderness/BeefTV&amp;type=date&amp;theme=dark&amp;legend=bottom-right" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=glanderness/BeefTV&amp;type=date&amp;legend=bottom-right" />
-    <img alt="BeefTV GitHub Star History" src="https://api.star-history.com/chart?repos=glanderness/BeefTV&amp;type=date&amp;legend=bottom-right" />
-  </picture>
-</a>
+保留 [MIT LICENSE](LICENSE)、[第三方声明](THIRD_PARTY_NOTICES.md)及各依赖的许可证。历史上游来源名称和版权声明不属于产品界面品牌，仍按相应许可保留。媒体工具和其他打包组件适用各自许可，不能仅凭根目录 MIT 声明推断全部分发物的许可。

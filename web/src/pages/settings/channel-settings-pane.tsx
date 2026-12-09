@@ -28,12 +28,13 @@ import { recordChannelDelete, recordChannelDeleteConfirmOpen } from "./model-set
 
 type UserChannelConnection = "openai" | "gemini";
 type ChannelSettingsPaneProps = {
+    accountOnly?: boolean;
     onOpenDiagnostics?: () => void;
     onOpenModels?: () => void;
     onOpenRunningHub?: () => void;
 };
 
-export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRunningHub }: ChannelSettingsPaneProps) {
+export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, onOpenModels, onOpenRunningHub }: ChannelSettingsPaneProps) {
     const { message } = App.useApp();
     const config = useConfigStore((state) => state.config);
     const replaceConfig = useConfigStore((state) => state.replaceConfig);
@@ -136,7 +137,7 @@ export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRun
         }
         return beginBeefConnection();
     };
-    const userChannels = config.channels.filter(isBuiltinBeefAPIChannel);
+    const userChannels = config.channels.filter((channel) => channel.scope !== "system" && (!accountOnly || isBuiltinBeefAPIChannel(channel)));
     const runningHubReady = Boolean(config.runningHub.enabled && config.runningHub.baseUrl.trim() && config.runningHub.apiKey.trim() && config.runningHub.workflowId.trim());
 
     const updateChannels = (channels: ModelChannel[], baseConfig = config) => {
@@ -327,20 +328,21 @@ export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRun
         <Form layout="vertical" requiredMark={false}>
             {Object.entries(deleteFailures).map(([id, detail]) => <Alert key={id} type="error" showIcon title={detail} action={<Button onClick={() => void deleteChannel(id)}>重试删除</Button>} />)}
             <PageHeader
-                title={localMode ? "本地模型渠道" : "个人渠道"}
-                actions={(
+                title={accountOnly ? "账号与登录" : localMode ? "本地模型渠道" : "个人渠道"}
+                actions={accountOnly ? undefined : (
                     <div className="settings-pane-header-actions flex w-full gap-2 sm:w-auto sm:shrink-0">
                     {onOpenDiagnostics ? <Button className="h-10 flex-1 sm:h-8 sm:flex-none" icon={<Bug className="size-4" />} onClick={onOpenDiagnostics}>问题诊断</Button> : null}
                     <Button className="h-10 flex-1 sm:h-8 sm:flex-none" icon={<RefreshCw className="size-4" />} loading={loadingChannelIds.includes("all")} disabled={loadingChannelIds.some((id) => id !== "all")} onClick={() => void refreshAllModels()}>
                         拉取全部渠道模型
                     </Button>
-                    {!localMode && <Button type="primary" className="h-10 flex-1 sm:h-8 sm:flex-none" icon={<Plus className="size-4" />} onClick={addChannel}>
+                    <Button type="primary" className="h-10 flex-1 sm:h-8 sm:flex-none" icon={<Plus className="size-4" />} onClick={addChannel}>
                         添加模型服务
-                    </Button>}
+                    </Button>
                     </div>
                 )}
             />
-            {!localMode && onOpenRunningHub ? (
+            {accountOnly ? <p className="mb-6 text-sm leading-6 text-foreground/70">登录后会持续保持登录。修改密码、退出登录或撤销授权后，需要重新登录。退出不会删除本机项目，仍可编辑和导出。</p> : null}
+            {!accountOnly && onOpenRunningHub ? (
                 <section className="settings-section mb-3">
                     <div className="mb-3">
                         <h3 className="text-sm font-semibold">个人工作流渠道</h3>
@@ -371,13 +373,13 @@ export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRun
                                     <div className="min-w-0 flex-1 basis-52">
                                         <h3 id={`channel-${channel.id}-title`} className="flex items-center gap-2 text-sm font-semibold">
                                             {builtinBeefAPI ? <img src={beefTVAppIcon} alt="" className="size-5 shrink-0 object-contain" draggable={false} /> : <ModelLogo icon={MODEL_SERVICE_PRESETS.find((preset) => preset.id === servicePresetFor(channel))?.icon} size={20} />}
-                                            {builtinBeefAPI ? "千寻聚合" : channel.name || "未命名渠道"}
+                                            {builtinBeefAPI ? (accountOnly ? "千寻账号" : "千寻聚合") : channel.name || "未命名渠道"}
                                         </h3>
                                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-foreground/55">
                                             {builtinBeefAPI ? (
                                                 <>
-                                                    <span>已保存 {channel.models.length} 个模型</span>
-                                                    <span>登录千寻账号，使用千寻聚合模型</span>
+                                                    {!accountOnly ? <span>已保存 {channel.models.length} 个模型</span> : null}
+                                                    {!accountOnly ? <span>登录千寻账号，使用千寻聚合模型</span> : null}
                                                 </>
                                             ) : (
                                                 <span>{channelProtocolLabel(channel)} · 已保存 {channel.models.length} 个模型</span>
@@ -395,13 +397,13 @@ export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRun
                                                 onConnect={() => void runBeefAction(beginBeefConnection, "无法开始连接")}
                                                 onCancel={() => void runBeefAction(cancelBeefAPIConnection, "无法取消连接")}
                                                 onRetry={() => void runBeefAction(retryBeefConnection, "无法重新连接")}
-                                                onDisconnect={() => void runBeefAction(disconnectBeefAPIConnection, "无法断开连接")}
+                                                onDisconnect={() => void runBeefAction(disconnectBeefAPIConnection, "无法退出登录")}
                                                 onWallet={() => {
                                                     void openBeefAPIWallet().catch((error) => message.error(error instanceof Error ? error.message : "无法打开千寻账户"));
                                                 }}
                                             />
                                         ) : null}
-                                        <Button
+                                        {!accountOnly ? <><Button
                                             className="h-10 sm:h-8"
                                             size="small"
                                             icon={<RefreshCw className="size-3.5" />}
@@ -423,6 +425,7 @@ export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRun
                                         >
                                             编辑
                                         </Button>
+                                        </> : null}
                                         {!builtinBeefAPI ? (
                                             <Popconfirm classNames={{ root: "model-channel-delete-confirm" }} title="删除个人模型渠道？" description="该渠道关联的模型选择会同时移除。" okText="删除" cancelText="取消" okButtonProps={{ danger: true }} onOpenChange={recordChannelDeleteConfirmOpen} onConfirm={() => deleteChannel(channel.id)}>
                                                     <Button
@@ -561,12 +564,12 @@ export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRun
                 <WorkspaceState
                     icon="settings"
                     compact
-                    title="连接你的第一个模型服务"
-                    action={
+                    title={accountOnly ? "暂未读取到千寻账号，请稍后重新打开本页" : "连接你的第一个模型服务"}
+                    action={accountOnly ? null : (
                         <Button icon={<Plus className="size-4" />} onClick={addChannel}>
                             添加模型服务
                         </Button>
-                    }
+                    )}
                 />
             )}
             {serviceEditor !== undefined && <ModelServiceEditor initial={serviceEditor || undefined} onClose={() => setServiceEditor(undefined)} onSave={saveService} />}
@@ -738,7 +741,7 @@ export function BeefAPIConnectionActions({
                     打开千寻账户
                 </Button>
                 <Button className={buttonClass} size="small" loading={busy} onClick={onDisconnect}>
-                    断开连接
+                    退出登录
                 </Button>
             </>
         );
@@ -750,7 +753,7 @@ export function BeefAPIConnectionActions({
                     重新连接
                 </Button>
                 <Button className={buttonClass} size="small" loading={busy} onClick={onDisconnect}>
-                    断开连接
+                    退出登录
                 </Button>
             </>
         );
