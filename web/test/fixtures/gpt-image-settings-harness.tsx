@@ -10,7 +10,7 @@ import { qualityOptions } from "../../src/pages/create/creation-types";
 const models = ["gpt-image-2", "gpt-image-2.5-flare", "gpt-image-2.5-sunburst"];
 const legacyProfile = defaultModelCapabilityConfig("openai-image", "gpt-image-2");
 legacyProfile.image!.quality = { supported: true, values: ["auto", "low", "medium", "high"], default: "auto" };
-const channel = createModelChannel({ id: "beefapi", baseUrl: "https://enterprise.beefapi.com/v1", apiKey: "fixture-only", models,
+const channel = createModelChannel({ id: "beefapi", baseUrl: "https://qianxunjuhe.com/v1", apiKey: "fixture-only", models,
     modelProfiles: models.map((model) => ({ model, capability: "image", protocol: "openai-image", capabilityConfig: legacyProfile })) });
 
 function Harness() {
