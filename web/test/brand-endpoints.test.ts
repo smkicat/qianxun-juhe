@@ -3,14 +3,17 @@ import { isBeefAPIEndpoint } from "../src/lib/beefapi-video-contracts";
 import { beefAPIConnectionLabel } from "../src/services/api/beefapi-connection";
 import { channelRequest } from "../src/services/api/custom-channel-relay";
 
-test("both brands retain strict managed endpoint recognition and relay credentials", () => {
-    for (const baseUrl of ["https://beeftv.app", "https://enterprise.beefapi.com"]) {
+test("managed endpoints retain strict managed endpoint recognition and relay credentials", () => {
+    for (const baseUrl of ["https://qianxunjuhe.com", "https://qianxunjuhe.com:443"]) {
         expect(isBeefAPIEndpoint(baseUrl + "/v1")).toBe(true);
         const request = channelRequest({baseUrl, apiKey: "", apiFormat: "openai"}, baseUrl + "/v1/models");
         expect(request.url).toContain("/ai/custom");
         expect(JSON.stringify(request)).not.toContain("Bearer ");
     }
-    for (const baseUrl of ["http://beeftv.app", "https://beeftv.app:444", "https://beeftv.app.evil.test", "https://user@beeftv.app", "https://evil.test/beeftv.app"]) {
+    for (const baseUrl of ["http://qianxunjuhe.com", "https://qianxunjuhe.com:444", "https://qianxunjuhe.com.evil.test", "https://user@qianxunjuhe.com", "https://evil.test/qianxunjuhe.com"]) {
+        expect(isBeefAPIEndpoint(baseUrl)).toBe(false);
+    }
+    for (const baseUrl of ["https://beeftv.app", "https://enterprise.beefapi.com"]) {
         expect(isBeefAPIEndpoint(baseUrl)).toBe(false);
     }
 });

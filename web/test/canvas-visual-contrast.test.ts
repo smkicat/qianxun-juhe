@@ -53,6 +53,6 @@ describe("canvas visual contrast", () => {
         }));
         const shell = markup.match(/class="canvas-node-shell[^\"]*"[^>]*style="([^"]*)"/)?.[1];
         expect(shell).toContain("border:1px solid transparent");
-        expect(shell).toContain(`background:${canvasThemes.dark.node.fill}`);
+        expect(shell).toContain(`background:${canvasThemes.light.node.fill}`);
     });
 });

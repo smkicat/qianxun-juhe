@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -182,6 +182,12 @@ function libraryAdapter(options: {
 }
 
 const spies: Array<{ mockRestore: () => void }> = [];
+
+beforeEach(async () => {
+    useAssetStore.setState({ assets: [] });
+    resetWorkspaceAssetReadStateForTests();
+    await resetAssetStoreDraftsForTests();
+});
 
 function desktopBackend() {
     spies.push(spyOn(runtimeMode, "isNativeDesktopRuntime").mockReturnValue(true));

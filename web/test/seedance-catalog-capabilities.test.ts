@@ -56,14 +56,14 @@ function legacyZeroVideo(model: string) {
     };
     return createModelChannel({
         id: "beefapi",
-        baseUrl: "https://enterprise.beefapi.com",
+        baseUrl: "https://qianxunjuhe.com",
         models: [model],
         modelProfiles: [{ model, capability: "video", protocol: "newapi", capabilityConfig }],
     });
 }
 
 test("fresh generic OpenAI catalog entries retain real portrait quotes through refresh and reload", () => {
-    const channel = createModelChannel({ id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: ["seedance-2.0-fast"] });
+    const channel = createModelChannel({ id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: ["seedance-2.0-fast"] });
     const catalog = ["seedance-2.0-portrait", "seedance-2.5-portrait", "seedance-2.0-fast"].map((id, index) => ({
         id,
         // Actual gateway shape: video contract and quote, no modelType.
@@ -91,12 +91,12 @@ test("fresh generic OpenAI catalog entries retain real portrait quotes through r
 });
 
 test("generic endpoints and prices alone do not classify an unknown catalog model as video", () => {
-    const channel = createModelChannel({ id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [] });
+    const channel = createModelChannel({ id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [] });
     expect(mergeFetchedChannelModelProfiles(channel, [{ id: "unknown-upstream-model", supportedEndpointTypes: ["openai"], videoPricing: { currency: "CNY", mode: "tokens", rates: { "720p": { output: 69, reference_video: 42 } } } }])).toEqual([]);
 });
 
 test("catalog import stores managed video capabilities and version", () => {
-    const channel = createModelChannel({ id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: ["seedance-2.0"] });
+    const channel = createModelChannel({ id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: ["seedance-2.0"] });
     const video = sampleVideo(2, 1);
     const profiles = mergeFetchedChannelModelProfiles(channel, [{ id: "seedance-2.0", modelType: "video", videoCapabilities: video, videoCapabilitiesVersion: "cap-v1" }]);
     expect(profiles[0]?.videoCapabilitiesVersion).toBe("cap-v1");
@@ -107,7 +107,7 @@ test("catalog import stores managed video capabilities and version", () => {
 test("refresh replaces managed capabilities and keeps the new version", () => {
     const channel = createModelChannel({
         id: "beefapi",
-        baseUrl: "https://enterprise.beefapi.com",
+        baseUrl: "https://qianxunjuhe.com",
         models: ["seedance-2.0"],
         modelProfiles: [{ model: "seedance-2.0", capability: "video", protocol: "newapi", capabilityConfig: { version: 1, video: sampleVideo(3, 3) }, videoCapabilitiesVersion: "v1" }],
     });
@@ -136,7 +136,7 @@ test("explicit zero limits stay zero for a server-sourced BeefAPI capability", (
     };
     const channel = createModelChannel({
         id: "beefapi",
-        baseUrl: "https://enterprise.beefapi.com",
+        baseUrl: "https://qianxunjuhe.com",
         models: [model],
         modelProfiles: [{ model, capability: "video", protocol: "newapi", capabilityConfig, videoCapabilitiesVersion: "cap-v1" }],
     });
@@ -158,7 +158,7 @@ test("legacy BeefAPI Seedance still repairs unsigned zero catalogs", () => {
 test("invalid or missing catalog video does not clear a good sourced profile", () => {
     const channel = createModelChannel({
         id: "beefapi",
-        baseUrl: "https://enterprise.beefapi.com",
+        baseUrl: "https://qianxunjuhe.com",
         models: ["seedance-2.0"],
         modelProfiles: [{ model: "seedance-2.0", capability: "video", protocol: "newapi", capabilityConfig: { version: 1, video: sampleVideo(2, 2) }, videoCapabilitiesVersion: "keep" }],
     });

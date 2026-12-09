@@ -8,7 +8,7 @@ import { videoResponseTools } from "../src/services/api/video-response";
 
 test("Seedance repaired catalog exposes audio control and sends explicit false", async () => {
     const model = "seedance-2.0-fast";
-    const channel = createModelChannel({id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [model], modelProfiles: [{model, capability: "text", protocol: "chat-completion"}]});
+    const channel = createModelChannel({id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [model], modelProfiles: [{model, capability: "text", protocol: "chat-completion"}]});
     const snapshot = normalizeConfigSnapshot({config: {...defaultConfig, channels: [channel], videoGenerateAudio: "false"}}).config;
     const config = resolveModelRequestConfig(snapshot, `beefapi::${model}`);
     expect(modelCapabilityConfigFor(snapshot, `beefapi::${model}`).video!.generateAudio.supported).toBe(true);
@@ -21,7 +21,7 @@ test("Seedance repaired catalog exposes audio control and sends explicit false",
 
 test("Wan uses shared protocol and supported reference limits across reloads", () => {
     const model = "wan3.0-video";
-    const channel = createModelChannel({id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [model], modelProfiles: [{model, capability: "video", protocol: "openai-videos"}]});
+    const channel = createModelChannel({id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [model], modelProfiles: [{model, capability: "video", protocol: "openai-videos"}]});
     let config = {...defaultConfig, channels: [channel]};
     for (let i = 0; i < 2; i++) {
         config = normalizeConfigSnapshot({config}).config;
@@ -34,7 +34,7 @@ test("Wan uses shared protocol and supported reference limits across reloads", (
 test("saved BeefAPI Seedance profiles restore audio control without changing explicit defaults or custom endpoints", async () => {
     const model = "seedance-2.0-fast";
     for (const legacy of [false, true]) {
-        for (const baseUrl of ["https://beeftv.app", "https://enterprise.beefapi.com", "https://custom.example"]) {
+        for (const baseUrl of ["https://qianxunjuhe.com", "https://qianxunjuhe.com", "https://custom.example"]) {
             const capabilityConfig = defaultModelCapabilityConfig("newapi", model);
             capabilityConfig.video!.generateAudio = {supported: false, default: false};
             capabilityConfig.video!.references.maxImages = legacy ? 9 : 2;
@@ -60,7 +60,7 @@ test("saved BeefAPI Seedance profiles restore audio control without changing exp
 
 test("new models preserve their catalog protocol without inheriting unverified inline support", () => {
     const model = "future-video";
-    const channel = createModelChannel({id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [model], modelProfiles: [{model, capability: "video", protocol: "minimax-video"}]});
+    const channel = createModelChannel({id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [model], modelProfiles: [{model, capability: "video", protocol: "minimax-video"}]});
     const config = normalizeConfigSnapshot({config: {...defaultConfig, channels: [channel]}}).config;
     expect(resolveModelRequestConfig(config, `beefapi::${model}`).interfaceType).toBe("minimax-video");
     expect(beefAPIVideoContract(model)).toBeUndefined();
@@ -70,7 +70,7 @@ test("new models preserve their catalog protocol without inheriting unverified i
 test("saved BeefAPI grok video profile never keeps a text protocol", () => {
     const model = "grok-imagine-video-1.5";
     for (const savedCapability of ["text", "video"] as const) {
-        const channel = createModelChannel({id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [model], modelProfiles: [{model, capability: savedCapability, protocol: "chat-completion"}]});
+        const channel = createModelChannel({id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [model], modelProfiles: [{model, capability: savedCapability, protocol: "chat-completion"}]});
         const config = normalizeConfigSnapshot({config: {...defaultConfig, channels: [channel]}}).config;
         const profile = config.channels[0]!.modelProfiles!.find((item) => item.model === model)!;
         expect(profile.capability).toBe("video");
@@ -81,7 +81,7 @@ test("saved BeefAPI grok video profile never keeps a text protocol", () => {
 
 test("saved BeefAPI Seedance profiles still follow the shared video contract", () => {
     const model = "seedance-2.0-fast";
-    const channel = createModelChannel({id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [model], modelProfiles: [{model, capability: "text", protocol: "chat-completion"}]});
+    const channel = createModelChannel({id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [model], modelProfiles: [{model, capability: "text", protocol: "chat-completion"}]});
     const config = normalizeConfigSnapshot({config: {...defaultConfig, channels: [channel]}}).config;
     const profile = config.channels[0]!.modelProfiles!.find((item) => item.model === model)!;
     expect(profile.capability).toBe("video");
@@ -90,8 +90,8 @@ test("saved BeefAPI Seedance profiles still follow the shared video contract", (
 });
 
 test("media contract overrides require the exact enterprise HTTPS endpoint", () => {
-    for (const base of ["https://enterprise.beefapi.com.evil.test", "https://evil.test/enterprise.beefapi.com", "http://enterprise.beefapi.com", "https://user@enterprise.beefapi.com", "https://enterprise.beefapi.com:444"]) expect(isBeefAPIEndpoint(base)).toBe(false);
-    expect(isBeefAPIEndpoint("https://enterprise.beefapi.com/v1")).toBe(true);
+    for (const base of ["https://qianxunjuhe.com.evil.test", "https://evil.test/qianxunjuhe.com", "http://qianxunjuhe.com", "https://user@qianxunjuhe.com", "https://qianxunjuhe.com:444"]) expect(isBeefAPIEndpoint(base)).toBe(false);
+    expect(isBeefAPIEndpoint("https://qianxunjuhe.com/v1")).toBe(true);
 });
 
 test("partial reference contracts preserve the limits of unspecified media kinds", () => {
@@ -102,7 +102,7 @@ test("partial reference contracts preserve the limits of unspecified media kinds
         contract.maxReferences = {image: 1};
         const capabilityConfig = defaultModelCapabilityConfig("newapi-channel-2", model);
         Object.assign(capabilityConfig.video!.references, {maxImages: 4, maxVideos: 2, maxAudios: 1});
-        const channel = createModelChannel({id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [model], modelProfiles: [{model, capability: "video", protocol: "newapi-channel-2", capabilityConfig}]});
+        const channel = createModelChannel({id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [model], modelProfiles: [{model, capability: "video", protocol: "newapi-channel-2", capabilityConfig}]});
         const config = normalizeConfigSnapshot({config: {...defaultConfig, channels: [channel]}}).config;
         const refs = modelCapabilityConfigFor(config, `beefapi::${model}`).video!.references;
         expect([refs.maxImages, refs.maxVideos, refs.maxAudios]).toEqual([1, 2, 1]);
@@ -111,7 +111,7 @@ test("partial reference contracts preserve the limits of unspecified media kinds
 
 test("direct video transport sends Wan inline media and rejects unsupported references before sending", async () => {
     const model = "wan3.0-video";
-    const channel = createModelChannel({id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [model]});
+    const channel = createModelChannel({id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [model]});
     const snapshot = normalizeConfigSnapshot({config: {...defaultConfig, channels: [channel]}}).config;
     const config = resolveModelRequestConfig(snapshot, `beefapi::${model}`);
     const calls: unknown[] = [];

@@ -22,7 +22,7 @@ function beefAPIConfig(connected: boolean): AiConfig {
         id: "beefapi",
         name: "BeefAPI",
         pinned: true,
-        baseUrl: "https://enterprise.beefapi.com",
+        baseUrl: "https://qianxunjuhe.com",
         apiKey: "",
         models: [image, video],
         credentialRef: connected ? MANAGED_BEEFAPI_CREDENTIAL_REF : undefined,
@@ -80,7 +80,7 @@ describe("managed BeefAPI generation readiness", () => {
         expect(ready(config, config.imageModel)).toBe(false);
         expect(ready(config, config.videoModel)).toBe(false);
         expect(listVideoReferenceModels(config)).toEqual([]);
-        expect(() => assertVideoConfig(resolveModelRequestConfig(config, config.videoModel), config.videoModel)).toThrow("请先连接 BeefTV");
+        expect(() => assertVideoConfig(resolveModelRequestConfig(config, config.videoModel), config.videoModel)).toThrow("请先连接 千寻聚合");
     });
 
     test("manual provider keys stay required and are not treated as managed", () => {
@@ -123,7 +123,7 @@ describe("managed BeefAPI generation readiness", () => {
                 id: "beefapi",
                 name: "BeefAPI",
                 pinned: true,
-                baseUrl: "https://enterprise.beefapi.com",
+                baseUrl: "https://qianxunjuhe.com",
                 apiKey: "",
                 credentialRef: MANAGED_BEEFAPI_CREDENTIAL_REF,
                 hasApiKey: true,

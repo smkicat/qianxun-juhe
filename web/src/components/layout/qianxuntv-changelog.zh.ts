@@ -1,6 +1,14 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.2.1",
+        changes: [
+            "媒体引擎固定源码后自行构建，提供对应源码、构建脚本及校验清单。",
+            "Windows 转码和探测组件只依赖系统 DLL，保留视频拼接、字幕和本地剪辑能力。",
+            "安装包与更新包补齐前端、Agent、Go 及媒体库的第三方许可声明。",
+        ],
+    },
+    {
         version: "v0.2.0",
         changes: [
             "Windows 关闭窗口隐藏到系统托盘，最小化保留任务栏入口；再次启动恢复已有窗口。",

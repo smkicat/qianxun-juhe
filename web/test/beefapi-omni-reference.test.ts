@@ -5,7 +5,7 @@ import { createModelChannel, defaultConfig, normalizeConfigSnapshot, resolveMode
 
 for (const model of ["seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "seedance-2.5", "seedance-2.5-official"]) {
     test(`${model} enterprise catalog needs no manual protocol selection`, () => {
-        const channel = createModelChannel({ id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [model] });
+        const channel = createModelChannel({ id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [model] });
         const config = normalizeConfigSnapshot({ config: { ...defaultConfig, channels: [channel] } }).config;
         expect(resolveModelRequestConfig(config, `beefapi::${model}`).interfaceType).toBe("newapi");
     });
@@ -15,7 +15,7 @@ for (const model of ["seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "
             const capabilityConfig = defaultModelCapabilityConfig("newapi-channel-2", model);
             capabilityConfig.video!.operations = ["text_to_video", "image_to_video"];
             Object.assign(capabilityConfig.video!.references, { maxImages: 9, maxVideos: 0, maxAudios: 0, maxVideoDurationSeconds: 0, maxAudioDurationSeconds: 0 });
-            const channel = createModelChannel({ id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [model], modelProfiles: [{ model, capability: "video", protocol: "openai-videos", ...(legacy ? { capabilityConfig } : {}) }] });
+            const channel = createModelChannel({ id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [model], modelProfiles: [{ model, capability: "video", protocol: "openai-videos", ...(legacy ? { capabilityConfig } : {}) }] });
             let config = { ...defaultConfig, channels: [channel] };
             for (let reload = 0; reload < 2; reload++) {
                 config = normalizeConfigSnapshot({ config }).config;
@@ -52,7 +52,7 @@ test("enterprise migration preserves unrelated user limits", () => {
     capabilityConfig.video!.operations = ["text_to_video", "image_to_video"];
     Object.assign(capabilityConfig.video!.references, { maxImages: 9, maxVideos: 0, maxAudios: 0, maxVideoDurationSeconds: 0, maxAudioDurationSeconds: 0, maxImageBytes: 1234 });
     capabilityConfig.video!.resolutions = ["720P"];
-    const channel = createModelChannel({ id: "beefapi", baseUrl: "https://enterprise.beefapi.com", models: [model], modelProfiles: [{ model, capability: "video", protocol: "newapi-channel-2", capabilityConfig }] });
+    const channel = createModelChannel({ id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [model], modelProfiles: [{ model, capability: "video", protocol: "newapi-channel-2", capabilityConfig }] });
     const config = normalizeConfigSnapshot({ config: { ...defaultConfig, channels: [channel] } }).config;
     const video = modelCapabilityConfigFor(config, `beefapi::${model}`).video!;
     expect(video.references.maxVideos).toBe(10);
