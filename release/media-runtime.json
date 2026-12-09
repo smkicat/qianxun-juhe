@@ -1,23 +1,23 @@
 {
   "schema": 1,
-  "version": "v0.2.1-2",
+  "version": "v0.2.1-3",
   "source": {
-    "filename": "QianxunMedia-v0.2.1-2-source.tar.gz",
-    "size": 145089343,
-    "sha256": "012e4b6be558ec1045e37ad08bcfdf17a59e8950e5319ad48eb3b512a2bbf29f",
+    "filename": "QianxunMedia-v0.2.1-3-source.tar.gz",
+    "size": 147912711,
+    "sha256": "6cd799d29930c6e33894e75982ae4f2b35977ddfaa8d497f70bb11be652b104c",
     "urls": [
-      "https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-2/QianxunMedia-v0.2.1-2-source.tar.gz",
-      "https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-2/QianxunMedia-v0.2.1-2-source.tar.gz"
+      "https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-3/QianxunMedia-v0.2.1-3-source.tar.gz",
+      "https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-3/QianxunMedia-v0.2.1-3-source.tar.gz"
     ]
   },
   "artifacts": {
     "wasm": {
-      "filename": "QianxunMedia-v0.2.1-2-wasm.zip",
-      "size": 10418697,
-      "sha256": "89ef8c14707a6c5ac3f85dc266a02ab43624b5cf96791a40227b6db0f61681a0",
+      "filename": "QianxunMedia-v0.2.1-3-wasm.zip",
+      "size": 10418699,
+      "sha256": "6726410da93f582c6ce622945c939be6b88658bc44e3c7168e313b733e45ce87",
       "urls": [
-        "https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-2/QianxunMedia-v0.2.1-2-wasm.zip",
-        "https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-2/QianxunMedia-v0.2.1-2-wasm.zip"
+        "https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-3/QianxunMedia-v0.2.1-3-wasm.zip",
+        "https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-3/QianxunMedia-v0.2.1-3-wasm.zip"
       ],
       "files": {
         "ffmpeg-core.js": "67a48f11645f85439f3fde4f2119042c16b374b910206b7a7a24f342e28dcae3",
@@ -25,27 +25,28 @@
       }
     },
     "windows-amd64": {
-      "filename": "QianxunMedia-v0.2.1-2-windows-amd64.zip",
-      "size": 23340782,
-      "sha256": "8783bfc6581f106df0546afafc47f4c184dba93d57bdc9ba423abaf6cac9564f",
+      "filename": "QianxunMedia-v0.2.1-3-windows-amd64.zip",
+      "size": 23614602,
+      "sha256": "38d1650ab77b49193e4ad2f2b1a7a52da24f9324c58b7f1cadf279a8ccb68070",
       "urls": [
-        "https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-2/QianxunMedia-v0.2.1-2-windows-amd64.zip",
-        "https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-2/QianxunMedia-v0.2.1-2-windows-amd64.zip"
+        "https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-3/QianxunMedia-v0.2.1-3-windows-amd64.zip",
+        "https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-3/QianxunMedia-v0.2.1-3-windows-amd64.zip"
       ],
       "files": {
         "LICENSE": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
-        "config.h": "eef6dadad109969b73b84af95e0ba412fa471477e776f7b3d6faf23e646c7d7a",
-        "config.log": "b7eb427d636b30853f059e65dfc5121efdc8d43fbc064d993fe26c1c3fcc2734",
-        "config.mak": "ece3b117e1977b7af9f19050b69bef7060aea2112a84bc581d7305f39e49d744",
-        "config_components.h": "888986a468c48de31acab195ee12e625512fde751f247ce749f78f3c2cd92415",
-        "ffmpeg.exe": "02c23ce8bffc6cd7a9d1bd395ffb30f7eb1588813d905cd1d8ab0c1c21bc8bf6",
+        "config.h": "60e607f4588e416c2465605b6f2d599ca92bd7521fcb2fd74c8866b8ed4551ed",
+        "config.log": "77e825ff1828566bcdb9b721e45ad663c3ab386b3a06a92d75dc555ac383eab8",
+        "config.mak": "811b422e601b7108fd4e0f320ffde15e7ae9cbfc5724332e6c3b44832ba74128",
+        "config_components.h": "a04462d397fffa0f4cb605488b52ac6977bbbf20d08ca48336aba1621ad1e554",
+        "ffmpeg.exe": "ab39045155947af4a546ff1089ad8cd314b5c6d4ce40e341b54dcdac3d8a948f",
         "ffmpeg.exe.imports.txt": "4dae3fa182290d4f0c0d229f9c86a84b9a9cd948ab66c49f83b11d4497e2a99c",
-        "ffprobe.exe": "dc85803ac2e2b70711d29f5b225d2dbbb7f03f6067c299892143acae012b9ac5",
+        "ffprobe.exe": "1b4e1138f4130d60bd2f2ed023b3bf0366ee52fe5d792345e9fd0f2afa1aba76",
         "ffprobe.exe.imports.txt": "bc75b0141582f56e089a8fdf8c5d6de0c0cedee8fe2cf19048b68256afbd756d",
         "licenses/gcc-mingw-copyright.txt": "a481f772f7a53335f13b32c6c54eb1c8577ce97704edd3757ab7ed4287a8e96a",
         "licenses/mingw-w64-copyright.txt": "a88b3bc93337100ff09d32850afcc18d367cc6f069380029e40d4cf3fa6c40e2",
         "licenses/x264-COPYING.txt": "32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670",
-        "licenses/x265-COPYING.txt": "d8afb1bcc7a2cfc603683b168d6987ef0a48e59e0da3693bf55c5d33b67e2b49"
+        "licenses/x265-COPYING.txt": "d8afb1bcc7a2cfc603683b168d6987ef0a48e59e0da3693bf55c5d33b67e2b49",
+        "licenses/zlib-README.txt": "7960b6b1cc63e619abb77acaea5427159605afee8c8b362664f4effc7d7f7d15"
       }
     }
   }

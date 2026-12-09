@@ -7,11 +7,18 @@ output="${3:?output directory}"
 jobs="${QIANXUN_MEDIA_JOBS:-2}"
 unset CC CXX CFLAGS CXXFLAGS LDFLAGS AR RANLIB NM STRIP
 prefix="$build_root/prefix"
-mkdir -p "$prefix" "$build_root/x264" "$build_root/x265" "$build_root/ffmpeg" "$output/licenses"
+mkdir -p "$prefix" "$build_root/zlib" "$build_root/x264" "$build_root/x265" "$build_root/ffmpeg" "$output/licenses"
 
 export SOURCE_DATE_EPOCH=1763923200
 export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
 export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
+cp -a "$source_root/zlib/." "$build_root/zlib/"
+cd "$build_root/zlib"
+make -f win32/Makefile.gcc PREFIX=x86_64-w64-mingw32- -j"$jobs" libz.a
+mkdir -p "$prefix/include" "$prefix/lib"
+cp zlib.h zconf.h "$prefix/include/"
+cp libz.a "$prefix/lib/"
+
 cd "$build_root/x264"
 "$source_root/native-x264/configure" \
   --host=x86_64-w64-mingw32 --cross-prefix=x86_64-w64-mingw32- \
@@ -37,7 +44,7 @@ cd "$build_root/ffmpeg"
   --target-os=mingw32 --arch=x86_64 --enable-cross-compile \
   --cross-prefix=x86_64-w64-mingw32- --pkg-config=pkg-config \
   --pkg-config-flags=--static --disable-autodetect \
-  --enable-gpl --enable-version3 --enable-libx264 --enable-libx265 \
+  --enable-gpl --enable-version3 --enable-libx264 --enable-libx265 --enable-zlib \
   --disable-shared --enable-static --disable-debug --disable-doc --disable-ffplay \
   --disable-network --disable-protocols --enable-protocol=file,pipe \
   --extra-version=qianxun-source-build \
@@ -49,6 +56,7 @@ cp ffmpeg.exe ffprobe.exe "$output/"
 cp "$source_root/native-ffmpeg/COPYING.GPLv3" "$output/LICENSE"
 cp "$source_root/native-x264/COPYING" "$output/licenses/x264-COPYING.txt"
 cp "$source_root/native-x265/COPYING" "$output/licenses/x265-COPYING.txt"
+cp "$source_root/zlib/README" "$output/licenses/zlib-README.txt"
 cp /usr/share/doc/mingw-w64-common/copyright "$output/licenses/mingw-w64-copyright.txt"
 cp /usr/share/doc/gcc-mingw-w64-base/copyright "$output/licenses/gcc-mingw-copyright.txt"
 cp config.h config_components.h ffbuild/config.log ffbuild/config.mak "$output/"

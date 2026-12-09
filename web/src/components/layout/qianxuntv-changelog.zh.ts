@@ -4,7 +4,7 @@ export const appChangelogZh: { version: string; changes: string[] }[] = [
         version: "v0.2.1",
         changes: [
             "媒体引擎固定源码后自行构建，提供对应源码、构建脚本及校验清单。",
-            "Windows 转码和探测组件只依赖系统 DLL，保留视频拼接、字幕和本地剪辑能力。",
+            "Windows 转码和探测组件只依赖系统 DLL，补齐 PNG 图片编解码，保留视频拼接、字幕和本地剪辑能力。",
             "安装包与更新包补齐前端、Agent、Go 及媒体库的第三方许可声明。",
         ],
     },

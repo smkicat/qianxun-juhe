@@ -33,16 +33,16 @@ no longer used. GPL-2.0-or-later and the individual linked-library licenses
 continue to apply; the MIT wrapper packages do not override them.
 
 The Windows native FFmpeg/ffprobe 8.0.1 tools are independently rebuilt with
-captured x264/x265 sources under GPL-3.0-or-later. macOS preview ffprobe is
+captured x264/x265 and zlib sources under GPL-3.0-or-later. macOS preview ffprobe is
 built from that same FFmpeg commit without external libraries, under
 LGPL-2.1-or-later. Compiler runtime notices are retained with native tools.
 
 The complete captured source, external libraries, SDL2 port, Emscripten source,
-fixed SDK digest and exact build recipes for component v0.2.1-2 are available
-from [the software node](https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-2/QianxunMedia-v0.2.1-2-source.tar.gz)
-and [GitHub](https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-2/QianxunMedia-v0.2.1-2-source.tar.gz).
+fixed SDK digest and exact build recipes for component v0.2.1-3 are available
+from [the software node](https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/media-v0.2.1-3/QianxunMedia-v0.2.1-3-source.tar.gz)
+and [GitHub](https://github.com/smkicat/qianxun-juhe/releases/download/media-v0.2.1-3/QianxunMedia-v0.2.1-3-source.tar.gz).
 Source archive SHA256:
-`012e4b6be558ec1045e37ad08bcfdf17a59e8950e5319ad48eb3b512a2bbf29f`.
+`6cd799d29930c6e33894e75982ae4f2b35977ddfaa8d497f70bb11be652b104c`.
 `release/media-runtime.json` maps runtime archives and individual binary/core
 files to their hashes; each component ZIP also carries `SOURCE.json`, the
 source lock and collected media library license texts. Corresponding source

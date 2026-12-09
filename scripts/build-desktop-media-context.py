@@ -75,6 +75,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc-mingw-w64-x
 COPY sources/native-x264 /native-src/native-x264
 COPY sources/native-x265 /native-src/native-x265
 COPY sources/native-ffmpeg /native-src/native-ffmpeg
+COPY sources/zlib /native-src/zlib
 COPY build-native-media-windows.sh /native-src/build.sh
 RUN --mount=type=cache,target=/native-build bash /native-src/build.sh /native-src /native-build /native-output
 
