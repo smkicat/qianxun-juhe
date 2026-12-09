@@ -62,7 +62,7 @@ test("connected account can disconnect and expose the authorization action again
     const page = await browser.newPage({ viewport: { width: 390, height: 700 } });
     try {
         await page.goto(new URL("/settings", server.url).toString());
-        await page.getByRole("button", { name: "断开连接", exact: true }).click();
+        await page.getByRole("button", { name: "退出登录", exact: true }).click();
         const connect = page.locator("button:not(.ant-btn-loading)").filter({ hasText: /^登录千寻账号$/ });
         await connect.waitFor({ timeout: 5000 });
         expect(disconnectCalls).toBe(1);
