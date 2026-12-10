@@ -28,11 +28,15 @@ Windows CPU 运行包、模型和签名清单优先从千寻软件下载节点�
 
 发布验证应覆盖 Windows CPU 真模型短片、下载后完整性检查和输出全片解码；CUDA 另需真实 NVIDIA 显卡验证。单台机器的验收不能代表所有硬件的性能或真实人物素材效果。
 
+CUDA v1.1 使用 FP32 推理。GTX 1660 SUPER 的实际样片曾在 FP16 模式输出全黑，不能只凭 CUDA 返回成功或视频可解码判定可用；新探针使用有图案的输入并校验输出灰度变化，模型输出含 NaN/Infinity 时拒绝保存。
+
 ## 发布与回退
 
 `release-depth-components.yml` 在千寻仓库 main 的 `depth-build/v1` 标签上构建 CPU 和 CUDA 包，经搬迁自检、CPU 真模型探针、逐文件/分片及完整包哈希检查后，发布不可覆盖的 `depth-runtime-v1` 组件预览 Release。CUDA 大包分为小于 2 GiB 的资产。构建产物直接进入 Releases，不占用 Actions 的 Artifact 存储。
 
 维护者核对产物后，在本机用既有千寻 Ed25519 发布密钥签名，将签名清单提交到 `release/depth-runtime-manifest.v2.json`。`depth-publish/v1` 标签只核对公钥、签名及构建清单一致性后上传清单，私钥不进入 GitHub。CPU 和共享权重在软件节点提供镜像，用户视频存储与组件分发分开管理。
+
+CUDA 修订使用 `revise-depth-worker.yml` 的 `depth-worker/v1.1` 标签：先验证 v1 依赖包的签名、分片及完整 SHA-256，仅替换仓库中的工作脚本，保留所有依赖、许可及媒体源码记录，输出新的不可覆盖 `depth-runtime-v1.1` Release 与来源记录。CPU 包和模型继续复用 v1，避免重复分发。维护者本机签名后，`depth-worker-publish/v1.1` 核对构建清单并上传签名；新清单在软件节点的 `components/depth-v1.1/` 提供，CUDA 使用独立 v1.1 缓存目录，不复用旧版黑屏工作脚本。
 
 签名复用仓库现有 Ed25519 发布密钥。Windows 应用通过编译参数嵌入公钥，先验签清单，再校验下载文件；切换清单镜像仍使用同一公钥验签。Mac 继续使用 v1 清单和固定哈希的编译内备用清单。桌面发布工作流会先验证已上线的镜像组件清单；组件发布失败时，不会发布宣称支持该功能的桌面更新。
 

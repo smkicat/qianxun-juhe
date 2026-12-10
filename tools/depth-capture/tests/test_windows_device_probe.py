@@ -21,7 +21,7 @@ def make_video(path: Path, *, fps: int, duration: float, width: int, height: int
     subprocess.run(
         [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-f", "lavfi", "-i", f"{'color=black' if black else 'testsrc2'}:size={width}x{height}:rate={fps}:duration={duration}",
+            "-f", "lavfi", "-i", f"{'color=black:size' if black else 'testsrc2=size'}={width}x{height}:rate={fps}:duration={duration}",
             "-pix_fmt", "yuv420p", str(path),
         ],
         check=True,
