@@ -13,8 +13,8 @@
 
 | 平台 | 分发方式 | 当前状态 |
 | --- | --- | --- |
-| Windows x64 | EXE 安装包；ZIP 用于便携使用与应用内更新 | v0.2.3 已发布，完成本机安装、登录保留、视频生成与播放验收 |
-| macOS Apple Silicon / Intel | DMG 安装包；ZIP 用于应用内更新 | v0.2.3 预览版，两种架构均已构建，尚无真实 Mac 安装与交互验收 |
+| Windows x64 | EXE 安装包；ZIP 用于便携使用与应用内更新 | v0.2.4 已发布，完成正式包安装、登录与项目保留、浅色搜索框验收 |
+| macOS Apple Silicon / Intel | DMG 安装包；ZIP 用于应用内更新 | v0.2.4 预览版，两种架构均已构建，尚无真实 Mac 安装与交互验收 |
 
 优先从[官网发布中心](https://qianxunjuhe.com/downloads)下载，macOS 默认选择 Apple Silicon（ARM64），Intel 用户可在下拉框切换。网络不畅时，可使用页面中的 GitHub 备用下载，并核对对应文件的 SHA256。
 
