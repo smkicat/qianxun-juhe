@@ -38,6 +38,26 @@ test("connection actions render immediate progress and a retry after network fai
     expect(connected).not.toContain("断开连接");
 });
 
+test("pending authorization exposes a selectable login link and copying without restarting login", () => {
+    const noop = () => {};
+    const props = { busy: false, onConnect: noop, onCancel: noop, onRetry: noop, onDisconnect: noop, onWallet: noop };
+    const verificationUri = "https://qianxunjuhe.com/desktop-auth?user_code=ABCD-EFGH";
+    const pending = renderToStaticMarkup(<BeefAPIConnectionActions {...props} connection={{ state: "pending", userCode: "ABCD-EFGH", verificationUri, hasCredential: false }} />);
+    expect(pending).toContain("复制登录链接");
+    expect(pending).toContain('aria-label="登录授权链接"');
+    expect(pending).toContain("readOnly");
+    expect(pending).toContain(verificationUri);
+    expect(pending).toContain("Edge");
+    expect(pending).not.toContain("重新连接");
+    for (const state of ["expired", "cancelled", "connected"]) {
+        const html = renderToStaticMarkup(<BeefAPIConnectionActions {...props} connection={{ state, verificationUri, hasCredential: state === "connected" }} />);
+        expect(html).not.toContain(verificationUri);
+        expect(html).not.toContain("复制登录链接");
+    }
+    const missingLink = renderToStaticMarkup(<BeefAPIConnectionActions {...props} connection={{ state: "pending", hasCredential: false }} />);
+    expect(missingLink).not.toContain("复制登录链接");
+});
+
 test("pinned BeefAPI is visible and cannot be deleted before models are fetched", () => {
     const channel = createModelChannel({
         id: "beefapi",

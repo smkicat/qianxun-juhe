@@ -1,5 +1,5 @@
 import { Alert, App, Button, Form, Input, Popconfirm, Segmented, Select } from "antd";
-import { Bug, Pencil, Plus, RefreshCw, Trash2, Workflow } from "lucide-react";
+import { Bug, Copy, Pencil, Plus, RefreshCw, Trash2, Workflow } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { ModelEditorModal } from "@/components/model-editor-modal";
@@ -27,6 +27,7 @@ import { createChannelCatalogRequests } from "@/services/channel-catalog-request
 import { getTransportFailureKind } from "@/services/api/request";
 import { beefAPIConnectionLabel, cancelBeefAPIConnection, disconnectBeefAPIConnection, getBeefAPIConnection, openBeefAPIWallet, startBeefAPIConnection, type BeefAPIConnectionSummary } from "@/services/api/beefapi-connection";
 import { recordChannelDelete, recordChannelDeleteConfirmOpen } from "./model-settings-diagnostics";
+import { useCopyText } from "@/hooks/use-copy-text";
 
 type UserChannelConnection = "openai" | "gemini";
 type ChannelSettingsPaneProps = {
@@ -728,18 +729,36 @@ export function BeefAPIConnectionActions({
     onDisconnect: () => void;
     onWallet: () => void;
 }) {
+    const copyText = useCopyText();
     const state = connection?.state || "disconnected";
     const buttonClass = "h-10 sm:h-8";
     if (state === "connecting") {
         return <Button className={buttonClass} size="small" loading disabled>正在连接</Button>;
     }
     if (state === "pending") {
+        const verificationUri = connection?.verificationUri?.trim();
         return (
-            <>
-                <Button className={buttonClass} size="small" loading={busy} onClick={onCancel}>
-                    取消
-                </Button>
-            </>
+            <div className="flex min-w-0 flex-col gap-3 sm:w-96">
+                {verificationUri ? <>
+                    <p className="m-0 text-xs leading-5 text-foreground/70">已尝试自动打开浏览器。如未打开或页面不兼容，可复制链接到 Edge、Chrome 等浏览器继续登录。</p>
+                    <Input.TextArea
+                        aria-label="登录授权链接"
+                        value={verificationUri}
+                        readOnly
+                        autoSize={{ minRows: 2, maxRows: 4 }}
+                        onFocus={(event) => event.currentTarget.select()}
+                    />
+                    <p className="m-0 text-xs leading-5 text-foreground/70">请核对网页与软件的授权码一致，仅确认本人发起的登录。链接仅本次登录有效。</p>
+                </> : null}
+                <div className="flex flex-wrap justify-end gap-2">
+                    {verificationUri ? <Button className={buttonClass} size="small" disabled={busy} icon={<Copy className="size-3.5" />} onClick={() => copyText(verificationUri, "登录链接已复制，请粘贴到其他浏览器打开")}>
+                        复制登录链接
+                    </Button> : null}
+                    <Button className={buttonClass} size="small" loading={busy} onClick={onCancel}>
+                        取消
+                    </Button>
+                </div>
+            </div>
         );
     }
     if (state === "connected") {

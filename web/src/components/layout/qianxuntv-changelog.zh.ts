@@ -1,6 +1,13 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.2.4",
+        changes: [
+            "等待授权时可复制登录链接，到 Edge、Chrome 等其他浏览器完成同一次登录；链接也支持手动选择复制。",
+            "复制成功后再提示已复制；失败时提供手动复制提示，登录完成、取消或过期后隐藏旧链接。",
+        ],
+    },
+    {
         version: "v0.2.3",
         changes: [
             "修复 Windows 深度捕捉组件无法读取信息的问题，使用千寻聚合自己的签名清单。",
