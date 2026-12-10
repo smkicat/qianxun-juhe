@@ -53,6 +53,11 @@ target = parent / 'depth-v1'
 if parent.is_symlink() or target.exists() or target.is_symlink() or stage.stat().st_dev != root.stat().st_dev:
     parser.error('component versions are immutable and must use the same filesystem')
 if not args.check_only:
+    # Staging stays private until activation; the static server needs read access
+    # to the verified public files after the atomic rename.
+    for file in stage.iterdir():
+        file.chmod(0o644)
+    stage.chmod(0o755)
     stage.rename(target)
 print(json.dumps({'result': 'verified' if args.check_only else 'published', 'component': 'depth-v1',
                   'files': sorted(expected), 'signature': 'verified', 'cudaHostedOnGitHubOnly': True}))
