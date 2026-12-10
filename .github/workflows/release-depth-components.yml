@@ -17,23 +17,46 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    outputs:
+      variants: ${{ steps.draft.outputs.variants }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Open an immutable component draft from main
+        id: draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          variants='["cpu","cuda"]'
           printf '%s\n' '千寻聚合 Windows 可选深度捕捉运行包，独立于桌面安装包。CPU/CUDA 均按需安装，Small 模型在本机处理视频。签名清单须经维护者验收后补充，未签名包不会被客户端安装。CUDA 的实际硬件验收另行记录。保留 Python、PyTorch、Video Depth Anything 和媒体库各自许可及对应源码说明。' > "$RUNNER_TEMP/notes.txt"
-          if gh release view depth-runtime-v1 --json isDraft > "$RUNNER_TEMP/release.json" 2>/dev/null; then
+          if gh release view depth-runtime-v1 --json isDraft,targetCommitish,assets > "$RUNNER_TEMP/release.json" 2>/dev/null; then
             jq -e '.isDraft == true' "$RUNNER_TEMP/release.json"
+            previous="$(jq -r .targetCommitish "$RUNNER_TEMP/release.json")"
+            [[ "$previous" =~ ^[a-f0-9]{40}$ ]]
+            if git diff --quiet "$previous" "$GITHUB_SHA" -- tools/depth-capture scripts/build-depth-runtime-windows.ps1 scripts/test-depth-runtime-windows.ps1 scripts/probe-depth-runtime-windows.ps1 release/media-runtime.json THIRD_PARTY_NOTICES.md LICENSE; then
+              if gh release download depth-runtime-v1 --pattern QianxunDepth-v1-windows-amd64-cuda.zip.json --dir "$RUNNER_TEMP/reuse"; then
+                python3 - <<'PY'
+          import json, os, pathlib
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          metadata = json.loads((root / 'reuse/QianxunDepth-v1-windows-amd64-cuda.zip.json').read_text(encoding='utf-8-sig'))
+          assets = {item['name']: item['size'] for item in json.loads((root / 'release.json').read_text())['assets']}
+          assert metadata['name'] == 'QianxunDepth-v1-windows-amd64-cuda.zip' and metadata['parts']
+          assert all(assets.get(part['name']) == part['size'] for part in metadata['parts'])
+          assert sum(part['size'] for part in metadata['parts']) == metadata['size']
+          PY
+                variants='["cpu"]'
+                printf '{"cudaRuntimeSourceCommit":"%s","releaseSourceCommit":"%s","runtimeSourceAndRecipesUnchanged":true}\n' "$previous" "$GITHUB_SHA" > "$RUNNER_TEMP/runtime-source-provenance.json"
+                gh release upload depth-runtime-v1 "$RUNNER_TEMP/runtime-source-provenance.json" --clobber
+              fi
+            fi
             gh release edit depth-runtime-v1 --target "$GITHUB_SHA" --notes-file "$RUNNER_TEMP/notes.txt"
           else
             gh release create depth-runtime-v1 --target "$GITHUB_SHA" --draft --title '千寻聚合深度捕捉组件 v1' --notes-file "$RUNNER_TEMP/notes.txt"
           fi
+          echo "variants=$variants" >> "$GITHUB_OUTPUT"
 
   native:
     needs: prepare
@@ -44,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [cpu, cuda]
+        variant: ${{ fromJSON(needs.prepare.outputs.variants) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -64,8 +87,12 @@ jobs:
           $metadata = Get-Content release/media-runtime.json -Raw | ConvertFrom-Json
           $artifact = $metadata.artifacts.'windows-amd64'
           $zip = Join-Path $env:RUNNER_TEMP 'media.zip'
-          Invoke-WebRequest -Uri $artifact.urls[0] -OutFile $zip
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $artifact.sha256) { throw 'Media archive checksum mismatch' }
+          $downloaded = $false
+          foreach ($source in @($artifact.urls[1], $artifact.urls[0])) {
+            curl.exe -fL --retry 3 --output $zip $source
+            if ($LASTEXITCODE -eq 0 -and (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -eq $artifact.sha256) { $downloaded = $true; break }
+          }
+          if (-not $downloaded) { throw 'Cannot obtain the verified project media archive from either source' }
           $destination = Join-Path $env:RUNNER_TEMP 'project-media'
           Expand-Archive -LiteralPath $zip -DestinationPath $destination
           "DEPTH_FFMPEG_DIR=$destination" >> $env:GITHUB_ENV
