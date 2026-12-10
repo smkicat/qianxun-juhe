@@ -41,7 +41,11 @@ for filename, item in items.items():
     file = stage / filename
     if item['urls'] != [primary, fallback] or file.is_symlink() or not file.is_file():
         parser.error('invalid component path or download sources')
-    if file.stat().st_size != item['size'] or hashlib.file_digest(file.open('rb'), 'sha256').hexdigest() != item['sha256']:
+    digest = hashlib.sha256()
+    with file.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    if file.stat().st_size != item['size'] or digest.hexdigest() != item['sha256']:
         parser.error('component checksum mismatch: ' + filename)
 if (stage / name).is_symlink():
     parser.error('manifest cannot be a symbolic link')
