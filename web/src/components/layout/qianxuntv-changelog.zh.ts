@@ -1,6 +1,13 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.2.3",
+        changes: [
+            "修复 Windows 深度捕捉组件无法读取信息的问题，使用千寻聚合自己的签名清单。",
+            "深度捕捉仅在主动使用并确认下载大小后安装；普通视频生成、剪辑和导出不下载深度模型。",
+        ],
+    },
+    {
         version: "v0.2.2",
         changes: [
             "账号与登录、工作区及视频画布增加积分余额和抵扣券余额，读取失败不会显示成零余额。",

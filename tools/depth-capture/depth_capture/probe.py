@@ -22,7 +22,7 @@ def validate_preview_contract(source: Path, preview: Path) -> VideoMetadata:
     if abs(result.duration - original.duration) > 1 / original.fps:
         raise ValueError("深度预览时长与输入不匹配")
     subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(preview), "-f", "null", "-"],
+        ["ffmpeg", "-v", "error", "-i", str(preview), "-f", "null", "pipe:1"],
         check=True,
         capture_output=True,
     )

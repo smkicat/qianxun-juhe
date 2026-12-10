@@ -66,7 +66,7 @@ def encode_depth_preview(
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
         "-f", "rawvideo", "-pixel_format", "gray",
         "-video_size", f"{input_width}x{input_height}",
-        "-framerate", f"{fps:.6f}", "-i", "-",
+        "-framerate", f"{fps:.6f}", "-i", "pipe:0",
         "-vf", f"scale={width}:{height}:flags=bicubic",
         "-an", "-c:v", "libx264", "-crf", str(crf),
         "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output_path),
