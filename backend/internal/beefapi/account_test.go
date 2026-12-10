@@ -65,7 +65,7 @@ func TestAccountPageDestinationsAreAllowlistedWithoutSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer svc.Close()
-	for page, path := range map[string]string{"wallet": "/wallet", "usage": "/usage-logs/common", "tasks": "/usage-logs/task", "transactions": "/wallet?show_history=true"} {
+	for page, path := range map[string]string{"wallet": "/wallet", "usage": "/usage-logs/common", "tasks": "/usage-logs/task", "transactions": "/wallet?view=ledger"} {
 		if err := svc.OpenAccountPage(page); err != nil || opened != ProductionOrigin+path {
 			t.Fatalf("destination %s: %v", page, err)
 		}

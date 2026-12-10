@@ -72,7 +72,7 @@ func (s *Service) OpenAccountPage(page string) error {
 	case "tasks":
 		path = "/usage-logs/task"
 	case "transactions":
-		path = "/wallet?show_history=true"
+		path = "/wallet?view=ledger"
 	default:
 		return errors.New("不支持的账户页面")
 	}
