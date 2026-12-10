@@ -124,7 +124,9 @@ def infer_relative_depth(
         )
         model.load_state_dict(torch.load(checkpoint, map_location="cpu"), strict=True)
         model = model.to(device).eval()
-        fp32 = device != "cuda"
+        # Small/280 fits modest GPUs in FP32. GTX 1660 SUPER produces an
+        # all-black result in autocast FP16 even when CUDA reports success.
+        fp32 = True
         depths, output_fps = model.infer_video_depth(
             frames,
             fps,
@@ -132,7 +134,10 @@ def infer_relative_depth(
             device=device,
             fp32=fp32,
         )
-        return np.asarray(depths, dtype=np.float32), float(output_fps)
+        values = np.asarray(depths, dtype=np.float32)
+        if not np.isfinite(values).all():
+            raise RuntimeError("CUDA error: non-finite depth output" if device == "cuda" else "深度模型输出包含非有限数值")
+        return values, float(output_fps)
     finally:
         if sys.path and sys.path[0] == str(repo_dir):
             sys.path.pop(0)

@@ -182,6 +182,9 @@ func (s *Service) Process(ctx context.Context, task *model.Task) error {
 		RuntimeVersion: "v1",
 		ProcessingMs:   time.Since(started).Milliseconds(),
 	}
+	if s.goos == "windows" && choice.Device == "cuda" {
+		result.RuntimeVersion = "v1.1"
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

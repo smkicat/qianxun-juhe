@@ -89,14 +89,18 @@ func TestRuntimeLayoutKeepsMacPathsAndSeparatesWindowsVariants(t *testing.T) {
 		t.Fatalf("Mac archive path changed: %s", mac.Archive)
 	}
 	for _, variant := range []string{"cpu", "cuda"} {
+		revision := "v1"
+		if variant == "cuda" {
+			revision = "v1.1"
+		}
 		windows, err := runtimeLayout(root, "windows-amd64", variant)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if windows.Python != filepath.Join(root, "runtimes", "depth", "v1", "windows-amd64", variant, ".python", "python.exe") {
+		if windows.Python != filepath.Join(root, "runtimes", "depth", revision, "windows-amd64", variant, ".python", "python.exe") {
 			t.Fatalf("Windows %s Python path = %s", variant, windows.Python)
 		}
-		if windows.Archive != filepath.Join(root, "downloads", "depth-runtime-v1-windows-amd64-"+variant+".zip") {
+		if windows.Archive != filepath.Join(root, "downloads", "depth-runtime-"+revision+"-windows-amd64-"+variant+".zip") {
 			t.Fatalf("Windows %s archive path = %s", variant, windows.Archive)
 		}
 	}

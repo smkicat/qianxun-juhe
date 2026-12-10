@@ -1,0 +1,68 @@
+name: Revise signed optional depth worker
+on:
+  push:
+    tags: ['depth-worker/v1.1', 'depth-worker/v1.1-r*', 'depth-worker-publish/v1.1', 'depth-worker-publish/v1.1-r*']
+permissions:
+  contents: read
+concurrency:
+  group: qianxun-depth-worker
+  cancel-in-progress: false
+jobs:
+  revise:
+    if: github.repository == 'smkicat/qianxun-juhe' && startsWith(github.ref_name, 'depth-worker/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the dependency archive trust chain
+        run: (cd backend && go run ./cmd/update-release verify-depth --input ../release/depth-runtime-manifest.v2.json --public-key ../release/updater-public-key.txt)
+      - name: Replace only the worker and retain all dependency licenses
+        run: python scripts/revise-depth-worker.py "$RUNNER_TEMP/revised"
+      - name: Publish an immutable component candidate without changing desktop latest
+        run: |
+          set -euo pipefail
+          if gh release view depth-runtime-v1.1 --json isDraft > "$RUNNER_TEMP/state.json" 2>/dev/null; then
+            jq -e '.isDraft == true' "$RUNNER_TEMP/state.json"
+            gh release edit depth-runtime-v1.1 --target "$GITHUB_SHA"
+          else
+            gh release create depth-runtime-v1.1 --target "$GITHUB_SHA" --draft --title '千寻聚合可选深度组件 v1.1' --notes 'CUDA 全精度修正；依赖逐字节复用已签名 v1，工作脚本来源与校验值见源码记录。CPU 和模型继续复用 v1。'
+          fi
+          git archive --format=tar.gz --output="$RUNNER_TEMP/revised/QianxunDepth-v1.1-source.tar.gz" HEAD
+          gh release upload depth-runtime-v1.1 "$RUNNER_TEMP/revised/"*.part-* "$RUNNER_TEMP/revised/"*.json "$RUNNER_TEMP/revised/"*.tar.gz --clobber
+          gh release edit depth-runtime-v1.1 --draft=false --prerelease --latest=false
+  seal:
+    if: github.repository == 'smkicat/qianxun-juhe' && startsWith(github.ref_name, 'depth-worker-publish/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - name: Verify and expose the locally signed revision
+        run: |
+          set -euo pipefail
+          gh release download depth-runtime-v1.1 --pattern depth-runtime-payload.json --dir "$RUNNER_TEMP"
+          python3 - <<'PY'
+          import base64, json, os, pathlib
+          signed = json.loads(pathlib.Path('release/depth-runtime-manifest.v2.json').read_text())
+          built = json.loads((pathlib.Path(os.environ['RUNNER_TEMP']) / 'depth-runtime-payload.json').read_text())
+          assert json.loads(base64.b64decode(signed['payload'], validate=True)) == built
+          PY
+          (cd backend && go run ./cmd/update-release verify-depth --input ../release/depth-runtime-manifest.v2.json --public-key ../release/updater-public-key.txt)
+          gh release upload depth-runtime-v1.1 release/depth-runtime-manifest.v2.json

@@ -113,6 +113,8 @@ def normalize_depth_clip(
     values = np.asarray(depths, dtype=np.float32)
     if values.ndim != 3 or not values.size:
         raise ValueError("深度数据必须是非空的 [frames, height, width] 数组")
+    if not np.isfinite(values).all():
+        raise ValueError("深度模型输出包含非有限数值")
     if not 0 <= low_percentile < high_percentile <= 100:
         raise ValueError("深度百分位必须满足 0 <= low < high <= 100")
     if gamma <= 0:

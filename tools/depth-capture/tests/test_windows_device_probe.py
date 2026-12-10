@@ -17,11 +17,11 @@ except ModuleNotFoundError:
         raise AssertionError("深度短片探针缺少输出校验实现")
 
 
-def make_video(path: Path, *, fps: int, duration: float, width: int, height: int) -> None:
+def make_video(path: Path, *, fps: int, duration: float, width: int, height: int, black: bool = False) -> None:
     subprocess.run(
         [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-f", "lavfi", "-i", f"color=black:size={width}x{height}:rate={fps}:duration={duration}",
+            "-f", "lavfi", "-i", f"{'color=black' if black else 'testsrc2'}:size={width}x{height}:rate={fps}:duration={duration}",
             "-pix_fmt", "yuv420p", str(path),
         ],
         check=True,
@@ -29,6 +29,15 @@ def make_video(path: Path, *, fps: int, duration: float, width: int, height: int
 
 
 class WindowsDepthProbeTests(unittest.TestCase):
+    def test_rejects_a_decodable_but_black_model_result(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.mp4"
+            preview = Path(directory) / "preview.mp4"
+            make_video(source, fps=5, duration=0.4, width=64, height=48)
+            make_video(preview, fps=5, duration=0.4, width=1920, height=1080, black=True)
+            with self.assertRaisesRegex(ValueError, "灰度"):
+                validate_preview_contract(source, preview)
+
     def test_accepts_a_decodable_preview_with_matching_frames_and_duration(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "source.mp4"

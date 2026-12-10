@@ -49,7 +49,7 @@ jobs:
           test -s release/updater-public-key.txt
           test -s release/depth-runtime-manifest.v2.json
           (cd backend && go run ./cmd/update-release verify-depth --input ../release/depth-runtime-manifest.v2.json --public-key ../release/updater-public-key.txt)
-          curl -fL --retry 3 'https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/depth-v1/depth-runtime-manifest.v2.json' -o "$RUNNER_TEMP/depth-manifest.json"
+          curl -fL --retry 3 'https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/depth-v1.1/depth-runtime-manifest.v2.json' -o "$RUNNER_TEMP/depth-manifest.json"
           cmp release/depth-runtime-manifest.v2.json "$RUNNER_TEMP/depth-manifest.json"
           (cd backend && go test ./cmd/update-release ./internal/desktopupdate)
           echo "value=$version" >> "$GITHUB_OUTPUT"

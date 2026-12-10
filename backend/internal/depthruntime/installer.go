@@ -69,12 +69,16 @@ func runtimeLayout(dataDir, platform, variant string) (runtimePaths, error) {
 			Archive:       filepath.Join(dataDir, "downloads", "depth-runtime-v1-darwin-arm64.zip"),
 		}, nil
 	case platform == "windows-amd64" && (variant == "cpu" || variant == "cuda"):
-		root := filepath.Join(dataDir, "runtimes", "depth", "v1", platform, variant)
+		revision := "v1"
+		if variant == "cuda" {
+			revision = "v1.1"
+		}
+		root := filepath.Join(dataDir, "runtimes", "depth", revision, platform, variant)
 		python := filepath.Join(root, ".python", "python.exe")
 		return runtimePaths{
 			Root: root, Python: python, BundledPython: python,
 			ToolDir: filepath.Join(root, "worker"),
-			Archive: filepath.Join(dataDir, "downloads", "depth-runtime-v1-windows-amd64-"+variant+".zip"),
+			Archive: filepath.Join(dataDir, "downloads", "depth-runtime-"+revision+"-windows-amd64-"+variant+".zip"),
 		}, nil
 	default:
 		return runtimePaths{}, fmt.Errorf("不支持的深度运行包平台或设备: %s/%s", platform, variant)

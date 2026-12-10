@@ -7,6 +7,9 @@ from pathlib import Path
 import subprocess
 import sys
 
+import cv2
+import numpy as np
+
 from .cli import build_parser, run
 from .device_failure import CUDA_DEVICE_EXIT_CODE, is_cuda_device_failure
 from .pipeline import VideoMetadata, probe_video
@@ -26,6 +29,13 @@ def validate_preview_contract(source: Path, preview: Path) -> VideoMetadata:
         check=True,
         capture_output=True,
     )
+    capture = cv2.VideoCapture(str(preview))
+    try:
+        ok, frame = capture.read()
+        if not ok or int(np.ptp(frame)) <= 1:
+            raise ValueError("深度模型探针输出缺少有效灰度变化")
+    finally:
+        capture.release()
     return result
 
 
@@ -41,7 +51,7 @@ def main() -> int:
     subprocess.run(
         [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-f", "lavfi", "-i", "color=black:size=64x48:rate=5:duration=0.4",
+            "-f", "lavfi", "-i", "testsrc2=size=64x48:rate=5:duration=0.4",
             "-pix_fmt", "yuv420p", str(source),
         ],
         check=True,

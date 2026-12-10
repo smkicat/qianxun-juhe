@@ -24,6 +24,11 @@ from depth_capture.cli import standard_target_fps  # noqa: E402
 
 
 class NormalizeDepthClipTests(unittest.TestCase):
+    def test_nonfinite_depth_is_rejected_instead_of_encoded_as_black(self) -> None:
+        for value in (np.nan, np.inf, -np.inf):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_depth_clip(np.array([[[0.0, value, 1.0]]], dtype=np.float32))
+
     def test_normalizes_the_whole_clip_instead_of_each_frame(self) -> None:
         depths = np.array(
             [
