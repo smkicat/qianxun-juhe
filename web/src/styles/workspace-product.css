@@ -390,16 +390,15 @@
     height: 36px;
     border: 0 !important;
     border-radius: 8px !important;
-    background: #2a2a2a !important;
+    background: var(--user-surface-muted) !important;
     box-shadow: none !important;
-    color: #ededed;
+    color: var(--user-ink);
 }
-.dark .app-user-workspace .workspace-expandable-search-input { background: var(--user-surface-muted) !important; }
-.workspace-expandable-search-input:focus-within { outline: 2px solid rgba(255,255,255,.12); }
-.workspace-expandable-search-input .ant-input { color: #ededed; font-size: 13px; }
-.workspace-expandable-search-input .ant-input::placeholder { color: #858585; }
+.workspace-expandable-search-input:focus-within { outline: 2px solid var(--user-accent); outline-offset: 2px; }
+.workspace-expandable-search-input .ant-input { background: transparent; color: var(--user-ink); font-size: 13px; }
+.workspace-expandable-search-input .ant-input::placeholder { color: var(--user-ink-muted); }
 .workspace-expandable-search-input .ant-input-prefix,
-.workspace-expandable-search-input .ant-input-clear-icon { color: #8f8f8f; }
+.workspace-expandable-search-input .ant-input-clear-icon { color: var(--user-ink-muted); }
 .assets-secondary-controls { display: none; }
 .assets-secondary-controls.is-open { display: block; }
 .assets-collection-filters {
