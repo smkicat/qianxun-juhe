@@ -53,6 +53,28 @@ maps exact package versions and published license declarations to retained
 upstream notice texts, source references and hashes under `licenses/npm/`.
 License reference commits are not represented as package source commits.
 
+### Optional Windows depth runtime
+
+The optional depth runtime is built independently from the desktop installer.
+Its worker and build recipes are published in the matching component source
+archive. Video Depth Anything is pinned to
+`4f5ae23172ba60fd7bc11ef671cca678842c7072` (Apache-2.0); the Small checkpoint
+is Apache-2.0 with SHA256
+`13379300b739e659f076a59d52e9801bd8d38c541a7e71f73bbca4dcfb013609`.
+Other model sizes are not included or covered by this statement.
+
+CPython, PyTorch, torchvision, NumPy, OpenCV and the remaining Python packages
+retain their individual license and third-party notice files in the runtime.
+CUDA libraries retain the notices shipped by the PyTorch CUDA distribution.
+The Windows runtime uses the exact project FFmpeg/ffprobe binaries described
+above, including their media source manifest and license files. The
+`imageio-ffmpeg` package is built from its source-only distribution so it does
+not introduce a second, untracked FFmpeg executable.
+
+Component downloads use a Qianxun-signed manifest and per-file SHA256 checks.
+The public key is shared with the Qianxun desktop updater; the signing private
+key remains outside the repository and is not required by GitHub build jobs.
+
 ## Agent host
 
 The pinned `@earendil-works/pi-*` SDK packages use MIT terms (Copyright 2025

@@ -45,17 +45,13 @@ jobs:
       - name: Find FFmpeg and FFprobe
         shell: pwsh
         run: |
-          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue) -or -not (Get-Command ffprobe -ErrorAction SilentlyContinue)) {
-            choco install ffmpeg -y --no-progress
-            if ($LASTEXITCODE -ne 0) { throw "无法安装 FFmpeg 测试依赖" }
-            Import-Module "$env:ChocolateyInstall\helpers\chocolateyProfile.psm1"
-            refreshenv
-          }
-          # Chocolatey's PATH commands are shims, not relocatable executables.
-          $binaryDir = Join-Path $env:ChocolateyInstall "lib\ffmpeg\tools\ffmpeg\bin"
-          if (-not (Test-Path (Join-Path $binaryDir "ffmpeg.exe")) -or -not (Test-Path (Join-Path $binaryDir "ffprobe.exe"))) {
-            throw "找不到 Chocolatey 安装的实际 FFmpeg/FFprobe 二进制文件"
-          }
+          $metadata = Get-Content release/media-runtime.json -Raw | ConvertFrom-Json
+          $artifact = $metadata.artifacts.'windows-amd64'
+          $zip = Join-Path $env:RUNNER_TEMP 'project-media.zip'
+          Invoke-WebRequest -Uri $artifact.urls[0] -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $artifact.sha256) { throw 'Media archive checksum mismatch' }
+          $binaryDir = Join-Path $env:RUNNER_TEMP 'project-media'
+          Expand-Archive -LiteralPath $zip -DestinationPath $binaryDir
           "DEPTH_FFMPEG_DIR=$binaryDir" >> $env:GITHUB_ENV
       - name: Build and relocate ${{ matrix.variant }} runtime
         shell: powershell
@@ -64,7 +60,7 @@ jobs:
         if: matrix.variant == 'cuda'
         shell: pwsh
         run: |
-          $name = "beeftv-depth-runtime-v1-windows-amd64-cuda.zip"
+          $name = "QianxunDepth-v1-windows-amd64-cuda.zip"
           $metadata = Get-Content -LiteralPath "./build/depth-runtime/$name.json" -Raw | ConvertFrom-Json
           if ($metadata.parts.Count -lt 2) { throw "CUDA 运行包没有生成 Release 分片" }
           $total = [long]0
@@ -83,7 +79,7 @@ jobs:
           New-Item -ItemType Directory -Path $modelDir -Force | Out-Null
           $model = Join-Path $modelDir "video_depth_anything_vits.pth"
           Invoke-WebRequest -Uri "https://github.com/glanderness/BeefTV/releases/download/v1.5.5/video_depth_anything_vits.pth" -OutFile $model
-          $zip = Resolve-Path ./build/depth-runtime/beeftv-depth-runtime-v1-windows-amd64-cpu.zip
+          $zip = Resolve-Path ./build/depth-runtime/QianxunDepth-v1-windows-amd64-cpu.zip
           $unpacked = Join-Path $env:RUNNER_TEMP "beeftv-depth-中文 path"
           Expand-Archive -LiteralPath $zip -DestinationPath $unpacked
           $env:PYTHONPATH = (Resolve-Path ./tools/depth-capture).Path

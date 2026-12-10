@@ -203,7 +203,7 @@ func cmdPrintLdflags(args []string, stdout, stderr io.Writer) error {
 }
 
 func formatLdflags(feedURL, publicKey string) string {
-	return fmt.Sprintf("-X %s.FeedURL=%s -X %s.PublicKey=%s", updaterImportPath, feedURL, updaterImportPath, publicKey)
+	return fmt.Sprintf("-X %s.FeedURL=%s -X %s.PublicKey=%s -X infinite-canvas/backend/internal/app.depthWindowsManifestPublicKeyBase64=%s", updaterImportPath, feedURL, updaterImportPath, publicKey, publicKey)
 }
 
 func verifyEnvelopeFile(path string, public ed25519.PublicKey) (payload, error) {

@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import sys
 
-BASE = "https://github.com/glanderness/BeefTV/releases/download/depth-runtime-v2/"
+BASE = "https://github.com/smkicat/qianxun-juhe/releases/download/depth-runtime-v1/"
+MIRROR = "https://video-b.qianxunjuhe.com/software/qianxun-juhe/components/depth-v1/"
 
 
 def verify_file(root, entry):
@@ -18,13 +19,16 @@ def verify_file(root, entry):
         digest = hashlib.file_digest(source, "sha256").hexdigest()
     if digest != entry["sha256"]:
         raise ValueError("artifact hash mismatch")
-    return {"urls": [BASE + name], "size": entry["size"], "sha256": digest}
+    # Keep multi-GiB CUDA parts on Releases so the video node stays within its
+    # existing 5 GiB software capacity. CPU and shared weights have a local mirror.
+    urls = [BASE + name] if "-cuda.zip" in name else [MIRROR + name, BASE + name]
+    return {"urls": urls, "size": entry["size"], "sha256": digest}
 
 
 def prepare(root):
     runtimes = {}
     for variant in ("cpu", "cuda"):
-        name = f"beeftv-depth-runtime-v1-windows-amd64-{variant}.zip"
+        name = f"QianxunDepth-v1-windows-amd64-{variant}.zip"
         meta = json.loads((root / (name + ".json")).read_text(encoding="utf-8-sig"))
         if meta["name"] != name or not 0 < meta["files"] <= 50000 or not 0 < meta["expandedSize"] <= 12 << 30:
             raise ValueError("invalid runtime metadata")
@@ -46,7 +50,7 @@ def prepare(root):
         artifact.update(files=meta["files"], expandedSize=meta["expandedSize"])
         runtimes[f"windows-amd64/{variant}"] = artifact
     return {"version": 2, "runtimes": runtimes, "model": {
-        "urls": ["https://github.com/glanderness/BeefTV/releases/download/v1.5.5/video_depth_anything_vits.pth"],
+        "urls": [MIRROR + "video_depth_anything_vits.pth", BASE + "video_depth_anything_vits.pth"],
         "size": 116440756,
         "sha256": "13379300b739e659f076a59d52e9801bd8d38c541a7e71f73bbca4dcfb013609",
     }}

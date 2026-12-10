@@ -35,10 +35,14 @@ func TestComponentManifestMirrorsRespectExplicitOverride(t *testing.T) {
 				continue
 			}
 			name := "depth-runtime-manifest.json"
+			primary := componentCOSBase
+			mirrors := []string{componentR2Base + name, componentGHBase + name}
 			if platform == "windows-amd64" {
 				name = "depth-runtime-manifest.v2.json"
+				primary = windowsComponentBase
+				mirrors = []string{windowsComponentFallback + name}
 			}
-			if options.ManifestURL != componentCOSBase+name || !reflect.DeepEqual(options.ManifestMirrors, []string{componentR2Base + name, componentGHBase + name}) {
+			if options.ManifestURL != primary+name || !reflect.DeepEqual(options.ManifestMirrors, mirrors) {
 				t.Fatalf("default sources: %+v", options)
 			}
 		}

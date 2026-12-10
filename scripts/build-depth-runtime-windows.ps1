@@ -23,6 +23,12 @@ foreach ($binary in @("ffmpeg.exe", "ffprobe.exe")) {
 $commit = "4f5ae23172ba60fd7bc11ef671cca678842c7072"
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $scratch = Join-Path ([System.IO.Path]::GetTempPath()) ("beeftv-depth-build-" + [guid]::NewGuid().ToString("N"))
+$scratch = [IO.Path]::GetFullPath($scratch)
+$scratchParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+if (-not $scratch.StartsWith($scratchParent, [StringComparison]::OrdinalIgnoreCase) -or
+    -not ([IO.Path]::GetFileName($scratch) -match '^beeftv-depth-build-[a-f0-9]{32}$')) {
+    throw 'Invalid runtime scratch directory'
+}
 $runtime = Join-Path $scratch "runtime"
 $destination = (New-Item -ItemType Directory -Path $OutputDir -Force).FullName
 New-Item -ItemType Directory -Path $runtime -Force | Out-Null
@@ -43,7 +49,9 @@ try {
         "imageio==2.37.0", "imageio-ffmpeg==0.6.0", "easydict==1.13",
         "einops==0.8.1", "tqdm==4.67.1"
     )
-    & uv pip install --python $python --target $sitePackages --torch-backend=$backend @packages
+    # Use the source-only imageio-ffmpeg package: the verified project FFmpeg
+    # below owns encoding and its corresponding source is released separately.
+    & uv pip install --python $python --target $sitePackages --torch-backend=$backend --no-binary=imageio-ffmpeg @packages
     if ($LASTEXITCODE -ne 0) { throw "$Variant 依赖安装失败" }
 
     $workerDir = Join-Path $runtime "worker"
@@ -54,6 +62,21 @@ try {
     foreach ($binary in @("ffmpeg.exe", "ffprobe.exe")) {
         Copy-Item -LiteralPath (Join-Path $ffmpegSource $binary) -Destination $bin
     }
+    foreach ($entry in Get-ChildItem -LiteralPath $ffmpegSource) {
+        if ($entry.Name -notin @('ffmpeg.exe', 'ffprobe.exe')) {
+            Copy-Item -LiteralPath $entry.FullName -Destination $bin -Recurse
+        }
+    }
+    $mediaManifest = Get-Content -LiteralPath (Join-Path $repoRoot 'release\media-runtime.json') -Raw | ConvertFrom-Json
+    foreach ($binary in @('ffmpeg.exe', 'ffprobe.exe')) {
+        $expectedHash = $mediaManifest.artifacts.'windows-amd64'.files.$binary
+        if ((Get-FileHash -LiteralPath (Join-Path $bin $binary) -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedHash) {
+            throw 'Depth runtime must use the source-complete project media component'
+        }
+    }
+    $mediaManifest.source | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $runtime 'MEDIA_SOURCE.json') -Encoding UTF8
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'THIRD_PARTY_NOTICES.md') -Destination $runtime
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination (Join-Path $runtime 'LICENSE-Qianxun')
 
     $sourceRepo = Join-Path $scratch "vda-source"
     & git clone --filter=blob:none --no-checkout https://github.com/DepthAnything/Video-Depth-Anything.git $sourceRepo
@@ -79,7 +102,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "运行包搬移自检失败" }
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $name = "beeftv-depth-runtime-v1-windows-amd64-$Variant.zip"
+    $name = "QianxunDepth-v1-windows-amd64-$Variant.zip"
     $archivePath = Join-Path $destination $name
     if (Test-Path -LiteralPath $archivePath) { throw "目标运行包已存在，拒绝覆盖: $archivePath" }
     [System.IO.Compression.ZipFile]::CreateFromDirectory($relocated, $archivePath)
@@ -134,5 +157,8 @@ try {
     $artifact | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $destination "$name.json") -Encoding UTF8
     Write-Output $artifact
 } finally {
+    if ([IO.Path]::GetFullPath($scratch) -ne $scratch -or -not $scratch.StartsWith($scratchParent, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Refusing cleanup outside the verified runtime scratch directory'
+    }
     if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
 }

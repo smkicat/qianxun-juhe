@@ -1,0 +1,147 @@
+name: Build and publish Qianxun depth components
+
+on:
+  push:
+    tags: ['depth-build/v1', 'depth-publish/v1']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qianxun-depth-components
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'smkicat/qianxun-juhe' && startsWith(github.ref_name, 'depth-build/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Open an immutable component draft from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          if gh release view depth-runtime-v1 >/dev/null 2>&1; then
+            echo 'Choose a new version; optional component releases are immutable.' >&2
+            exit 1
+          fi
+          printf '%s\n' '千寻聚合 Windows 可选深度捕捉运行包，独立于桌面安装包。CPU/CUDA 均按需安装，Small 模型在本机处理视频。签名清单须经维护者验收后补充，未签名包不会被客户端安装。CUDA 的实际硬件验收另行记录。保留 Python、PyTorch、Video Depth Anything 和媒体库各自许可及对应源码说明。' > "$RUNNER_TEMP/notes.txt"
+          gh release create depth-runtime-v1 --target "$GITHUB_SHA" --draft --title '千寻聚合深度捕捉组件 v1' --notes-file "$RUNNER_TEMP/notes.txt"
+
+  native:
+    needs: prepare
+    runs-on: windows-2022
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [cpu, cuda]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4
+      - name: Test Windows installer, trust and worker contracts
+        working-directory: backend
+        run: go test ./cmd/update-release ./internal/depthruntime ./internal/depthcapture
+      - name: Fetch the source-complete project media build
+        shell: pwsh
+        run: |
+          $metadata = Get-Content release/media-runtime.json -Raw | ConvertFrom-Json
+          $artifact = $metadata.artifacts.'windows-amd64'
+          $zip = Join-Path $env:RUNNER_TEMP 'media.zip'
+          Invoke-WebRequest -Uri $artifact.urls[0] -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $artifact.sha256) { throw 'Media archive checksum mismatch' }
+          $destination = Join-Path $env:RUNNER_TEMP 'project-media'
+          Expand-Archive -LiteralPath $zip -DestinationPath $destination
+          "DEPTH_FFMPEG_DIR=$destination" >> $env:GITHUB_ENV
+      - name: Build and relocate the optional runtime
+        shell: pwsh
+        run: ./scripts/build-depth-runtime-windows.ps1 -Variant ${{ matrix.variant }} -FFmpegDir $env:DEPTH_FFMPEG_DIR -OutputDir ./build/depth-runtime
+      - name: Exercise the CPU model on real Windows
+        if: matrix.variant == 'cpu'
+        shell: pwsh
+        run: |
+          $modelRoot = Join-Path $env:RUNNER_TEMP 'depth-model'
+          New-Item -ItemType Directory -Path "$modelRoot/checkpoints" -Force | Out-Null
+          $model = "$modelRoot/checkpoints/video_depth_anything_vits.pth"
+          Invoke-WebRequest -Uri 'https://huggingface.co/depth-anything/Video-Depth-Anything-Small/resolve/main/video_depth_anything_vits.pth' -OutFile $model
+          if ((Get-FileHash $model -Algorithm SHA256).Hash.ToLowerInvariant() -ne '13379300b739e659f076a59d52e9801bd8d38c541a7e71f73bbca4dcfb013609') { throw 'Model checksum mismatch' }
+          $runtime = Join-Path $env:RUNNER_TEMP 'depth-中文 path'
+          Expand-Archive -LiteralPath ./build/depth-runtime/QianxunDepth-v1-windows-amd64-cpu.zip -DestinationPath $runtime
+          ./scripts/test-depth-runtime-windows.ps1 -Variant cpu -RuntimeRoot $runtime -ModelRuntime $modelRoot
+      - name: Upload directly to Releases without Actions artifact storage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $release = gh release view depth-runtime-v1 --json isDraft,targetCommitish | ConvertFrom-Json
+          if (-not $release.isDraft -or $release.targetCommitish -ne $env:GITHUB_SHA) { throw 'Release identity changed' }
+          gh release upload depth-runtime-v1 ./build/depth-runtime/*
+          if ($LASTEXITCODE -ne 0) { throw 'Component upload failed' }
+
+  expose:
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify every byte and publish components awaiting local signing
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/depth"
+          gh release download depth-runtime-v1 --dir "$RUNNER_TEMP/depth"
+          python3 -m unittest discover -s scripts -p test_prepare_depth_manifest.py
+          python3 scripts/prepare-depth-manifest.py "$RUNNER_TEMP/depth" "$RUNNER_TEMP/depth-runtime-payload.json"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/video_depth_anything_vits.pth" 'https://huggingface.co/depth-anything/Video-Depth-Anything-Small/resolve/main/video_depth_anything_vits.pth'
+          echo "13379300b739e659f076a59d52e9801bd8d38c541a7e71f73bbca4dcfb013609  $RUNNER_TEMP/video_depth_anything_vits.pth" | sha256sum -c -
+          git archive --format=tar.gz --output="$RUNNER_TEMP/QianxunDepth-v1-source.tar.gz" HEAD
+          gh release upload depth-runtime-v1 "$RUNNER_TEMP/depth-runtime-payload.json" "$RUNNER_TEMP/video_depth_anything_vits.pth" "$RUNNER_TEMP/QianxunDepth-v1-source.tar.gz"
+          gh release edit depth-runtime-v1 --draft=false --prerelease --latest=false
+
+  seal:
+    if: github.repository == 'smkicat/qianxun-juhe' && startsWith(github.ref_name, 'depth-publish/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - name: Verify the locally signed manifest against the built payload
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          gh release download depth-runtime-v1 --pattern depth-runtime-payload.json --dir "$RUNNER_TEMP"
+          python3 - <<'PY'
+          import base64, json, os, pathlib
+          signed = json.loads(pathlib.Path('release/depth-runtime-manifest.v2.json').read_text())
+          built = json.loads((pathlib.Path(os.environ['RUNNER_TEMP']) / 'depth-runtime-payload.json').read_text())
+          assert json.loads(base64.b64decode(signed['payload'], validate=True)) == built
+          PY
+          (cd backend && go run ./cmd/update-release verify-depth --input ../release/depth-runtime-manifest.v2.json --public-key ../release/updater-public-key.txt)
+          gh release upload depth-runtime-v1 release/depth-runtime-manifest.v2.json
+          gh release edit depth-runtime-v1 --notes '千寻聚合 Windows 深度捕捉组件 v1。组件清单已由千寻聚合发布密钥签名，客户端校验签名与每个文件的 SHA-256 后按需安装。CPU 和 CUDA 安装及真实硬件处理验收见对应桌面版本说明。可选组件不改变桌面最新版入口。'

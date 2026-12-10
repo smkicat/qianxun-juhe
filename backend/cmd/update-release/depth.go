@@ -15,10 +15,12 @@ func cmdDepthManifest(command string, args []string, stdout, stderr io.Writer) e
 	fs := newFlagSet(command, stderr)
 	input := fs.String("input", "", "manifest path")
 	output := fs.String("output", "", "signed manifest output (sign-depth only)")
+	privatePath := fs.String("private-key", "", "path to the base64 private key file (sign-depth only)")
+	publicPath := fs.String("public-key", "", "path to the base64 public key file")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	public, err := loadPublicKey("", "")
+	public, err := loadPublicKey(*publicPath, "")
 	if err != nil {
 		return err
 	}
@@ -27,7 +29,7 @@ func cmdDepthManifest(command string, args []string, stdout, stderr io.Writer) e
 		return err
 	}
 	if command == "sign-depth" {
-		private, err := loadPrivateKey("")
+		private, err := loadPrivateKey(*privatePath)
 		if err != nil {
 			return err
 		}

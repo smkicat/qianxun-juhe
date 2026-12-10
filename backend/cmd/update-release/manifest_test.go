@@ -195,6 +195,9 @@ func TestPrintLdflags(t *testing.T) {
 	if !strings.Contains(got, "infinite-canvas/backend/internal/desktopupdate.PublicKey="+public) {
 		t.Fatalf("missing public key ldflag: %s", got)
 	}
+	if !strings.Contains(got, "infinite-canvas/backend/internal/app.depthWindowsManifestPublicKeyBase64="+public) {
+		t.Fatalf("desktop build omitted the optional depth component trust key: %s", got)
+	}
 	t.Setenv(publicKeyEnv, public)
 	t.Setenv("QIANXUNTV_UPDATER_FEED_URL", "https://example.com/desktop-update.json")
 	stdout.Reset()
