@@ -12,6 +12,50 @@ import (
 )
 
 func RegisterBeefAPIConnectionRoutes(r *gin.RouterGroup, svc *app.Service) {
+	r.GET("/beefapi/account", func(c *gin.Context) {
+		if _, err := workspaceForLocalRequest(c, svc); err != nil {
+			fail(c, http.StatusUnauthorized, err)
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		if !enforceRateLimit(c, "beefapi-account", 30, time.Minute) {
+			return
+		}
+		connection, err := requestBeefAPI(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		account, err := connection.AccountOverview(c.Request.Context())
+		if err != nil {
+			failService(c, app.BadAuthRequest(err.Error()))
+			return
+		}
+		ok(c, account)
+	})
+	r.POST("/beefapi/connection/open-account", func(c *gin.Context) {
+		if _, err := workspaceForLocalRequest(c, svc); err != nil {
+			fail(c, http.StatusUnauthorized, err)
+			return
+		}
+		var input struct {
+			Page string `json:"page"`
+		}
+		if err := c.ShouldBindJSON(&input); err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+		connection, err := requestBeefAPI(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		if err := connection.OpenAccountPage(input.Page); err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+		ok(c, gin.H{"opened": true})
+	})
 	r.POST("/beefapi/connection/models", func(c *gin.Context) {
 		if _, err := workspaceForLocalRequest(c, svc); err != nil {
 			fail(c, http.StatusUnauthorized, err)

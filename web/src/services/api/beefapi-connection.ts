@@ -56,6 +56,21 @@ export function openBeefAPIWallet(signal?: AbortSignal) {
     return http.post<{ opened: boolean }>("/beefapi/connection/open-wallet", {}, { signal });
 }
 
+export type QianxunAccountOverview = {
+    account: BeefAPIAccount;
+    wallet: { enabled: boolean; available_cash: string; frozen_cash: string; voucher: string; frozen_voucher: string };
+};
+
+export type QianxunAccountPage = "wallet" | "usage" | "tasks" | "transactions";
+
+export function getQianxunAccountOverview(signal?: AbortSignal) {
+    return http.get<QianxunAccountOverview>("/beefapi/account", { signal });
+}
+
+export function openQianxunAccountPage(page: QianxunAccountPage) {
+    return http.post<{ opened: boolean }>("/beefapi/connection/open-account", { page });
+}
+
 export function beefAPIConnectionLabel(summary: BeefAPIConnectionSummary | null | undefined) {
     const state = summary?.state || "disconnected";
     switch (state) {

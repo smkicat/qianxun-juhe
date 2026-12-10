@@ -3,6 +3,8 @@ import { Bug, Pencil, Plus, RefreshCw, Trash2, Workflow } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { ModelEditorModal } from "@/components/model-editor-modal";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { QianxunAccountOverview } from "@/components/layout/qianxun-account-overview";
 import { ChannelHeadersEditor, validateChannelHeaders } from "@/components/channel-headers-editor";
 import { WorkspaceState } from "@/components/layout/workspace-state";
 import { PageHeader } from "@/components/layout/workspace-page";
@@ -35,6 +37,8 @@ type ChannelSettingsPaneProps = {
 };
 
 export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, onOpenModels, onOpenRunningHub }: ChannelSettingsPaneProps) {
+    const queryClient = useQueryClient();
+    const connectionQuery = useQuery({ queryKey: ["qianxun-connection"], queryFn: ({ signal }) => getBeefAPIConnection(signal), refetchInterval: 15_000, retry: false });
     const { message } = App.useApp();
     const config = useConfigStore((state) => state.config);
     const replaceConfig = useConfigStore((state) => state.replaceConfig);
@@ -59,6 +63,7 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
     };
 
     const applyBeefConnection = async (summary: BeefAPIConnectionSummary, previousState = beefConnection?.state) => {
+        queryClient.setQueryData(["qianxun-connection"], summary);
         setBeefConnection(summary);
         const retry = catalogSync.current?.state === summary.state ? catalogSync.current : null;
         if (appliedConnectionState.current === summary.state && !retry) return;
@@ -86,16 +91,8 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
     };
 
     useEffect(() => {
-        let cancelled = false;
-        void getBeefAPIConnection()
-            .then((summary) => {
-                if (!cancelled) void applyBeefConnection(summary, undefined);
-            })
-            .catch(() => undefined);
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+        if (connectionQuery.data) void applyBeefConnection(connectionQuery.data);
+    }, [connectionQuery.data]);
 
     useEffect(() => {
         if (beefConnection?.state !== "pending" && beefConnection?.state !== "connecting") return;
@@ -109,11 +106,15 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
     }, [beefConnection?.state]);
 
     const runBeefAction = async (action: () => Promise<BeefAPIConnectionSummary>, fallback: string) => {
+        await queryClient.cancelQueries({ queryKey: ["qianxun-account"] });
+        queryClient.removeQueries({ queryKey: ["qianxun-account"] });
+        queryClient.setQueryData(["qianxun-connection"], { state: "connecting", hasCredential: false });
         setBeefBusy(true);
         const previousConnection = beefConnection;
         const previousState = beefConnection?.state;
         try {
             const summary = await action();
+            queryClient.setQueryData(["qianxun-connection"], summary);
             await applyBeefConnection(summary, previousState);
         } catch (error) {
             try {
@@ -124,6 +125,7 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
             message.error(error instanceof Error ? error.message : fallback);
         } finally {
             setBeefBusy(false);
+            void queryClient.invalidateQueries({ queryKey: ["qianxun-connection"] });
         }
     };
     const beginBeefConnection = () => {
@@ -342,6 +344,7 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
                 )}
             />
             {accountOnly ? <p className="mb-6 text-sm leading-6 text-foreground/70">登录后会持续保持登录。修改密码、退出登录或撤销授权后，需要重新登录。退出不会删除本机项目，仍可编辑和导出。</p> : null}
+            {accountOnly ? <QianxunAccountOverview /> : null}
             {!accountOnly && onOpenRunningHub ? (
                 <section className="settings-section mb-3">
                     <div className="mb-3">

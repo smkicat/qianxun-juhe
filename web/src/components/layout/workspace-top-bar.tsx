@@ -2,6 +2,7 @@ import { PanelLeftClose, PanelLeftOpen, Settings2 } from "lucide-react";
 import { Link, useLocation } from "react-router";
 
 import { WorkspaceTopBarExtensionSlot } from "@/components/layout/workspace-top-bar-extension";
+import { QianxunAccountOverview } from "./qianxun-account-overview";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 
 const PAGE_TITLES: Record<string, string> = {
@@ -29,6 +30,7 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
             </nav> : <span className="app-workspace-topbar-spacer" />}
             <WorkspaceTopBarExtensionSlot />
             <div className="app-workspace-topbar-actions">
+                <QianxunAccountOverview compact />
                 <Link to="/settings?section=channels" className="app-workspace-topbar-utility"><Settings2 /><span>模型配置</span></Link>
             </div>
         </header>

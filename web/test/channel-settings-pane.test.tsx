@@ -1,12 +1,15 @@
 import { expect, test } from "bun:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 import { BeefAPIConnectionActions, ChannelSettingsPane, mergeManagedBeefAPICatalog, modelConfigChannelPresentation, modelConfigChannelStatusLabel, shouldRefreshBeefAPICatalog, withChannels } from "../src/pages/settings/channel-settings-pane";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createModelChannel, defaultConfig } from "../src/stores/use-config-store";
 
 test("model settings expose third-party setup while account settings retain their account focus", () => {
-    const channels = renderToStaticMarkup(<ChannelSettingsPane />);
+    const client = new QueryClient();
+    const channels = renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter><ChannelSettingsPane /></MemoryRouter></QueryClientProvider>);
     expect(channels).toContain("添加模型服务");
-    const account = renderToStaticMarkup(<ChannelSettingsPane accountOnly />);
+    const account = renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter><ChannelSettingsPane accountOnly /></MemoryRouter></QueryClientProvider>);
     expect(account).toContain("账号与登录");
     expect(account).not.toContain("添加模型服务");
 });

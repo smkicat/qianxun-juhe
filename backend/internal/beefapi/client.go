@@ -2,6 +2,7 @@ package beefapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,13 +33,14 @@ type tokenRequest struct {
 }
 
 type tokenSuccess struct {
-	APIKey  string  `json:"api_key"`
-	BaseURL string  `json:"base_url"`
-	Market  string  `json:"market"`
-	Group   string  `json:"group"`
-	KeyName string  `json:"key_name"`
-	TokenID wireID  `json:"token_id"`
-	Account Account `json:"account"`
+	APIKey           string  `json:"api_key"`
+	DeviceCredential string  `json:"device_credential"`
+	BaseURL          string  `json:"base_url"`
+	Market           string  `json:"market"`
+	Group            string  `json:"group"`
+	KeyName          string  `json:"key_name"`
+	TokenID          wireID  `json:"token_id"`
+	Account          Account `json:"account"`
 }
 
 type completeRequest struct {
@@ -53,10 +55,11 @@ type oauthError struct {
 }
 
 type connectionView struct {
-	Market  string  `json:"market"`
-	Account Account `json:"account"`
-	TokenID wireID  `json:"token_id"`
-	KeyName string  `json:"key_name"`
+	Market  string          `json:"market"`
+	Account Account         `json:"account"`
+	TokenID wireID          `json:"token_id"`
+	KeyName string          `json:"key_name"`
+	Wallet  *WalletOverview `json:"wallet,omitempty"`
 }
 
 type modelsPayload struct {
@@ -153,6 +156,12 @@ func (s *Service) pollToken(deviceCode string) (tokenSuccess, string, error) {
 		if err := json.Unmarshal(raw, &result); err != nil {
 			return tokenSuccess{}, "", fmt.Errorf("企业授权响应无效")
 		}
+		if result.DeviceCredential != "" {
+			if result.APIKey != "" && result.APIKey != result.DeviceCredential {
+				return tokenSuccess{}, "", fmt.Errorf("设备授权响应不一致")
+			}
+			result.APIKey = result.DeviceCredential
+		}
 		return result, "", nil
 	}
 	code := parseOAuthError(raw)
@@ -221,7 +230,15 @@ func (s *Service) cancelRemote(deviceCode string) error {
 }
 
 func (s *Service) remoteConnection(apiKey string) (connectionView, int, error) {
-	request, err := http.NewRequestWithContext(s.lifecycle, http.MethodGet, TokenBaseURL(s.Origin())+"/qianxuntv/connection", nil)
+	return s.readRemoteConnection(s.lifecycle, apiKey, false)
+}
+
+func (s *Service) readRemoteConnection(ctx context.Context, apiKey string, includeWallet bool) (connectionView, int, error) {
+	endpoint := TokenBaseURL(s.Origin()) + "/qianxuntv/connection"
+	if includeWallet {
+		endpoint += "?include_wallet=true"
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return connectionView{}, 0, err
 	}
