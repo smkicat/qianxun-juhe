@@ -178,3 +178,14 @@ Windows 签名与 macOS 签名/公证尚未具备；当前安装包属于未签�
 - 发现历史测试仍依赖原品牌、原内置域名及旧 CLI 文件名；仅修正测试数据和 SQLite 夹具连接释放。5 个后端包定向回归通过；原生 Windows 本地资源与 Creation 回归通过，30 项模型目录回归通过。保留旧第三方来源的协议与下载兼容断言，未放宽凭据接受源或修改生产认证、数据库结构。
 - 镜像激活脚本验证错误签名、平台重放、文件损坏在切换前被拒绝；合法三平台激活及旧清单保留、重复覆盖拒绝通过。容量与保留边界验证通过。运行时私钥保留本机，不写入源仓库、安装包、服务器或 Actions。
 - 云端 Windows 与 Intel macOS 已完成；Apple 芯片 runner 首次因 GitHub 容量限制未分配成功，已仅重试未完成平台。正式客户端更新与官网实际安装包入口继续按同一份产物验收，不提前填写为通过。
+
+## v0.2.4 登录链接与搜索主题验收
+
+- 运行时源码提交 `d4c31e8ec44d29c344ffd3576c6af8a88f1d9d33`。浏览器自动打开授权页保留；等待授权时支持复制登录链接及手动选择链接。复用共享复制组件，只有系统剪贴板写入成功才提示成功；失败时提示手动复制。
+- 在独立本地工作区中实际发起授权，确认浏览器自动打开官网授权页；点击“复制登录链接”后，通过原生输入框的 Ctrl+V 验证内容与当前授权链接一致。取消后链接和复制按钮消失。没有确认新增授权，没有提交付费模型请求，也没有把真实授权码或链接保存到验收文件。
+- 项目库与资产库共用的搜索框去掉固定黑色背景，改用现有主题变量。原生 Windows 界面已核对两页浅色输入框为浅灰色、文字可读；资产页切换深色后背景、文字和清除图标可读，验收后恢复浅色。
+- `bun test test/channel-settings-pane.test.tsx test/use-copy-text.test.tsx test/beefapi-connection.test.ts test/canvas-theme-isolation.test.ts test/create-sidebar-theme.test.ts`：17 项通过，89 个断言；`bun run typecheck`、受影响 TypeScript 文件 ESLint、`git diff --check` 通过。
+- 定向后端 `go test ./internal/beefapi` 及 `go test ./internal/handler -run '^TestBeefAPIConnectionRoutesRequireWorkspaceAndHideSecrets$' -count=1` 通过。较大 Windows handler 测试集因既有测试夹具未释放 SQLite 文件导致 TempDir 清理失败；本次没有修改生产 Go 代码。云端同源码 Quality 检查（运行 `48586666243`）及 Director E2E（`48586666186`）通过。
+- `scripts/build-qianxun-windows.cmd` 本机完整构建通过。安装器 120038801 字节，SHA-256 `879c1b0ed7a9f263adc10154b96662a9207d7d5a051e9402af9d2e2057277fce`；更新 ZIP 177409794 字节，SHA-256 `f446a8f508e265f403313503518b4866c90e4fdbf606dba043c0d3d0bfed39b7`。这些是本机构建校验值，不等同于云端发布附件。
+- 从本机 v0.2.3 静默升级，安装器退出码 0。安装后的主程序与本机构建主程序 SHA-256 均为 `376b36093c4eb433c14a18cdfc0a8f12d6f6de8b6e6813f9038e292d1130486e`。原生安装版显示 v0.2.4、原验收账号保持登录、四个本地项目保留；仅有一个安装版客户端进程。
+- 本轮仅调整客户端授权链接呈现与复制，不更改授权协议、服务端校验、权限或有效期。参考 OWASP Authentication、Session Management 与 OAuth2 Device Authorization Grant 指南；不声称完成整份 ASVS 审计。macOS 与公开更新发布状态以发布工作流及独立发布凭据为准，不将本机升级记录等同于三平台公开分发完成。
