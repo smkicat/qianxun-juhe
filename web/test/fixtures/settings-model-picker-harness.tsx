@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App, Button, ConfigProvider } from "antd";
 import { getAntThemeConfig } from "@/lib/app-theme";
 import { applySkinTheme, DEFAULT_CLASSIC_SKIN } from "@/lib/skin-themes";
@@ -65,4 +66,4 @@ function Harness() {
         </main>
     </App></ConfigProvider>;
 }
-void hydrateModelConfig().then(() => createRoot(document.getElementById("root")!).render(<Harness />));
+void hydrateModelConfig().then(() => createRoot(document.getElementById("root")!).render(<QueryClientProvider client={new QueryClient()}><Harness /></QueryClientProvider>));

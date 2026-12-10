@@ -50,7 +50,7 @@ export function QianxunAccountOverview(props: { compact?: boolean }) {
         <nav className="mt-4 grid grid-cols-2 gap-2" aria-label="账户记录">
             {accountPages.map(item => <Button key={item.page} className="!h-auto !min-h-8 !whitespace-normal" onClick={() => { void openQianxunAccountPage(item.page).catch(error => message.error(error instanceof Error ? error.message : "无法打开账户页面")); }}>{item.label}<ArrowUpRight className="size-3.5 shrink-0" /></Button>)}
         </nav>
-        <p className="mt-3 mb-0 text-xs leading-5 text-foreground/55">记录在浏览器打开，请登录对应的千寻账号。第三方渠道的用量与费用请到其平台查看。</p>
+        <p className="mt-3 mb-0 text-xs leading-5 text-foreground/70">记录在浏览器打开，请登录对应的千寻账号。第三方渠道的用量与费用请到其平台查看。</p>
     </section>;
     if (!props.compact) return <div className="settings-section mb-4 p-4">{content}</div>;
     return <Popover trigger="click" placement="bottomRight" content={<div className="w-80 max-w-[calc(100vw-3rem)]">{content}</div>}>

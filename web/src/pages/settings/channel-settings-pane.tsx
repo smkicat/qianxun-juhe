@@ -91,7 +91,9 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
     };
 
     useEffect(() => {
-        if (connectionQuery.data) void applyBeefConnection(connectionQuery.data);
+        if (!connectionQuery.data) return;
+        if (connectionQuery.data.state !== appliedConnectionState.current) void applyBeefConnection(connectionQuery.data);
+        else setBeefConnection(connectionQuery.data);
     }, [connectionQuery.data]);
 
     useEffect(() => {
@@ -106,9 +108,12 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
     }, [beefConnection?.state]);
 
     const runBeefAction = async (action: () => Promise<BeefAPIConnectionSummary>, fallback: string) => {
-        await queryClient.cancelQueries({ queryKey: ["qianxun-account"] });
-        queryClient.removeQueries({ queryKey: ["qianxun-account"] });
-        queryClient.setQueryData(["qianxun-connection"], { state: "connecting", hasCredential: false });
+        if (action !== getBeefAPIConnection) {
+            catalogSync.current = null;
+            await queryClient.cancelQueries({ queryKey: ["qianxun-account"] });
+            queryClient.removeQueries({ queryKey: ["qianxun-account"] });
+            queryClient.setQueryData(["qianxun-connection"], { state: "connecting", hasCredential: false });
+        }
         setBeefBusy(true);
         const previousConnection = beefConnection;
         const previousState = beefConnection?.state;
