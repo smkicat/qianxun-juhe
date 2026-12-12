@@ -34,7 +34,7 @@ export function verifyRuntime(runtime, target) {
   return node;
 }
 
-export function packageAgentHost({ runtime, target, destination, source = path.join(root, 'agent-host') }) {
+export function packageAgentHost({ runtime, target, destination, source = path.join(root, 'agent-host'), mygo = false }) {
   const node = verifyRuntime(runtime, target);
   if (!destination) throw new Error('agent-host destination is required');
   for (const name of sourceFiles) {
@@ -63,7 +63,8 @@ export function packageAgentHost({ runtime, target, destination, source = path.j
     const dependencyReports = [
       collectNpmNotices(stage, path.join(notices, 'agent-host'), overrides),
       collectNpmNotices(path.join(root, 'web'), path.join(notices, 'frontend'), overrides),
-      collectGoNotices(path.join(root, 'backend'), path.join(notices, 'go')),
+      mygo ? collectGoNotices(path.join(root, 'backend/cmd/desktoplab'), path.join(notices, 'go'), ['.'])
+        : collectGoNotices(path.join(root, 'backend'), path.join(notices, 'go')),
     ];
     if (dependencyReports.some(report => report.missing.length)) {
       throw new Error(`Missing dependency license notices: ${JSON.stringify(dependencyReports.flatMap(report => report.missing))}`);
@@ -88,7 +89,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (!process.versions.bun) throw new Error('Run this packaging helper with Bun');
     const [target, destination] = process.argv.slice(2);
     if (destination === '--verify-runtime') verifyRuntime(process.env.BEEFTV_NODE_RUNTIME, target);
-    else packageAgentHost({ runtime: process.env.BEEFTV_NODE_RUNTIME, target, destination });
+    else packageAgentHost({ runtime: process.env.BEEFTV_NODE_RUNTIME, target, destination, mygo: process.argv.includes('--mygo') });
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

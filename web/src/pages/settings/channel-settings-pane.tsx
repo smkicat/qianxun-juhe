@@ -1,10 +1,10 @@
 import { Alert, App, Button, Form, Input, Popconfirm, Segmented, Select } from "antd";
-import { Bug, Copy, Pencil, Plus, RefreshCw, Trash2, Workflow } from "lucide-react";
+import { Bug, Copy, LoaderCircle, Pencil, Plus, RefreshCw, Trash2, Workflow } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { ModelEditorModal } from "@/components/model-editor-modal";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { QianxunAccountOverview } from "@/components/layout/qianxun-account-overview";
+import { useQueryClient } from "@tanstack/react-query";
+import { QianxunAccountOverview, useQianxunConnection } from "@/components/layout/qianxun-account-overview";
 import { ChannelHeadersEditor, validateChannelHeaders } from "@/components/channel-headers-editor";
 import { WorkspaceState } from "@/components/layout/workspace-state";
 import { PageHeader } from "@/components/layout/workspace-page";
@@ -25,7 +25,7 @@ import { getLocalModelConfig } from "@/services/api/workspace";
 import { commitModelConfig, flushModelConfig, getModelConfigPersistenceState, subscribeModelConfigPersistence, type ModelConfigPersistenceState } from "@/services/model-config-repository";
 import { createChannelCatalogRequests } from "@/services/channel-catalog-requests";
 import { getTransportFailureKind } from "@/services/api/request";
-import { beefAPIConnectionLabel, cancelBeefAPIConnection, disconnectBeefAPIConnection, getBeefAPIConnection, openBeefAPIWallet, startBeefAPIConnection, type BeefAPIConnectionSummary } from "@/services/api/beefapi-connection";
+import { beefAPIConnectionLabel, cancelBeefAPIConnection, disconnectBeefAPIConnection, getBeefAPIConnection, loginProgressLabel, openBeefAPIWallet, startBeefAPIConnection, type BeefAPIConnectionSummary } from "@/services/api/beefapi-connection";
 import { recordChannelDelete, recordChannelDeleteConfirmOpen } from "./model-settings-diagnostics";
 import { useCopyText } from "@/hooks/use-copy-text";
 
@@ -39,7 +39,7 @@ type ChannelSettingsPaneProps = {
 
 export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, onOpenModels, onOpenRunningHub }: ChannelSettingsPaneProps) {
     const queryClient = useQueryClient();
-    const connectionQuery = useQuery({ queryKey: ["qianxun-connection"], queryFn: ({ signal }) => getBeefAPIConnection(signal), refetchInterval: 15_000, retry: false });
+    const connectionQuery = useQianxunConnection();
     const { message } = App.useApp();
     const config = useConfigStore((state) => state.config);
     const replaceConfig = useConfigStore((state) => state.replaceConfig);
@@ -97,36 +97,30 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
         else setBeefConnection(connectionQuery.data);
     }, [connectionQuery.data]);
 
-    useEffect(() => {
-        if (beefConnection?.state !== "pending" && beefConnection?.state !== "connecting") return;
-        let active = true;
-        const timer = window.setInterval(() => {
-            void getBeefAPIConnection()
-                .then((summary) => { if (active) void applyBeefConnection(summary, beefConnection?.state); })
-                .catch(() => undefined);
-        }, 2000);
-        return () => { active = false; window.clearInterval(timer); };
-    }, [beefConnection?.state]);
-
     const runBeefAction = async (action: () => Promise<BeefAPIConnectionSummary>, fallback: string) => {
-        if (action !== getBeefAPIConnection) {
-            catalogSync.current = null;
-            await queryClient.cancelQueries({ queryKey: ["qianxun-account"] });
-            queryClient.removeQueries({ queryKey: ["qianxun-account"] });
-            queryClient.setQueryData(["qianxun-connection"], { state: "connecting", hasCredential: false });
-        }
         setBeefBusy(true);
         const previousConnection = beefConnection;
         const previousState = beefConnection?.state;
         try {
+            if (action !== getBeefAPIConnection) {
+                catalogSync.current = null;
+                const starting = action === beginBeefConnection || action === retryBeefConnection;
+                const next = { state: starting ? "connecting" : "disconnected", hasCredential: false } as const;
+                if (starting) setBeefConnection(next);
+                await queryClient.cancelQueries({ queryKey: ["qianxun-connection"] });
+                queryClient.setQueryData(["qianxun-connection"], next);
+                await queryClient.cancelQueries({ queryKey: ["qianxun-account"] });
+                queryClient.removeQueries({ queryKey: ["qianxun-account"] });
+            }
             const summary = await action();
-            queryClient.setQueryData(["qianxun-connection"], summary);
+            await queryClient.cancelQueries({ queryKey: ["qianxun-connection"] });
             await applyBeefConnection(summary, previousState);
         } catch (error) {
             try {
                 await applyBeefConnection(await getBeefAPIConnection(), previousState);
             } catch {
                 setBeefConnection(previousConnection);
+                queryClient.setQueryData(["qianxun-connection"], previousConnection);
             }
             message.error(error instanceof Error ? error.message : fallback);
         } finally {
@@ -134,10 +128,7 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
             void queryClient.invalidateQueries({ queryKey: ["qianxun-connection"] });
         }
     };
-    const beginBeefConnection = () => {
-        setBeefConnection({ state: "connecting", hasCredential: beefConnection?.hasCredential || false });
-        return startBeefAPIConnection();
-    };
+    const beginBeefConnection = () => startBeefAPIConnection();
     const retryBeefConnection = async () => {
         const state = beefConnection?.state;
         if (state === "expired" || state === "revoked" || state === "rejected") {
@@ -732,13 +723,21 @@ export function BeefAPIConnectionActions({
     const copyText = useCopyText();
     const state = connection?.state || "disconnected";
     const buttonClass = "h-10 sm:h-8";
-    if (state === "connecting") {
-        return <Button className={buttonClass} size="small" loading disabled>正在连接</Button>;
-    }
-    if (state === "pending") {
-        const verificationUri = connection?.verificationUri?.trim();
+    const progress = loginProgressLabel(connection);
+    if (progress) {
+        const waiting = state === "pending" && !connection?.hasCredential;
+        const verificationUri = waiting && connection?.verificationUri?.trim();
         return (
-            <div className="flex min-w-0 flex-col gap-3 sm:w-96">
+            <div className="flex w-full min-w-0 flex-col gap-3 sm:w-96">
+                <div role="status" aria-live="polite" className="flex items-start gap-2 rounded-lg bg-primary/5 p-3 text-sm text-foreground">
+                    <LoaderCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary motion-safe:animate-spin" />
+                    <div>
+                        <strong className="font-medium">{progress}</strong>
+                        <p className="m-0 mt-1 text-xs leading-5 text-foreground/75">
+                            {waiting ? "请在浏览器核对授权码并确认。确认后会自动登录，无需再次点击。" : "请稍候，完成后此处会自动更新。"}
+                        </p>
+                    </div>
+                </div>
                 {verificationUri ? <>
                     <p className="m-0 text-xs leading-5 text-foreground/70">已尝试自动打开浏览器。如未打开或页面不兼容，可复制链接到 Edge、Chrome 等浏览器继续登录。</p>
                     <Input.TextArea
@@ -754,9 +753,9 @@ export function BeefAPIConnectionActions({
                     {verificationUri ? <Button className={buttonClass} size="small" disabled={busy} icon={<Copy className="size-3.5" />} onClick={() => copyText(verificationUri, "登录链接已复制，请粘贴到其他浏览器打开")}>
                         复制登录链接
                     </Button> : null}
-                    <Button className={buttonClass} size="small" loading={busy} onClick={onCancel}>
+                    {state === "connecting" ? <Button className={buttonClass} size="small" disabled>正在连接</Button> : <Button className={buttonClass} size="small" loading={busy} onClick={onCancel}>
                         取消
-                    </Button>
+                    </Button>}
                 </div>
             </div>
         );

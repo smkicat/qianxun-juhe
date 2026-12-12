@@ -9,6 +9,23 @@
 
 **[下载客户端](https://qianxunjuhe.com/downloads) · [图文使用教程](https://qianxunjuhe.com/guide/client-qianxun) · [版本发布](https://github.com/smkicat/qianxun-juhe/releases) · [安装说明](docs/desktop-install.md)**
 
+## MyGo 新架构与 v0.2.4 的区别
+
+**Windows v0.3.0 使用全新的 MyGo 桌面架构。** 请以 [GitHub Releases](https://github.com/smkicat/qianxun-juhe/releases) 中公开的版本和校验文件为准。若尚未列出，可继续使用下表中已发布的版本。
+
+| 使用场景 | v0.2.4 | v0.3.0 Windows |
+| --- | --- | --- |
+| 桌面架构 | Wails v2 | MyGo 独立入口，复用 React 创作界面与本机 Go 服务 |
+| 首次打开 | 使用原用户工作区 | 从空项目库开始，工程在安装目录的 `data/workspace`，浏览器配置在 `data/webview` |
+| 登录 | 支持浏览器授权与复制链接 | 账户入口持续显示打开登录页、等待浏览器授权和完成登录的进度 |
+| 侧栏 | 设置分区分别维护选中状态 | 选中项和页面共用路由，浅色、深色与折叠状态都有明确高亮 |
+| 媒体 | 原版组件目录 | 直接查看新目录、占用及剩余空间，按需确认下载深度捕捉组件 |
+| 音乐 | 通用音频格式选项 | MiniMax 音乐请求 MP3、44.1 kHz、256 kbps，校验流式完成事件，断流时阻止保存残片 |
+
+安装需要 Windows x64 和 WebView2。选择本账户可写的全新目录，建议使用空间充足的非系统盘。新版不会迁移旧版登录、工程、素材、模型或缓存，旧版可继续单独使用。首次打开需要重新授权和配置自带渠道。**安装目录包含用户数据，请勿整目录删除或用旧版覆盖安装。**
+
+沿用千寻聚合原图标，工作台默认浅色并记住主题，画布保留独立设置。最小化进入任务栏，关闭窗口隐藏到托盘，通过托盘菜单退出。功能支持情况见 [80 项功能矩阵](planning/FEATURE_MATRIX.md) 和 [实测记录](planning/IMPLEMENTATION_PROGRESS.md)。
+
 ## 下载与安装
 
 | 平台 | 分发方式 | 当前状态 |
@@ -29,7 +46,7 @@
 
 完整操作见[图文教程](https://qianxunjuhe.com/guide/client-qianxun)。模型调用按所接服务的规则计费；软件开源不代表第三方模型免费。
 
-默认浏览器未打开或不兼容时，可在客户端等待授权区域点击“复制登录链接”，粘贴到 Edge、Chrome 等浏览器继续。请核对网页与软件的授权码一致，完成后返回软件；链接仅本次登录有效，取消或过期后需重新发起。
+“等待浏览器授权”表示客户端仍在等待。请在浏览器核对授权码后确认，客户端会自动刷新。如果默认浏览器未打开，可以复制登录链接到 Edge、Chrome 等其他浏览器继续。请勿分享登录链接或授权码。取消或过期后需要重新发起。
 
 ## 当前能力
 
@@ -63,17 +80,20 @@ Windows v0.2.3 已完成本机升级保留登录和项目、1080p 视频深度�
 
 ## 本地开发和构建
 
-前端使用 **React / TypeScript / Bun**，本地后端使用 **Go / SQLite**，桌面外壳使用 **Wails v2**。Go 版本以 [backend/go.mod](backend/go.mod) 为准，依赖版本以各目录锁文件为准。
+前端使用 **React / TypeScript / Bun**，本地后端使用 **Go / SQLite**。MyGo Windows 客户端使用 [独立模块](backend/cmd/desktoplab/go.mod) 声明的 Go 1.27.3。准备 Bun 1.4.5、Node 24.15.0 官方发行版、Python 3.12 以上、PowerShell 7、UCRT64 GCC 与 binutils、NSIS 3 和 WebView2。
 
 ```powershell
 git clone git@github.com:smkicat/qianxun-juhe.git
 cd qianxun-juhe
-scripts\build-qianxun-windows.cmd
+cd web
+bun install --frozen-lockfile
+cd ..
+python scripts/build-mygo-windows.py
 ```
 
-Windows 完整分发包运行 `scripts\build-qianxun-windows.cmd`，在 `dist/` 生成正式压缩 EXE、更新 ZIP 及终端 SHA256 输出。入口仅对本次 PowerShell 构建进程设置执行策略，不修改系统持久配置。需要 Go、Bun、Node 24.15.0、Python、UCRT GCC 与 NSIS；脚本会检查本机条件，不自动购买或安装付费服务。GitHub 的 “Build Qianxun Juhe release draft” 工作流手动触发，版本须与 VERSION 一致，产物直接进入草稿 Release。
+脚本准备经校验的媒体组件、协议插件和 Agent 运行时，运行原生 WebView2 测试并在空目录静默安装验收。产物为 `dist/QianxunJuhe-<版本>-windows-amd64-setup.exe`。[MyGo Windows 工作流](.github/workflows/mygo-windows.yml) 将安装包、同提交源码和 SHA256 校验文件上传至 GitHub 草稿，验收后发布。
 
-GitHub Actions 同时提供 Windows、macOS ARM64 和 macOS Intel 构建。构建、预览、镜像激活与正式发布是分开的步骤，详见[发布方案](planning/SIGNING_RELEASE_PLAN.md)与[工作流目录](.github/workflows)。
+原有 Wails Windows 和 macOS 双架构构建保留在 [原工作流](.github/workflows/release-desktop.yml)。MyGo 客户端不通过旧版更新器推送。
 
 本地调试数据放在 Git 忽略的 `.local/` 下。不要提交真实账号凭据、API Key、数据库、生成媒体或安装产物。
 
@@ -81,7 +101,7 @@ GitHub Actions 同时提供 Windows、macOS ARM64 和 macOS Intel 构建。构�
 
 官网原始 Logo、透明图标、浅深主题字标、多尺寸 ICO 和 PNG 均保存在 [品牌素材目录](assets/brand/qianxun-juhe/README.md)，可用于客户端、网站及其他界面。Windows 可用 `scripts/export-qianxun-brand.ps1` 重新导出。
 
-软件和网站小图标只使用桥梁无限符号，不包含中文字标。软件内部继续沿用原有数据目录和可执行文件标识，保留已创建项目及登录状态。
+软件和网站小图标只使用桥梁无限符号，不包含中文字标。MyGo 版主程序为 `QianxunMyGo.exe`，使用独立应用身份。
 
 ## 许可证
 

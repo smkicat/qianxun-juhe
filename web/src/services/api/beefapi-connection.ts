@@ -71,6 +71,12 @@ export function openQianxunAccountPage(page: QianxunAccountPage) {
     return http.post<{ opened: boolean }>("/beefapi/connection/open-account", { page });
 }
 
+export function loginProgressLabel(summary: BeefAPIConnectionSummary | null | undefined) {
+    if (summary?.state === "connecting") return "正在打开登录页面";
+    if (summary?.state === "pending") return summary.hasCredential ? "正在完成登录" : "等待浏览器授权";
+    return undefined;
+}
+
 export function beefAPIConnectionLabel(summary: BeefAPIConnectionSummary | null | undefined) {
     const state = summary?.state || "disconnected";
     switch (state) {
@@ -79,6 +85,7 @@ export function beefAPIConnectionLabel(summary: BeefAPIConnectionSummary | null 
         case "connection_error":
             return summary?.errorReason || "无法连接千寻服务，请检查网络后重试";
         case "pending":
+            if (summary?.hasCredential) return summary.errorReason || "正在完成登录";
             return summary?.errorReason || (summary?.userCode ? `请在浏览器中确认 ${summary.userCode}` : "请在浏览器中确认授权");
         case "connected":
             return connectedAccountLabel(summary);

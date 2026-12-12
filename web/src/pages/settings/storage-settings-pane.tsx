@@ -31,7 +31,7 @@ export function StorageSettingsPane() {
             active = false;
         };
     }, [binding]);
-    if (!binding?.StorageSettings || !binding.MigrateStorage) return null;
+    if (!binding?.StorageSettings) return null;
     const choose = async () => {
         try {
             const path = await binding.ChooseStorageDirectory?.();
@@ -106,6 +106,7 @@ export function StorageSettingsPane() {
                     </p>
                 ) : null}
             </div>
+            {binding.MigrateStorage && binding.ChooseStorageDirectory ? <>
             <label className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="shrink-0 text-sm">新存储目录：</span>
                 <div className="flex min-w-0 flex-1 flex-wrap gap-2">
@@ -116,6 +117,7 @@ export function StorageSettingsPane() {
                 </div>
             </label>
             <p className="text-sm leading-6 text-foreground/60">请选择空文件夹。迁移期间请暂停操作；完成后会重新载入。原目录会保留，请确认项目和素材完整后再清理。</p>
+            </> : null}
             {error ? (
                 <div role="alert" className="text-sm text-destructive break-words">
                     <p>{errorSummary}</p>
@@ -127,9 +129,9 @@ export function StorageSettingsPane() {
                     ) : null}
                 </div>
             ) : null}
-            <Button type="primary" onClick={migrate} loading={busy} disabled={!usage || !target.trim() || target.trim() === usage.dataDir}>
+            {binding.MigrateStorage && binding.ChooseStorageDirectory ? <Button type="primary" onClick={migrate} loading={busy} disabled={!usage || !target.trim() || target.trim() === usage.dataDir}>
                 {busy ? "正在迁移并校验文件…" : "迁移旧数据并使用新目录"}
-            </Button>
+            </Button> : null}
             {usage?.previousDir && binding.CleanupPreviousStorage ? (
                 <div className="space-y-2 border-t border-border pt-4">
                     <p className="text-sm break-all">待清理的原目录：{usage.previousDir}。</p>

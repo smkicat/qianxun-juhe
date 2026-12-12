@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { App, Button, Popover } from "antd";
-import { ArrowUpRight, RefreshCw, Wallet } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, RefreshCw, Wallet } from "lucide-react";
 import { Link } from "react-router";
 
-import { getBeefAPIConnection, getQianxunAccountOverview, openQianxunAccountPage, type QianxunAccountPage } from "@/services/api/beefapi-connection";
+import { getBeefAPIConnection, getQianxunAccountOverview, loginProgressLabel, openQianxunAccountPage, type QianxunAccountPage } from "@/services/api/beefapi-connection";
 
 const accountPages: { page: QianxunAccountPage; label: string }[] = [
     { page: "wallet", label: "充值与抵扣券" },
@@ -20,10 +20,20 @@ export function formatQianxunBalance(value: string | undefined, points = false) 
     return points ? `${shown} 积分` : `￥${shown}`;
 }
 
+export function useQianxunConnection() {
+    return useQuery({
+        queryKey: ["qianxun-connection"],
+        queryFn: ({ signal }) => getBeefAPIConnection(signal),
+        refetchInterval: (query) => loginProgressLabel(query.state.data) ? 2_000 : 15_000,
+        retry: false,
+    });
+}
+
 /** Shared account surface for settings, the workspace and the video canvas. */
 export function QianxunAccountOverview(props: { compact?: boolean }) {
     const { message } = App.useApp();
-    const connection = useQuery({ queryKey: ["qianxun-connection"], queryFn: ({ signal }) => getBeefAPIConnection(signal), refetchInterval: 15_000, retry: false });
+    const connection = useQianxunConnection();
+    const progress = loginProgressLabel(connection.data);
     const connected = Boolean(connection.data?.hasCredential && ["connected", "catalog_failed"].includes(connection.data.state));
     const account = useQuery({
         queryKey: ["qianxun-account", connection.data?.account?.id, connection.data?.tokenId],
@@ -46,7 +56,7 @@ export function QianxunAccountOverview(props: { compact?: boolean }) {
                 <div className="min-w-0"><dt className="text-xs text-foreground/60">积分余额</dt><dd className="mt-1 break-words text-lg font-semibold tabular-nums">{points}</dd></div>
                 <div className="min-w-0"><dt className="text-xs text-foreground/60">抵扣券余额</dt><dd className="mt-1 break-words text-lg font-semibold tabular-nums">{vouchers}</dd></div>
             </dl>
-        </> : <Link className="text-sm text-primary underline underline-offset-4" to="/settings?section=account">登录千寻账号后查看余额</Link>}
+        </> : <Link className="text-sm text-primary underline underline-offset-4" to="/settings?section=account">{progress ? `${progress}，查看登录进度` : "登录千寻账号后查看余额"}</Link>}
         <nav className="mt-4 grid grid-cols-2 gap-2" aria-label="账户记录">
             {accountPages.map(item => <Button key={item.page} className="!h-auto !min-h-8 !whitespace-normal" onClick={() => { void openQianxunAccountPage(item.page).catch(error => message.error(error instanceof Error ? error.message : "无法打开账户页面")); }}>{item.label}<ArrowUpRight className="size-3.5 shrink-0" /></Button>)}
         </nav>
@@ -54,8 +64,8 @@ export function QianxunAccountOverview(props: { compact?: boolean }) {
     </section>;
     if (!props.compact) return <div className="settings-section mb-4 p-4">{content}</div>;
     return <Popover trigger="click" placement="bottomRight" content={<div className="w-80 max-w-[calc(100vw-3rem)]">{content}</div>}>
-        <Button size="small" className="!h-8 !max-w-[22rem]" aria-label="千寻账户余额与记录" icon={<Wallet className="size-4 shrink-0" />}>
-            <span className="max-w-60 truncate text-xs">{wallet ? `${points} · 抵扣券 ${vouchers}` : "账户余额与记录"}</span>
+        <Button size="small" className="!h-8 !max-w-[22rem]" aria-label={progress || "千寻账户余额与记录"} icon={progress ? <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" /> : <Wallet className="size-4 shrink-0" />}>
+            <span className="max-w-60 truncate text-xs">{progress || (wallet ? `${points} · 抵扣券 ${vouchers}` : "账户余额与记录")}</span>
         </Button>
     </Popover>;
 }

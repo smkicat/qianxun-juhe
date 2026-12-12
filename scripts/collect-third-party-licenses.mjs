@@ -81,16 +81,16 @@ export function collectNpmNotices(project, output, overrides = {}) {
   return { packages, missing };
 }
 
-export function collectGoNotices(backend, output) {
+export function collectGoNotices(backend, output, targets = ['./cmd/desktop', './cmd/beeftv']) {
   mkdirSync(output, { recursive: true });
-  const result = spawnSync('go', ['list', '-deps', '-f', '{{if .Module}}{{.Module.Path}}\t{{.Module.Version}}\t{{.Module.Dir}}{{end}}', './cmd/desktop', './cmd/beeftv'], { cwd: backend, encoding: 'utf8', maxBuffer: 16 * 1024 ** 2 });
+  const result = spawnSync('go', ['list', '-deps', '-f', '{{if .Module}}{{.Module.Path}}\t{{.Module.Version}}\t{{.Module.Dir}}{{end}}', ...targets], { cwd: backend, encoding: 'utf8', maxBuffer: 16 * 1024 ** 2 });
   if (result.status !== 0) throw new Error(result.stderr || 'Go dependency inventory failed');
   const modules = new Map();
   const missing = [];
   for (const line of result.stdout.split(/\r?\n/)) {
     if (!line.trim()) continue;
     const [name, version, directory] = line.split('\t');
-    if (name === 'infinite-canvas/backend' || modules.has(name)) continue;
+    if (name === 'infinite-canvas/backend' || name === 'infinite-canvas/backend/cmd/desktoplab' || modules.has(name)) continue;
     const notices = copyNotices(noticeFiles(directory), `${name}@${version}`, output);
     modules.set(name, { name, version, notices });
     if (!notices.length) missing.push({ name, version });

@@ -1,6 +1,12 @@
 import { appHref } from "@/lib/app-routing";
 
-export type SettingsSection = "channels" | "models" | "preferences" | "prompts" | "storage";
+export type SettingsSection = "channels" | "models" | "preferences" | "prompts" | "storage" | "account" | "diagnostics";
+
+export function activeSettingsSection(section: string | null, nativeStorage: boolean) {
+    if (section === "storage" && nativeStorage) return "storage";
+    if (section === "account" || section === "diagnostics") return section;
+    return "channels";
+}
 
 export function settingsPath(section: SettingsSection = "channels", continueCreation = false) {
     const params = new URLSearchParams({ section });

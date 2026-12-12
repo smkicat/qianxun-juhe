@@ -28,6 +28,8 @@ test("connection actions render immediate progress and a retry after network fai
     const props = { busy: false, onConnect: noop, onCancel: noop, onRetry: noop, onDisconnect: noop, onWallet: noop };
     const connecting = renderToStaticMarkup(<BeefAPIConnectionActions {...props} connection={{ state: "connecting", hasCredential: false }} />);
     expect(connecting).toContain("正在连接");
+    expect(connecting).toContain('role="status"');
+    expect(connecting).toContain("正在打开登录页面");
     expect(connecting).toContain("disabled");
     expect(connecting).not.toContain("重新连接");
     const failed = renderToStaticMarkup(<BeefAPIConnectionActions {...props} connection={{ state: "connection_error", hasCredential: false }} />);
@@ -44,6 +46,9 @@ test("pending authorization exposes a selectable login link and copying without 
     const verificationUri = "https://qianxunjuhe.com/desktop-auth?user_code=ABCD-EFGH";
     const pending = renderToStaticMarkup(<BeefAPIConnectionActions {...props} connection={{ state: "pending", userCode: "ABCD-EFGH", verificationUri, hasCredential: false }} />);
     expect(pending).toContain("复制登录链接");
+    expect(pending).toContain("等待浏览器授权");
+    expect(pending).toContain("确认后会自动登录");
+    expect(pending).toContain('role="status"');
     expect(pending).toContain('aria-label="登录授权链接"');
     expect(pending).toContain("readOnly");
     expect(pending).toContain(verificationUri);
@@ -56,6 +61,12 @@ test("pending authorization exposes a selectable login link and copying without 
     }
     const missingLink = renderToStaticMarkup(<BeefAPIConnectionActions {...props} connection={{ state: "pending", hasCredential: false }} />);
     expect(missingLink).not.toContain("复制登录链接");
+    expect(missingLink).toContain("等待浏览器授权");
+    const finalizing = renderToStaticMarkup(<BeefAPIConnectionActions {...props} connection={{ state: "pending", userCode: "ABCD-EFGH", verificationUri, hasCredential: true }} />);
+    expect(finalizing).toContain("正在完成登录");
+    expect(finalizing).not.toContain("ABCD-EFGH");
+    expect(finalizing).not.toContain("复制登录链接");
+    expect(finalizing).not.toContain("重新连接");
 });
 
 test("pinned BeefAPI is visible and cannot be deleted before models are fetched", () => {

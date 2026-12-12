@@ -6,6 +6,39 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。用户已授权保存本地方案并开始实施；未授权直接公开推送、生产发布或购买签名服务。
 
+## 2026-12-13 · Windows v0.3.0 候选
+
+- QTV-ACCOUNT-001、004。设置、顶部账户和画布统一显示打开登录页、等待浏览器确认与完成登录。进度从现有连接状态读取，浏览器确认后隐藏临时链接。复用既有复制、取消、查询和状态处理。新增 2 个断言场景先复现进度不可见，改后登录相关 10 项通过。认证协议、凭据签发和后端授权条件未改。参考 [OWASP ASVS 5.0.0](https://owasp.org/www-project-application-security-verification-standard/)、[认证](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)、[会话](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)、[OAuth](https://cheatsheetseries.owasp.org/cheatsheets/OAuth2_Cheat_Sheet.html) 和 [CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)。尚未做新版本的生产账号授权及完整 ASVS 验收。
+- QTV-SHELL-002、004。原生 WebView2 路由回归首先在资产导航失败。现已使侧栏和设置页从同一分区推导选中状态，切换分区时重置卷动位置，移除会盖住高亮的跨行浮层，浅深主题和折叠侧栏测试均通过。
+- QTV-LOCAL-004、MEDIA-006。恢复实际占用、可用空间与组件安装入口，原生测试能从存储设置读取签名组件信息。新工作区不自动下载组件。新包接入按需下载、暂停、参考存储设置及按资源 ID 上传。未对真实云存储执行写入或下载大型模型。
+- QTV-AUDIO-002。合入 [来源记录](SOURCE_PROVENANCE.md) 所列历史 MIT 音频改动。前端 9 项及后端 6 个主测试通过，覆盖 MP3 参数、完成事件、错误体、断流、签名地址和自选渠道，不推断本站已有可用模型。
+- QTV-RELEASE-001、002、003。新增 [Windows 工作流](../.github/workflows/mygo-windows.yml) 和 [构建脚本](../scripts/build-mygo-windows.py)。不依赖旧版程序目录。核对签名组件清单，按锁文件打包 Agent、Node、内置协议、媒体工具和许可证。安装器要求新目录，先在临时目录解包核对插件和运行时。保留 [矩阵](FEATURE_MATRIX.md) 中未验证的其他平台与功能。
+
+## 2026-12-12 · MyGo Windows 新安装实验版
+
+**本机交付**　安装位置为 `D:\QianxunJuheMyGo\QianxunMyGo.exe`，工程和 WebView2 数据分别写入同级 `data\workspace`、`data\webview`。安装目录也包含用户数据，不能整目录删除程序。开始菜单快捷方式为“千寻聚合 MyGo 实验版”。本机已观察到首页、新建项目、项目、资产和切换到深色模式入口。关闭窗口后进程仍在且窗口隐藏，重复启动恢复同一进程和窗口句柄，活动实例为 1。
+
+- 首次独立启动发现缺少 `plugin-packages`。开发测试可向上找到仓库资源，独立安装时没有这一路径。本机补装 86 个内置协议包后启动通过，逐包 SHA-256 与仓库一致。随即修复 NSIS，并在打包脚本加入临时新目录静默安装与内容校验。实验包内含协议包、FFmpeg、ffprobe、前端和许可文件。旧版程序与生产分发未改动。
+- 最终安装包 `dist/QianxunJuhe-MyGo-Windows-Preview.exe`，93,862,358 字节，SHA-256 `33ad11661f8c12af6d900b82338c9205c828be32840f0d729b9eeac9dcf0593e`。保留一个实验包，已替换缺少插件的候选包。安装后程序占 206,872,343 字节，不计用户数据。独立目录静默安装及 86 包内容检查通过。安装目录必须是新目录，不提供升级或自动清理用户文件。
+- 本机主程序的 9 个图标帧全部匹配 `assets/brand/qianxun-juhe/qianxun-juhe.ico`，托盘 PNG 匹配同套品牌文件。复用原 React 界面和主题，未改动 `web/src`。新增 3 个相关前端测试文件的复测共 14 项通过，覆盖画布独立主题、侧栏样式与账号设置。最终打包前跑过空工作区原生流程和导航边界测试，`go vet ./...`、`go mod tidy -diff` 与 `git diff --check` 通过。
+- 早期对照测试出现 WebView2 文件锁延迟释放，三个临时目录清理未完全成功。自动审批拦截二次删除，检查时仅余 WebView2 临时文件共 6 字节及空目录。后续测试加入文件锁释放检查。打包临时目录均已清理。
+
+**范围**　依据用户最新决定，新安装从空库开始。独立 Go 模块 [desktoplab](../backend/cmd/desktoplab/main_windows.go) 使用 MyGo v1.0.0-beta.11，只加载本次安装的界面和数据。已删除试验中的跨框架兼容路径。旧程序、工作区、缓存、登录与更新源保持原样。完整范围仍按 [80 项执行索引](MYGO_MIGRATION_PLAN.md) 跟踪。
+
+**环境**　源代码基线为 `ee0f90bf`，本批变更在本地工作区。Windows 11 10.0.26200 amd64，WebView2 158.0.4370.61，i5-9400F，GTX 1660 SUPER，Go 1.27.3、CGO、Bun 1.4.5。正式版与实验版的 `go list -deps` 分别未引入对方框架。未更改主模块、数据库结构或网站。
+
+| 对应矩阵 | Windows 新安装实测 | 未决项 |
+| --- | --- | --- |
+| LOCAL-001、002、005，CANVAS-001、005 | 新库为空，随后通过本机 API 建四个测试工程。重开真实 React 编辑器可定位文本、视频节点，核对连线和时间线引用。编辑后再次重启保留新标题。过时修订写入返回 409，无令牌请求返回 403 | 真实拖放、异常断电恢复和完整权限回归未覆盖 |
+| SHELL-004 | 复用原工作台、侧栏、画布与主题。初始浅色，点击原按钮切深色，重启后保留，再切浅色。项目与资产搜索框实测浅色背景 RGB(241,241,243)、深色 RGB(32,32,32)，文字对比方向正确。画布维持独立深色默认值，MyGo 原生主题与 React 状态一致 | 未做所有页面逐像素比对 |
+| MEDIA-007、ASSET-001、TIMELINE-001、003 | 生成 7,296,047 字节 1280×720 H.264 测试视频，表单上传、素材登记、206 部分读取、每次启动 20 次来回跳转与实际播放至末尾通过。导出原文件逐字节一致，中文 SRT 与取消保存通过 | 保存对话框由测试注入路径，未验收完整剪辑、字幕生成或多轨成片 |
+| DIAG-002、LOCAL-004 | 测试三次进程启动，覆盖中文路径、可用空间、受控退出。WebView2 退出时等待释放测试配置锁。对照流量只含测试消息。自定义协议会合并事件，回环 HTTP 分段可读，业务 API 继续用受保护回环服务 | 不据此声称性能提升或真实上游 SSE 已验证 |
+| RELEASE-001、002、003 | 原 ICO 和 32 像素 PNG 与品牌归档逐字节一致。单独生成本地实验包，不写生产更新清单 | 未做系统签名、公开发布或 macOS 验收 |
+
+**复测**　从仓库根运行 `python scripts/build-mygo-windows.py`，要求现有项目工具链、媒体运行时和本地依赖声明目录。脚本构建独立 Vite 资源，在该资源上运行 [原生测试](../backend/cmd/desktoplab/desktop_windows_test.go)，通过后才打包。也可在 `backend/cmd/desktoplab` 设置 `CGO_ENABLED=1`、`QIANXUN_NATIVE_LAB=1`，运行 `go test -v -count=1 .` 和 `go vet ./...`。前端用 `QIANXUN_LAB_UI` 指定，默认 `web/dist`。此前合并 Bun 测试进程内存过高，停止后对计划列出的八个文件分别运行 `bun test --smol test/<文件>.test.ts`，75 项通过。`bun run typecheck` 与 `backend` 下的 `go test ./cmd/desktop -count=1` 通过。
+
+**仍在进行**　现有启动配置、空间统计、媒体保存、文件保存四个接口已接通，另有原生主题同步。外链、可选目录操作、参考存储、深度组件与更新不按旧接口数量算完成。未验证新账号登录、线上模型、GPU 或真实付费任务。实验包不带 Agent 宿主及插件市场，F1–F4 尚未完成。
+
 ## 2026-12-09
 
 ### 已完成

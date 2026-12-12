@@ -4,6 +4,7 @@ const workspaceRouteLoaders = {
     assets: () => import("@/pages/assets"),
     canvas: () => import("@/pages/canvas"),
     create: () => import("@/pages/create"),
+    settings: () => import("@/pages/settings"),
     projects: () => import("@/pages/projects"),
     projectDetail: () => import("@/pages/projects/detail"),
 };
@@ -14,12 +15,17 @@ export const loadHomePage = workspaceRouteLoaders.home;
 export const loadCanvasPage = workspaceRouteLoaders.canvas;
 export const loadCanvasProjectPage = () => import("@/pages/canvas/project");
 export const loadCreatePage = workspaceRouteLoaders.create;
+export const loadSettingsPage = workspaceRouteLoaders.settings;
 export const loadProjectDetailPage = workspaceRouteLoaders.projectDetail;
 export const loadProjectsPage = workspaceRouteLoaders.projects;
 
 export function preloadWorkspaceRoute(pathnameOrSlug: string) {
-    const segments = pathnameOrSlug.replace(/^\//, "").split("/").filter(Boolean);
+    const segments = pathnameOrSlug.split(/[?#]/, 1)[0].split("/").filter(Boolean);
     const slug = segments[0] || "home";
+    if (slug === "project" || (slug === "projects" && segments.length === 1)) {
+        void loadCanvasPage();
+        return;
+    }
     if (slug === "projects" && segments.length > 1) {
         void workspaceRouteLoaders.projectDetail();
         return;

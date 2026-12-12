@@ -1,0 +1,260 @@
+//go:build windows
+
+// This opt-in native test is a separate Go module so that MyGo and its
+// toolchain cannot enter a release build through the backend dependency graph.
+package main
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo"
+	win32 "golang.org/x/sys/windows"
+)
+
+//go:embed probe.js
+var probe string
+
+func TestFreshDesktop(t *testing.T) {
+	if os.Getenv("QIANXUN_NATIVE_LAB") != "1" {
+		t.Skip("set QIANXUN_NATIVE_LAB=1 to run isolated WebView2 hosts")
+	}
+	dir := t.TempDir()
+	ffmpeg := os.Getenv("QIANXUN_LAB_FFMPEG")
+	if ffmpeg == "" {
+		ffmpeg = "ffmpeg"
+	}
+	cmd := exec.CommandContext(t.Context(), ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=24:duration=6", "-threads", "2", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "14", "-movflags", "+faststart", filepath.Join(dir, "sample.mp4"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("create synthetic H.264 clip: %v %s", err, out)
+	}
+	info, err := os.Stat(filepath.Join(dir, "sample.mp4"))
+	if err != nil || info.Size() <= 4<<20 {
+		t.Fatal("need a clip larger than one WebView2 range")
+	}
+	t.Logf("fixture bytes=%d", info.Size())
+	for _, step := range []string{"create", "edit", "reopen"} {
+		// Start a new native process against the same temporary profile.
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Second)
+		child := exec.CommandContext(ctx, os.Args[0], "-test.run=^$", "-test.timeout=90s")
+		child.Env = append(os.Environ(), "QIANXUN_LAB_CHILD="+step, "QIANXUN_LAB_DIR="+dir)
+		out, err := child.CombinedOutput()
+		cancel()
+		// The WebView2 browser can outlive the native process. Wait for
+		// release before reopening the profile or letting TempDir clean it.
+		{
+			lock, convErr := win32.UTF16PtrFromString(filepath.Join(dir, "webview", "EBWebView", "lockfile"))
+			if convErr != nil {
+				t.Fatal(convErr)
+			}
+			deadline := time.Now().Add(15 * time.Second)
+			for {
+				h, openErr := win32.CreateFile(lock, win32.GENERIC_READ, 0, nil, win32.OPEN_EXISTING, 0, 0)
+				if openErr == nil {
+					win32.CloseHandle(h)
+					break
+				}
+				if errors.Is(openErr, os.ErrNotExist) {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("WebView2 profile still busy: %v", openErr)
+				}
+				<-time.After(100 * time.Millisecond)
+			}
+		}
+		for line := range strings.SplitSeq(string(out), "\n") {
+			if strings.HasPrefix(line, "LAB ") {
+				t.Log(line)
+			}
+		}
+		if err != nil || !strings.Contains(string(out), "LAB PASS "+step+" ") {
+			t.Fatalf("%s failed (%v), see sanitized diagnostics above", step, err)
+		}
+	}
+}
+
+func TestMain(m *testing.M) {
+	step := os.Getenv("QIANXUN_LAB_CHILD")
+	if step == "" {
+		os.Exit(m.Run())
+	}
+	if err := runHost(step, os.Getenv("QIANXUN_LAB_DIR")); err != nil {
+		fmt.Printf("LAB host failure: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+type Probe struct {
+	result    chan string
+	started   time.Time
+	step      string
+	streamURL string
+}
+
+func (a *Probe) Scenario() map[string]string {
+	return map[string]string{"step": a.step, "stream": a.streamURL}
+}
+
+func (a *Probe) Theme() string { return string(mygo.Theme.Source()) }
+
+func (a *Probe) Report(result string) {
+	select {
+	case a.result <- result:
+	default:
+	}
+}
+
+func runHost(step, dir string) error {
+	if !filepath.IsAbs(dir) || !strings.HasPrefix(filepath.Base(filepath.Dir(dir)), "TestFreshDesktop") {
+		return errors.New("only the test's generated workspace is allowed")
+	}
+	if step != "create" && step != "edit" && step != "reopen" {
+		return errors.New("invalid step")
+	}
+	webPath := os.Getenv("QIANXUN_LAB_UI")
+	if webPath == "" {
+		webPath = "../../../web/dist"
+	}
+	web := os.DirFS(webPath)
+	if _, err := os.Stat(filepath.Join(webPath, "index.html")); err != nil {
+		return errors.New("build web/dist first")
+	}
+	profile := filepath.Join(dir, "webview")
+	if err := os.Setenv("WEBVIEW2_USER_DATA_FOLDER", profile); err != nil {
+		return err
+	}
+	app := &Probe{started: time.Now(), step: step, result: make(chan string, 1)}
+	host, err := openWorkspace(filepath.Join(dir, "试验工程"))
+	if err != nil {
+		return err
+	}
+	defer host.rt.Close(context.Background())
+
+	anon, err := http.Get(host.rt.BaseURL() + "/canvas-projects")
+	if err != nil {
+		return err
+	}
+	anon.Body.Close()
+	if anon.StatusCode != http.StatusUnauthorized && anon.StatusCode != http.StatusForbidden {
+		return fmt.Errorf("unexpected anonymous status %d", anon.StatusCode)
+	}
+	fmt.Printf("LAB anonymous HTTP %d\n", anon.StatusCode)
+	// No API, credentials or workspace content is served by this test stream.
+	stream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "http://mygo.localhost")
+		events(w, r)
+	}))
+	defer stream.Close()
+	app.streamURL = stream.URL
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/lab.mp4":
+			http.ServeFile(w, r, filepath.Join(dir, "sample.mp4"))
+		case "/lab.events":
+			events(w, r)
+		default:
+			host.serveMedia(w, r)
+		}
+	})
+	status := make(chan string, 1)
+	watch := func(quit func()) {
+		select {
+		case result := <-app.result:
+			status <- result
+		case <-time.After(75 * time.Second):
+			status <- "FAIL host=timeout"
+		}
+		quit()
+	}
+	mygo.App.SetName("QianxunDesktopLab")
+	mygo.App.SetPath(mygo.PathUserData, profile)
+	mygo.BindAs("Probe", app)
+	host.saveDialog = func(opts mygo.SaveDialogOptions) (string, error) {
+		switch opts.DefaultPath {
+		case "cancel.mp4":
+			return "", nil
+		case "sample-copy.mp4", "subtitle.srt":
+			return filepath.Join(dir, opts.DefaultPath), nil
+		default:
+			return "", errors.New("unexpected export")
+		}
+	}
+	mygo.App.WhenReady(func() { go watch(mygo.App.Quit) })
+	err = host.run(web, handler, probe)
+	if err != nil {
+		return err
+	}
+	select {
+	case result := <-status:
+		if !regexp.MustCompile(`^(PASS|FAIL) [0-9A-Za-z =,._-]{1,320}$`).MatchString(result) {
+			return errors.New("invalid probe response")
+		}
+		kind, details, _ := strings.Cut(result, " ")
+		fmt.Printf("LAB %s %s %s total_ms=%d\n", kind, step, details, time.Since(app.started).Milliseconds())
+		if step == "edit" && kind == "PASS" {
+			original, err := os.ReadFile(filepath.Join(dir, "sample.mp4"))
+			saved, saveErr := os.ReadFile(filepath.Join(dir, "sample-copy.mp4"))
+			sub, subErr := os.ReadFile(filepath.Join(dir, "subtitle.srt"))
+			if err != nil || saveErr != nil || !bytes.Equal(saved, original) || subErr != nil || string(sub) != "1\n00:00:00,000 --> 00:00:01,000\n字幕\n" {
+				return errors.New("export mismatch")
+			}
+		}
+		if kind != "PASS" {
+			return errors.New("probe failed")
+		}
+		return nil
+	default:
+		return errors.New("unexpected window shutdown")
+	}
+}
+
+func events(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	io.WriteString(w, "data: first\n\n")
+	if err := http.NewResponseController(w).Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		log.Print("stream flush failed")
+	}
+	select {
+	case <-r.Context().Done():
+		return
+	case <-time.After(750 * time.Millisecond):
+		io.WriteString(w, "data: last\n\n")
+	}
+}
+
+func TestWorkspaceNavigation(t *testing.T) {
+	for _, tc := range []struct {
+		raw     string
+		allowed bool
+	}{
+		{"mygo://localhost/", true},
+		{"mygo://localhost/index.html#/canvas/lab-media", true},
+		{"mygo://localhost/resources/abc/file", false},
+		{"mygo://localhost:8080/", false},
+		{"mygo://other.localhost/", false},
+		{"mygo://name@localhost/", false},
+		{"http://mygo.localhost/", false},
+		{"wails://localhost/", false},
+		{"about:blank", false},
+		{"file:///index.html", false},
+	} {
+		if workspacePage(tc.raw) != tc.allowed {
+			t.Errorf("unexpected native navigation decision for %s", tc.raw)
+		}
+	}
+}

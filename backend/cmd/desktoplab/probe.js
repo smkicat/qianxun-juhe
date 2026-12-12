@@ -1,0 +1,294 @@
+// Runs only in the disposable desktop integration test. No runtime tokens
+// are placed in URLs, storage or diagnostics.
+(() => {
+    if (window !== window.top) return;
+    const host = window.go?.main?.DesktopApp;
+    if (!host) return;
+    const probe = {
+        Scenario: () => window.mygo.call("Probe.Scenario"),
+        Report: (message) => window.mygo.call("Probe.Report", message),
+    };
+    let stage = "bootstrap";
+    let lastStatus = 0;
+    const check = (value) => {
+        if (!value) throw new Error("contract");
+    };
+    const waitFor = (condition) =>
+        new Promise((resolve) => {
+            const poll = () => {
+                if (condition()) resolve();
+                else setTimeout(poll, 100);
+            };
+            poll();
+        });
+    async function run() {
+        const { step, stream } = await probe.Scenario();
+
+        const config = await host.RuntimeConfig();
+        const api = async (path, body) => {
+            const headers = { "X-Desktop-Token": config.launchToken, "X-Beeftv-UI-Bootstrap": config.uiBootstrapToken };
+            const request = { headers };
+            if (body instanceof FormData) Object.assign(request, { method: "POST", body });
+            else if (body) {
+                headers["Content-Type"] = "application/json";
+                Object.assign(request, { method: "PUT", body: JSON.stringify(body) });
+            }
+            const response = await fetch(config.baseURL + path, request);
+            lastStatus = response.status;
+            const result = await response.json();
+            check(response.ok && result.code === 0);
+            return result.data;
+        };
+        stage = "react";
+        await waitFor(() => document.querySelector("#root button") && /画布|项目|创作/.test(document.querySelector("#root").innerText));
+        const boot = Math.round(performance.now());
+        const dark = () => document.documentElement.classList.contains("dark");
+        stage = "theme-persistence";
+        check(dark() === (step === "edit"));
+        if (step !== "reopen") {
+            stage = "theme-button";
+            await waitFor(() => document.querySelector(".app-workspace-theme-action"));
+            document.querySelector(".app-workspace-theme-action").click();
+            await waitFor(() => dark() === (step === "create"));
+        }
+        const colors = [];
+        for (const [route, name] of [
+            ["project", "搜索项目"],
+            ["assets", "搜索资产"],
+        ]) {
+            stage = "theme-" + route;
+            location.hash = "#/" + route;
+            const button = 'button[aria-label="' + name + '"]';
+            await waitFor(() => document.querySelector(button));
+            document.querySelector(button).click();
+            await waitFor(() => document.querySelector(".workspace-expandable-search-input input"));
+            const surface = document.querySelector(".workspace-expandable-search-input");
+            const background = getComputedStyle(surface).backgroundColor;
+            const ink = getComputedStyle(surface.querySelector("input")).color;
+            const rgb = (value) => Array.from(value.matchAll(/[0-9.]+/g), (m) => Number(m[0])).slice(0, 3);
+            const brightness = (value) => rgb(value).reduce((sum, v) => sum + v, 0) / 3;
+            check(dark() ? brightness(ink) > brightness(background) : brightness(background) > brightness(ink));
+            colors.push(rgb(background).join("."));
+            check((await window.mygo.call("Probe.Theme")) === (dark() ? "dark" : "light"));
+        }
+        const nav = (id) => document.querySelector('.app-workspace-sidebar-nav a[data-nav-id="' + id + '"]');
+        function active(id) {
+            const row = nav(id);
+            check(row?.getAttribute("aria-current") === "page");
+            check(document.querySelectorAll('.app-workspace-sidebar-nav a[aria-current="page"]').length === 1);
+            const background = getComputedStyle(row).backgroundColor;
+            check(background !== "rgba(0, 0, 0, 0)" && background !== getComputedStyle(nav("home")).backgroundColor);
+        }
+        stage = "assets-nav";
+        active("assets");
+        stage = "storage-nav";
+        nav("settings:storage").click();
+        await waitFor(() => document.querySelector('section[aria-label="深度捕捉组件"]'));
+        active("settings:storage");
+        check(document.querySelector('section[aria-label="本地存储"]'));
+        stage = "depth";
+        const depthText = () => document.querySelector('section[aria-label="深度捕捉组件"]').innerText;
+        await waitFor(() => !depthText().includes("正在检查组件信息"));
+        check(!/请在.*桌面版|暂时无法读取/.test(depthText()));
+        check(depthText().includes("尚未安装") && depthText().includes("下载组件") && depthText().includes("当前可用"));
+        const variant = depthText().includes("NVIDIA") ? "cuda" : "cpu";
+        stage = "sidebar-collapse";
+        document.querySelector('button[aria-label="收起侧栏"]').click();
+        await waitFor(() => document.querySelector('button[aria-label="展开侧栏菜单"]'));
+        active("settings:storage");
+        nav("settings:channels").click();
+        await waitFor(() => document.querySelector(".model-default-section"));
+        active("settings:channels");
+        document.querySelector('button[aria-label="展开侧栏菜单"]').click();
+        await waitFor(() => document.querySelector('button[aria-label="收起侧栏"]'));
+        active("settings:channels");
+        stage = "isolation";
+        // A plain Request built by the app would gain the token via its fetch
+        // wrapper. XHR here deliberately has no app interceptors.
+        const anonymous = await new Promise((resolve) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("GET", config.baseURL + "/canvas-projects");
+            xhr.onloadend = () => resolve(xhr.status);
+            xhr.send();
+        });
+        lastStatus = anonymous;
+        // CORS can hide the rejection. The host checks the actual HTTP status.
+        check([0, 401, 403].includes(anonymous));
+        const path = "/canvas-projects/lab-media";
+        const base = {
+            revision: 0,
+            nodes: [],
+            connections: [],
+            viewport: { x: 0, y: 0, k: 1 },
+            chatSessions: [],
+            activeChatId: null,
+        };
+        if (step === "create") {
+            stage = "empty";
+            check((await api("/canvas-projects")).projects.length === 0);
+            stage = "upload";
+            const file = await (await fetch("/lab.mp4")).blob();
+            check(file.size > 4194304);
+            const data = new FormData();
+            data.append("file", file, "测试片源.mp4");
+            data.append("kind", "video");
+            const { resource } = await api("/resources", data);
+            stage = "write";
+            check(resource.id);
+            const storageKey = "resource:" + resource.id;
+            const media = { storageKey, url: "", width: 1280, height: 720, mimeType: "video/mp4", bytes: file.size, durationMs: 6000 };
+            await api("/assets/lab-asset", {
+                asset: {
+                    id: "lab-asset",
+                    title: "测试片源",
+                    kind: "video",
+                    tags: [],
+                    coverUrl: "",
+                    data: media,
+                },
+            });
+            const shot = {
+                id: "lab-shot",
+                type: "video",
+                title: "测试镜头",
+                position: { x: 420, y: 170 },
+                width: 320,
+                height: 180,
+                metadata: { assetId: "lab-asset", storageKey, content: "/api/resources/" + resource.id + "/file", durationMs: 6000 },
+            };
+            const note = {
+                id: "lab-note",
+                type: "text",
+                title: "镜头描述",
+                position: { x: 60, y: 170 },
+                width: 280,
+                height: 180,
+                metadata: { content: "测试镜头描述" },
+            };
+            await api(path, {
+                project: {
+                    ...base,
+                    id: "lab-media",
+                    title: "视频工程",
+                    nodes: [note, shot],
+                    connections: [{ id: "lab-link", source: note.id, target: shot.id }],
+                    timeline: {
+                        version: 2,
+                        durationMs: 6000,
+                        tracks: [{ id: "v1", kind: "video", label: "镜头", order: 0 }],
+                        clips: [{ id: "c1", nodeId: shot.id, kind: "video", trackId: "v1", startMs: 0, durationMs: 6000 }],
+                    },
+                },
+            });
+            await api("/canvas-projects/lab-empty", { project: { ...base, id: "lab-empty", title: "空画布" } });
+            await api("/canvas-projects/lab-notes", { project: { ...base, id: "lab-notes", title: "分镜表", nodes: [note] } });
+            await api("/canvas-projects/lab-draft", { project: { ...base, id: "lab-draft", title: "未提交草稿", nodes: [{ ...note, metadata: { content: "仅保存在本机" } }] } });
+        }
+        stage = "read";
+        const { project } = await api(path);
+        check(project.id === "lab-media" && project.nodes.length === 2);
+        check(project.connections[0].target === "lab-shot" && project.timeline.clips[0].durationMs === 6000);
+        const { projects } = await api("/canvas-projects");
+        check(projects.length === 4);
+        for (const id of ["lab-media", "lab-empty", "lab-notes", "lab-draft"]) check(projects.some((p) => p.id === id));
+        check(project.title === (step === "reopen" ? "已编辑工程" : "视频工程"));
+        const url = project.nodes.find((n) => n.id === "lab-shot").metadata.content;
+        check(url.startsWith("/api/resources/"));
+        stage = "range";
+        const part = await fetch(url, { headers: { Range: "bytes=4194304-4195327" } });
+        lastStatus = part.status;
+        check(part.status === 206 && (await part.arrayBuffer()).byteLength === 1024);
+        stage = "decode";
+        const video = document.createElement("video");
+        video.muted = true;
+        video.preload = "auto";
+        document.body.appendChild(video);
+        const event = (name) =>
+            new Promise((resolve, reject) => {
+                video.addEventListener(name, resolve, { once: true });
+                video.onerror = reject;
+            });
+        const first = event("loadeddata");
+        video.src = url;
+        await first;
+        check(video.videoWidth === 1280 && Math.abs(video.duration - 6) < 0.1);
+        stage = "seek";
+        const timings = [];
+        for (let i = 0; i < 20; i++) {
+            const target = i % 2 ? 4.5 : 0.5;
+            const sought = event("seeked");
+            const start = performance.now();
+            video.currentTime = target;
+            await sought;
+            timings.push(Math.round(performance.now() - start));
+            check(Math.abs(video.currentTime - target) < 0.15);
+        }
+        stage = "play";
+        const ended = event("ended");
+        await video.play();
+        await ended;
+        video.remove();
+        if (step === "edit") {
+            stage = "storage";
+            const storage = await host.ReferenceStorageSettings();
+            check(!storage.enabled && !storage.hasSecret && !("secretAccessKey" in storage));
+            let invalidUpload = false;
+            try {
+                await host.UploadReferenceMedia([]);
+            } catch {
+                invalidUpload = true;
+            }
+            check(invalidUpload);
+            const usage = await host.StorageSettings();
+            check(usage.usedBytes > 4194304 && usage.freeBytes > 0);
+            stage = "export";
+            const id = url.split("/")[3];
+            check(await host.SaveOwnedMedia("sample-copy.mp4", id));
+            check(!(await host.SaveOwnedMedia("cancel.mp4", id)));
+            const srt = new TextEncoder().encode("1\n00:00:00,000 --> 00:00:01,000\n字幕\n");
+            check(await host.SaveOwnedArtifact("subtitle.srt", btoa(String.fromCharCode(...srt))));
+            stage = "edit";
+            await api(path, { project: { ...project, title: "已编辑工程" } });
+            stage = "stale";
+            let rejected = false;
+            try {
+                await api(path, { project: { ...project, title: "旧稿误写" } });
+            } catch {
+                rejected = lastStatus === 409;
+            }
+            check(rejected);
+        }
+        if (step !== "create") {
+            stage = "editor";
+            location.hash = "#/canvas/lab-media";
+            await waitFor(() => document.querySelector('.canvas-editor-shell [data-node-id="lab-shot"]'));
+            check(document.querySelector('[data-node-id="lab-note"]'));
+            stage = "canvas-theme";
+            check(dark() && (await window.mygo.call("Probe.Theme")) === "dark");
+        }
+        async function events(url) {
+            const reader = (await fetch(url)).body.getReader();
+            const decoder = new TextDecoder();
+            let body = "";
+            let early = false;
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                body += decoder.decode(value);
+                if (body.includes("first") && !body.includes("last")) early = true;
+            }
+            check(body === "data: first\n\ndata: last\n\n");
+            return early ? "split" : "buffered";
+        }
+        stage = "loopback";
+        const loop = await events(stream);
+        check(loop === "split");
+        stage = "protocol";
+        const protocol = await events("/lab.events");
+        await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " nav=ok projects=4 video=ended loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
+    }
+    const timer = setTimeout(() => probe.Report("FAIL timeout=" + stage + " status=" + lastStatus), 50000);
+    run()
+        .catch(() => probe.Report("FAIL stage=" + stage + " status=" + lastStatus))
+        .finally(() => clearTimeout(timer));
+})();

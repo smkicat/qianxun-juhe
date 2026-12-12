@@ -1,6 +1,7 @@
 import { App, Button } from "antd";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
+import { activeSettingsSection } from "@/lib/settings-navigation";
 import { useNavigate, useSearchParams } from "react-router";
 
 import { useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
@@ -16,35 +17,25 @@ import { PageHeader } from "@/components/layout/workspace-page";
 
 type ConfigSectionKey = "account" | "channels" | "models" | "storage" | "diagnostics";
 
-export function isConfigSection(value: string | null): value is ConfigSectionKey {
-    return value === "account" || value === "channels" || value === "storage" || value === "diagnostics";
-}
-
 export default function SettingsPage() {
     const { message } = App.useApp();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedSection = searchParams.get("section");
     const customChannelsEnabled = useUserStore((state) => state.features.customChannelsEnabled);
-    const initialSection = isConfigSection(requestedSection) ? requestedSection : "channels";
-    const [activeTab, setActiveTab] = useState<ConfigSectionKey>(initialSection === "models" ? "channels" : initialSection);
+    const activeTab = activeSettingsSection(requestedSection, Boolean(getDesktopAppBinding()?.StorageSettings));
+    const pane = activeTab === "diagnostics" ? "channels" : activeTab;
     const config = useConfigStore((state) => state.config);
     const effectiveConfig = useEffectiveConfig();
     const updateConfig = useConfigStore((state) => state.updateConfig);
     const shouldPromptContinue = searchParams.get("continue") === "1";
     const userChannels = config.channels.filter((channel) => channel.scope !== "system");
-    const nativeStorage = Boolean(getDesktopAppBinding()?.StorageSettings);
     useLayoutEffect(() => {
         document.body.classList.add("app-user-overlays");
         return () => document.body.classList.remove("app-user-overlays");
     }, []);
 
-    useEffect(() => {
-        setActiveTab(isConfigSection(requestedSection) && (requestedSection !== "storage" || nativeStorage) ? requestedSection : "channels");
-    }, [requestedSection, nativeStorage]);
-
     const selectSection = (section: ConfigSectionKey) => {
-        setActiveTab(section);
         const next = new URLSearchParams(searchParams);
         next.set("section", section);
         setSearchParams(next, { replace: true });
@@ -126,9 +117,9 @@ export default function SettingsPage() {
                 </div> : null}
             <div className="settings-library-frame flex min-h-0 flex-1 flex-col md:flex-row">
                 <section className="settings-content flex min-h-0 min-w-0 flex-1 flex-col">
-                    <div className="app-workspace-scroll app-section-page-content min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                    <div key={pane} className="app-workspace-scroll app-section-page-content min-h-0 flex-1 overflow-y-auto overscroll-contain">
                         <div className="settings-pane-root mx-auto w-full max-w-none">
-                            {panes[activeTab === "diagnostics" ? "channels" : activeTab]}
+                            {panes[pane]}
                         </div>
                     </div>
                 </section>

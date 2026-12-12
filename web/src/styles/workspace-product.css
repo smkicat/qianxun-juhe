@@ -885,18 +885,6 @@
     position: relative;
     isolation: isolate;
 }
-.app-user-workspace .app-workspace-nav-active-pill {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    border-radius: inherit;
-    background: var(--user-surface-muted);
-    pointer-events: none;
-}
-.app-user-workspace .app-workspace-nav-link > :not(.app-workspace-nav-active-pill) {
-    position: relative;
-    z-index: 1;
-}
 .app-user-workspace .app-workspace-nav-icon {
     display: grid;
     width: 20px;
@@ -1270,10 +1258,6 @@
     min-height: 50px !important;
     font-size: 16px !important;
 }
-.app-user-workspace.app-product-workspace .app-workspace-nav-link.is-active:not([data-nav-id="new"]) {
-    background: var(--user-surface-hover) !important;
-    color: var(--user-ink) !important;
-}
 .app-user-workspace.app-product-workspace .app-workspace-nav-link:hover:not(.is-active):not([data-nav-id="new"]) {
     background: var(--user-surface-hover) !important;
     color: var(--user-ink) !important;
@@ -1348,8 +1332,10 @@
     background: var(--sidebar-create-hover) !important;
 }
 .app-user-workspace.app-product-workspace .app-workspace-nav-link.is-active:not([data-nav-id="new"]) {
-    background: var(--user-surface-hover) !important;
-    font-weight: 400 !important;
+    background: color-mix(in srgb, var(--user-ink) 11%, var(--user-surface)) !important;
+    color: var(--user-ink) !important;
+    font-weight: 600 !important;
+    transition: none;
 }
 .app-user-workspace.app-product-workspace .app-workspace-nav-link .app-workspace-nav-icon {
     width: 20px !important;

@@ -1,0 +1,135 @@
+name: Build MyGo Windows release
+
+on:
+  push:
+    tags: ['mygo-build/v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version in VERSION, including v
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qianxun-mygo-release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: github.repository == 'smkicat/qianxun-juhe' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/mygo-build/'))
+    runs-on: windows-2022
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: '1'
+      GOTOOLCHAIN: local
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check version and source
+        env:
+          EXPECTED: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < VERSION)"
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF_NAME" == "mygo-build/$version" || "$GITHUB_REF_NAME" =~ ^mygo-build/${version//./\\.}-r[1-9][0-9]*$ ]]
+          else
+            [[ "$EXPECTED" == "$version" ]]
+          fi
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          grep -Fxq "## $version" CHANGELOG.md
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/cmd/desktoplab/go.mod
+          cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.15.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils
+      - name: Select native compiler and installer
+        shell: pwsh
+        env:
+          MSYSTEM_PREFIX: ${{ steps.msys2.outputs.msys2-location }}\ucrt64
+        run: |
+          & ./scripts/assert-windows-dwarf5-cgo.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) { choco install nsis --no-progress -y }
+      - name: Check login, music and frontend contracts
+        shell: pwsh
+        working-directory: web
+        run: |
+          bun install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          bun run typecheck
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          bun test --smol test/channel-settings-pane.test.tsx test/beefapi-connection.test.ts test/audio-generation.test.ts test/audio-speech-events.test.ts
+      - name: Build, run native WebView2 tests and install to an empty directory
+        run: python -u scripts/build-mygo-windows.py
+      - name: Prepare verified release files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd backend/cmd/desktoplab
+          go vet ./...
+          cd ../../..
+          git archive --format=tar.gz -o "dist/QianxunJuhe-$VERSION-source.tar.gz" HEAD
+          cd dist
+          sha256sum "QianxunJuhe-$VERSION-windows-amd64-setup.exe" "QianxunJuhe-$VERSION-source.tar.gz" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyGo-Windows-${{ github.sha }}
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+
+  draft:
+    needs: windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: MyGo-Windows-${{ github.sha }}
+          path: dist
+      - name: Create versioned GitHub release draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < VERSION)"
+          (cd dist && sha256sum --check SHA256SUMS.txt)
+          awk -v title="## $version" '/^## / { if (found) exit; found=($0==title) } found { print }' CHANGELOG.md > "$RUNNER_TEMP/release.md"
+          test -s "$RUNNER_TEMP/release.md"
+          printf '\n[源码与许可](https://github.com/%s/blob/%s/THIRD_PARTY_NOTICES.md) · [媒体组件对应源码](https://github.com/%s/releases/tag/media-%s)\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$(jq -r .version release/media-runtime.json)" >> "$RUNNER_TEMP/release.md"
+          if gh release view "$version" --json isDraft,targetCommitish > "$RUNNER_TEMP/existing.json" 2>/dev/null; then
+            jq -e --arg sha "$GITHUB_SHA" '.isDraft == true and .targetCommitish == $sha' "$RUNNER_TEMP/existing.json"
+          else
+            gh release create "$version" --target "$GITHUB_SHA" --draft --title "千寻聚合 $version · MyGo" --notes-file "$RUNNER_TEMP/release.md"
+          fi
+          gh release upload "$version" "dist/QianxunJuhe-$version-windows-amd64-setup.exe" "dist/QianxunJuhe-$version-source.tar.gz" dist/SHA256SUMS.txt --clobber
