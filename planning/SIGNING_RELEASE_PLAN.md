@@ -2,6 +2,15 @@
 
 让千寻聚合以开源项目形式直接提供 Windows 和 macOS 安装包，尽量减少主体认证、证书采购和持续维护手续。支持 GitHub 云端构建与本机 Windows 正式打包，官网发布中心以现有视频节点为主下载、GitHub 为备用下载。本文件继续作为本次发布规划的唯一主方案。
 
+## Windows v0.3.0 新安装
+
+本版分发单独的 MyGo 安装器与源码。以下原有覆盖升级及 ZIP 签名流程仍用于 Wails 系列，禁止向其更新清单写入 MyGo 安装包。macOS 保持 v0.2.4 预览版。Windows v0.3.0 只能安装到空目录，后续 MyGo 版本之间的更新、签名与回退需单独验收。
+
+1. 在 main 上用 `mygo-build/v0.3.0` 触发 [原生构建](../.github/workflows/mygo-windows.yml)，核对 WebView2、媒体、组件签名、协议包和全新安装。GitHub 草稿包含 EXE、对应提交的源码归档和 SHA256SUMS.txt。
+2. 用 `mygo-preview/v0.3.0` 触发 [发布校验](../.github/workflows/publish-mygo.yml)。重试在末尾追加 `-r1` 等序号。发布前核对工作流状态、源码提交、归档和全部下载文件哈希。校验清单支持 Git for Windows 的二进制标记。
+3. 从公开预览下载原始 EXE，对照 GitHub 摘要与清单再做安装和启动验收。将实际文件和结果写入 `release/published-v0.3.0.json` 后，使用 `mygo-publish/v0.3.0` 正式发布相同文件。保留旧版 latest 标记和签名源，MyGo 使用具体版本的直达链接。
+4. 镜像只增加该版 Windows 安装器和对应源码，核对 HTTPS 全量与分段读取。发布中心按平台选取最新版，Windows 使用 stable，两个 Mac 架构继续使用原 preview 条目。切换前核对本次和上版可用文件，保留签名源指向的旧版。
+
 ## 已确定的方向
 
 - 软件名称为千寻聚合，源码完整开源，首版面向 Windows 和 macOS。

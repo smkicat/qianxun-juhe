@@ -4,11 +4,21 @@
 
 ## 记录规则
 
-按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。用户已授权保存本地方案并开始实施；未授权直接公开推送、生产发布或购买签名服务。
+按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
-## 2026-12-13 · Windows v0.3.0 候选
+## 2026-12-13 · Windows v0.3.0 正式版
 
-源码提交 `4135a723bf69cd8ce3bb7ac7352aa28f1808469d`。[GitHub 原生构建](https://github.com/smkicat/qianxun-juhe/actions/runs/48997522456)、[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/48997514883)、[浏览器测试](https://github.com/smkicat/qianxun-juhe/actions/runs/48997514864) 分别保留结果。本机候选包 157,466,754 字节，SHA-256 为 `73e9701e4de7c9f37a76e161880a75d7f95a0e57e626123f7035a4f1e48301fe`，仅用于本机对照，GitHub 发布以云端校验值为准。
+[GitHub 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.0) · [原包验收回执](../release/published-v0.3.0.json) · [公开预览](https://github.com/smkicat/qianxun-juhe/actions/runs/49000898644) · [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49001413969)
+
+云端三次 WebView2 进程均得到 `depth=cpu nav=ok`。首次预览校验发现 Windows 的 sha256sum 使用星号标识二进制文件，修正读取格式后逐行核对文件名、哈希、数量和源码提交，未修改产物。下载 GitHub 原包并与摘要、校验清单双重比对，在空目录安装，退出码 0。核对主程序、原 ICO、86 个协议包、音频协议、媒体与 Node 运行时、MyGo 依赖声明。实际窗口验证侧栏、模型配置、账号入口、存储、深浅两色和折叠展开。点击“重新检查”后显示 NVIDIA 加速、尚未安装、约 3.5 GB 下载及 14.4 GB 空间需求。重复启动后第二个进程退出，原窗口保留。本轮未迁移旧数据。GitHub 正式版与已验收预览版使用相同字节。
+
+Chrome 通过 Playwright 运行 `bun test test/login-progress.browser.test.ts`，12 项断言通过。使用本机模拟服务，验证登录请求延迟时不可重复点击，等待期间能显示链接，取消、授权过期、拒绝和确认后隐藏链接，重试后可显示账户操作。未使用真实账号。与 `channel-settings-pane.test.tsx`、`beefapi-connection.test.ts` 合跑，11 个测试共 86 项断言通过。
+
+[官网下载中心](https://qianxunjuhe.com/downloads) 已用 Chrome 核对，Windows v0.3.0 主下载与 GitHub 备用地址指向相同安装包，两个 Mac 选项仍为 v0.2.4 预览。下载节点分别验证 EXE 与源码的 HTTPS 全文件 SHA256 和分段请求 206。GitHub latest 与旧客户端三个签名源仍指向 v0.2.4，避免旧客户端收到跨架构安装包。核对版本、使用状态与逐文件哈希后，从下载节点移除 v0.2.2 和 v0.2.3 共 14 个旧发行文件，释放 2,034,923,780 字节。保留 v0.2.4、v0.3.0 两版，软件目录含公共组件共 2,689,454,746 字节。
+
+源码提交 `4135a723bf69cd8ce3bb7ac7352aa28f1808469d`。[GitHub 原生构建](https://github.com/smkicat/qianxun-juhe/actions/runs/48997522456)、[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/48997514883)、[浏览器测试](https://github.com/smkicat/qianxun-juhe/actions/runs/48997514864) 均通过。正式 EXE 为 157,455,735 字节，SHA-256 为 `5dd07b881672862067ee5c7f338ca62024e12dee1b58088a85154606653d2627`。本机候选包已替换成此文件。
+
+本地发布文件核对后，清理旧实验安装包、v0.1.0 至 v0.2.3 的旧包与 v0.2.4 重复构建共 35 个文件，释放 8,773,750,158 字节。保留 v0.2.4 正式回退文件和 v0.3.0 新安装包，共 8 个文件、1,174,862,474 字节。用户安装目录和数据未清理。
 
 本机验收包括 `python scripts/build-mygo-windows.py` 新装核对 86 个协议包、Node 和原生媒体运行时，原生窗口三次独立启动均返回 `depth=cuda nav=ok`，确认出现“尚未安装”“下载组件”和可用空间。未点击下载。Go 的 beefapi、depthcapture、depthruntime、referencestorage、generation 五个包通过，网页端 7 个定向文件 33 项通过，类型检查与 ESLint 通过。
 

@@ -11,7 +11,7 @@
 
 ## MyGo 新架构与 v0.2.4 的区别
 
-**Windows v0.3.0 使用全新的 MyGo 桌面架构。** 请以 [GitHub Releases](https://github.com/smkicat/qianxun-juhe/releases) 中公开的版本和校验文件为准。若尚未列出，可继续使用下表中已发布的版本。
+**Windows v0.3.0 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.0/QianxunJuhe-v0.3.0-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.0/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.0)
 
 | 使用场景 | v0.2.4 | v0.3.0 Windows |
 | --- | --- | --- |
@@ -30,7 +30,7 @@
 
 | 平台 | 分发方式 | 当前状态 |
 | --- | --- | --- |
-| Windows x64 | EXE 安装包；ZIP 用于便携使用与应用内更新 | v0.2.4 已发布，完成正式包安装、登录与项目保留、浅色搜索框验收 |
+| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.0 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.0)，已验证新装、启动、主题与组件检测 |
 | macOS Apple Silicon / Intel | DMG 安装包；ZIP 用于应用内更新 | v0.2.4 预览版，两种架构均已构建，尚无真实 Mac 安装与交互验收 |
 
 优先从[官网发布中心](https://qianxunjuhe.com/downloads)下载，macOS 默认选择 Apple Silicon（ARM64），Intel 用户可在下拉框切换。网络不畅时，可使用页面中的 GitHub 备用下载，并核对对应文件的 SHA256。
@@ -56,19 +56,19 @@
 | 第三方接入 | 保留服务地址、API Key、模型和协议配置，可接入图片、音频等第三方服务 |
 | 本地工作区 | 项目、素材和剪辑数据保存在本机；未登录也可编辑、剪辑和导出，不自动跨电脑同步 |
 | 千寻账号 | 浏览器授权登录；查看积分余额、抵扣券余额、使用任务与财务记录 |
-| 安装与更新 | 官网下载、GitHub 备用下载及应用内更新；更新清单使用项目自有签名校验 |
+| 安装与更新 | MyGo 首版在空目录安装，通过 SHA256 核对下载文件。应用内签名更新仍供旧版使用 |
 | 桌面体验 | 默认浅色，可切换深色；Windows 关闭窗口隐藏到系统托盘，最小化进入任务栏 |
 | 可选深度捕捉 | 首次使用时确认下载组件与模型，展示下载量和空间需求；普通视频生成无需安装 |
 
 千寻登录授权持续保留，直到退出登录、修改账号密码或撤销授权。项目保存在本机并不意味着模型推理全部离线：使用在线模型时，提示词及所需参考素材会发送给所选服务。
 
-Windows v0.2.3 已完成本机升级保留登录和项目、1080p 视频深度处理及播放验证。完整范围和仍待验收的能力见[功能矩阵](planning/FEATURE_MATRIX.md)与[Windows 验收记录](planning/WINDOWS_ACCEPTANCE.md)，不以构建成功代替所有平台的实际验收。
+MyGo Windows 已在空工作区验证项目保存与重开、视频拖动播放、浅深色切换、组件检测和空间统计。登录交互使用模拟服务验收。旧版的 1080p 深度处理记录见 [Windows 验收记录](planning/WINDOWS_ACCEPTANCE.md)。新版尚需验证真实账号、模型推理和同系列更新，详见[功能矩阵](planning/FEATURE_MATRIX.md)。
 
 ## 源码和实施状态
 
 千寻聚合基于 [glanderness/BeefTV](https://github.com/glanderness/BeefTV) 在历史提交 [`2327ee2d80282b10dd8bef0f26b48990d46f5c3b`](https://github.com/glanderness/BeefTV/commit/2327ee2d80282b10dd8bef0f26b48990d46f5c3b)（v1.7.26）发布的 MIT 许可代码二次开发，在本仓库 `main` 上独立维护，开发起点为该固定历史提交。
 
-该固定历史提交是源码起点，后续上游版本用于功能研究和对照，没有直接以其最新分支作为基座。每项后续引入的内容须记录来源与适用许可，历史 MIT 许可不自动适用于上游之后的全部新增代码。本项目独立维护，不代表 BeefTV 官方产品或官方背书。感谢上游作者与贡献者。
+本版另按 [v1.7.27 历史 MIT 提交](planning/SOURCE_PROVENANCE.md) 合入音乐格式和流式交付修复。后续受限版本仅作功能对照。千寻聚合独立维护桌面宿主、账号与工作区集成，使用 [MyGo](https://github.com/egoist/mygo/tree/v1.0.0-beta.11) 作为 Windows 桌面框架。感谢原项目和依赖库的贡献者。
 
 - [完整实施方案](QIANXUNTV_PLAN.md)
 - [实施记录](planning/IMPLEMENTATION_PROGRESS.md)

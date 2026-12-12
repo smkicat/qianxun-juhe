@@ -2,7 +2,18 @@
 
 安装包不使用付费代码签名证书。Windows 可能显示“未知发布者”或 SmartScreen 提示；macOS 未经过 Apple 公证，首次打开可能被系统阻止。受组织策略或 Smart App Control 限制的设备可能无法运行。请从千寻聚合官网发布中心或 [smkicat/qianxun-juhe Releases](https://github.com/smkicat/qianxun-juhe/releases) 下载，并核对 SHA256。
 
-Windows 安装包命名为 `QianxunJuhe-vX.Y.Z-windows-amd64-setup.exe`；macOS 的 ARM64 与 Intel amd64 DMG 先以预览版提供，尚未经用户侧真实 Mac 交互安装验收。下文的 QianxunTV 可执行文件和数据目录是兼容标识，保留以便已有账号和项目继续使用。
+## Windows x64 · MyGo v0.3.0
+
+1. 确认系统已安装 WebView2。在 [v0.3.0 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.0) 下载 `QianxunJuhe-v0.3.0-windows-amd64-setup.exe` 和 `SHA256SUMS.txt`。在下载目录运行 `Get-FileHash .\QianxunJuhe-v0.3.0-windows-amd64-setup.exe -Algorithm SHA256`，核对文件名及完整校验值。
+2. 选择当前用户可写的空目录，例如 `D:\QianxunJuhe`。安装器默认使用 `%LOCALAPPDATA%\Programs\QianxunJuheMyGo`。如果目标中已有文件，请另选目录，切勿清空原目录。
+3. 在开始菜单打开「千寻聚合 MyGo」，也可运行安装目录中的 `QianxunMyGo.exe`。首次启动会打开空工作区，账号、项目和模型均需重新设置。旧版可继续独立使用。
+4. 登录时等系统浏览器打开，按提示确认授权。浏览器未弹出时可复制登录链接。授权过期后可重新连接。进入「存储设置」检查剩余空间，按需下载深度捕捉组件。
+
+**请保留安装目录中的 `data`。** 项目和素材位于 `data\workspace`，WebView2 配置位于 `data\webview`。关闭窗口会隐藏到托盘，完全退出请使用托盘菜单。此版不使用旧版的 ZIP、覆盖安装或自动更新流程。
+
+## 旧版 Wails 与 macOS 预览版
+
+以下说明仅适用于原系列。macOS 的 ARM64 与 Intel amd64 DMG 先以预览版提供，尚未经用户侧真实 Mac 交互安装验收。下文的 QianxunTV 可执行文件和数据目录是兼容标识。
 
 Windows 点击右上角 × 会隐藏到系统托盘；最小化按钮进入任务栏；点击托盘图标可恢复。真正退出请使用托盘菜单“退出千寻聚合”。覆盖安装和卸载会请求明确退出，未能正常退出时可重试或取消。
 

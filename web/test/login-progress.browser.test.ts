@@ -1,0 +1,91 @@
+import { expect, test } from "bun:test";
+import { chromium } from "playwright";
+import type { BeefAPIConnectionSummary } from "../src/services/api/beefapi-connection";
+
+test("account screen reports opening, cancellation, expiry, rejection and successful authorization", async () => {
+    const build = await Bun.build({
+        entrypoints: [import.meta.dir + "/fixtures/login-progress-harness.tsx"],
+        target: "browser",
+        // Bun does not implement Vite's lazy model-icon glob.
+        banner: "import.meta.glob = () => ({});",
+        define: { "import.meta.env": "{}", "process.env.NODE_ENV": '"production"', __APP_VERSION__: '"test"' },
+        plugins: [{
+            name: "app-alias",
+            setup(builder) {
+                builder.onResolve({ filter: /^@\// }, (args) => ({ path: Bun.resolveSync("../src/" + args.path.slice(2), import.meta.dir) }));
+            },
+        }],
+    });
+    if (!build.success) throw new Error(build.logs.join("\n"));
+    const script = await build.outputs.find((file) => file.kind === "entry-point")!.text();
+    const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true });
+    const page = await browser.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    let connection: BeefAPIConnectionSummary = { state: "disconnected", hasCredential: false };
+    let starts = 0;
+    const opening = Promise.withResolvers<void>();
+    const verificationUri = "https://example.invalid/desktop-auth";
+    const account = { id: "test-account", display_name: "本地测试" };
+    await page.route("**/*", async (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname === "/") return route.fulfill({ contentType: "text/html; charset=utf-8", body: '<div id="root"></div><script type="module" src="/app.js"></script>' });
+        if (pathname === "/app.js") return route.fulfill({ contentType: "text/javascript; charset=utf-8", body: script });
+        if (pathname === "/api/beefapi/connection/start") {
+            starts++;
+            connection = { state: "connecting", hasCredential: false };
+            await opening.promise;
+            connection = { state: "pending", verificationUri, hasCredential: false };
+        }
+        if (pathname === "/api/beefapi/connection/cancel") connection = { state: "cancelled", hasCredential: false };
+        if (pathname === "/api/beefapi/connection/disconnect") connection = { state: "disconnected", hasCredential: false };
+        if (pathname.startsWith("/api/beefapi/connection")) return route.fulfill({ json: { code: 0, data: connection } });
+        if (pathname === "/api/beefapi/account") return route.fulfill({ json: { code: 0, data: { account, wallet: {} } } });
+        if (pathname === "/api/workspace/model-config") {
+            const config = { channels: [{ id: "beefapi", pinned: true, presetVersion: 1, models: [] }] };
+            return route.fulfill({ json: { code: 0, data: { config, revision: 1 } } });
+        }
+        await route.abort();
+    });
+    try {
+        await page.goto("http://localhost/");
+        page.setDefaultTimeout(8000);
+        const button = (name: string) => page.getByRole("button", { name, exact: true });
+        const status = (text: string) => page.getByRole("status").filter({ hasText: text }).first().waitFor({ timeout: 8000 });
+        await button("登录千寻账号").click();
+        await status("正在打开登录页面");
+        expect(await button("登录千寻账号").count()).toBe(0);
+        opening.resolve();
+        await status("等待浏览器授权");
+        expect(await page.getByLabel("登录授权链接").inputValue()).toBe(verificationUri);
+        await page.getByRole("button", { name: /^取\s*消$/ }).click();
+        await button("重新连接").waitFor();
+        expect(await page.getByText("已取消本次连接").count()).toBe(1);
+        expect(await page.getByLabel("登录授权链接").count()).toBe(0);
+        await button("重新连接").click();
+        await status("等待浏览器授权");
+        connection = { state: "expired", hasCredential: false };
+        await button("重新连接").waitFor();
+        expect(await page.getByText("授权已过期，请重新连接").count()).toBe(1);
+        expect(await button("复制登录链接").count()).toBe(0);
+        await button("重新连接").click();
+        await status("等待浏览器授权");
+        connection = { state: "rejected", hasCredential: false, verificationUri };
+        await button("重新连接").waitFor();
+        expect(await page.getByText("授权被拒绝").count()).toBe(1);
+        expect(await page.getByLabel("登录授权链接").count()).toBe(0);
+        await button("重新连接").click();
+        await status("等待浏览器授权");
+        connection = { state: "pending", hasCredential: true, verificationUri };
+        await status("正在完成登录");
+        expect(await page.getByLabel("登录授权链接").count()).toBe(0);
+        connection = { state: "connected", hasCredential: true, account };
+        await button("退出登录").waitFor();
+        expect(await button("打开千寻账户").count()).toBe(1);
+        expect(starts).toBe(4);
+        expect(errors).toEqual([]);
+    } finally {
+        opening.resolve();
+        await browser.close();
+    }
+}, 60000);

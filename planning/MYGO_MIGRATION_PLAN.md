@@ -1,6 +1,6 @@
 # 千寻聚合桌面端 MyGo 迁移与自主研发计划
 
-2026-12-13 · Windows v0.3.0 构建与验收中 · [执行记录](IMPLEMENTATION_PROGRESS.md) · 尚未切换稳定版
+2026-12-13 · [Windows v0.3.0 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.0) 已发布 · [执行记录](IMPLEMENTATION_PROGRESS.md) · 新安装独立分发，原更新源与 macOS 预览版保留
 
 **界面约束**　复用已有千寻聚合 ICO、透明托盘图标和原 React 页面。工作台默认浅色，保留深色切换和记忆。画布维持原有的独立主题。每轮在原生客户端检查项目、资产、搜索框、画布和原生主题同步，禁止因换框架而另行重绘图标或改版。
 
@@ -14,7 +14,7 @@
 
 | 范围 | 方案 | 验证依据 |
 | --- | --- | --- |
-| 桌面框架 | Wails v2.16.0 继续负责稳定版。隔离试验固定 MyGo v1.0.0-beta.11，升级候选版本须重跑对照 | [MyGo 固定版本](https://github.com/egoist/mygo/tree/v1.0.0-beta.11)、[模块声明](https://github.com/egoist/mygo/blob/v1.0.0-beta.11/go.mod) 要求 Go 1.27.3。当前 [后端模块](../backend/go.mod) 声明 Go 1.25.0，本机 Go 1.27.3。先隔离试验工具链，再评估 CI 和正式模块升级 |
+| 桌面框架 | Windows v0.3.0 固定 MyGo v1.0.0-beta.11，升级候选版本须重跑对照。Wails 继续用于原版 | [MyGo 固定版本](https://github.com/egoist/mygo/tree/v1.0.0-beta.11)、[独立模块](../backend/cmd/desktoplab/go.mod) 固定 Go 1.27.3。[后端模块](../backend/go.mod) 仍声明 Go 1.25.0 |
 | 用户界面 | 保留 React 创作区、画布与时间线。可选用 Go 原生窗口试做下载进度或项目窗口，比较可访问性、主题和维护量后决定 | [MyGo 前端文档](https://github.com/egoist/mygo/blob/v1.0.0-beta.11/docs/frontend.md)。Windows 仍用 WebView2，macOS 仍用 WKWebView。不能将纯原生窗口的性能套到整个工作台 |
 | 业务与媒体 | 两个桌面入口共用同一套本地 Go 服务、React 业务 API、SQLite、Pi 宿主、FFmpeg 和深度捕捉组件 | 保持现有 SQLite 驱动、CGO 和原生工具链。首轮不换数据库、不改工程格式、不引入第二套任务执行器 |
 | 安装与更新 | 采用独立程序名、快捷方式、数据路径和实验版身份。预览版不接入生产更新源 | [专用打包脚本](../scripts/build-mygo-windows.py)。后续版本仅在 MyGo 自身渠道验证升级、验签和失败恢复 |
@@ -46,6 +46,27 @@
 | 登录与服务 | 自动打开与复制链接均可授权，重开保留，撤销立即生效。删除普通 API Key 不影响客户端登录。分别核对积分、抵扣券、任务和流水。访客可离线编辑、剪辑、导出。保留用户自选第三方渠道，站点凭据与自带密钥分离 |
 | 任务与媒体 | 模拟断网、休眠、重启、未知提交结果、链接失效和磁盘不足。按原任务取回，产物只绑定一次。官方视频 URL 直达本机，服务器不代理、归档、转码或合并。按需验证 CPU、CUDA 组件安装和续传，仅复用本次安装已下载的模型，不扩大基础包 |
 | 质量检查 | 按 80 项逐批核验新安装功能，记录可复现的错误和性能指标。新建数据损坏、重复提交、权限隔离失败等问题须优先修复 |
+
+#### Windows v0.3.0 接口对照
+
+按 [React 接口](../web/src/services/desktop-runtime.ts)、[预载桥](../backend/cmd/desktoplab/bridge.js) 和 [宿主](../backend/cmd/desktoplab/main_windows.go) 核对。原 23 个方法中 11 个已接通，12 个未注册。未注册的方法不向界面声明可用。另有主题方法 `SetDarkTheme`，独立于这 23 项。
+
+| 接口 | 入口与数据 | 失败、取消或未接入原因 |
+| --- | --- | --- |
+| RuntimeConfig | desktop-runtime 读取本机服务地址和本次启动凭据 | 非工作区页面拒绝调用，认证失败不能取资源 |
+| SaveOwnedMedia | desktop-media-save 提交文件名、资源 ID，系统对话框选择目的地 | 取消返回 false，资源不存在或写入失败报错 |
+| SaveOwnedArtifact | 同一保存入口提交文件名和编码内容，宿主写入导出文件 | 取消不写入，失败不显示保存成功 |
+| StorageSettings | 存储设置读取工作区路径、已用和剩余字节数 | 磁盘检查错误返回界面，不虚构容量 |
+| ChooseStorageDirectory、MigrateStorage、CleanupPreviousStorage | 存储设置仅展示新工作区路径 | 不读取或清理旧安装目录。新工作区移动功能待实现 |
+| DepthComponentStatus | 组件面板传递刷新标志，返回设备、组件状态与进度 | 读取失败可重新检查，调用上限 25 秒 |
+| DownloadDepthComponents | 用户确认下载后返回启动状态 | 资源不足时界面禁用下载，下载错误可重试 |
+| PauseDepthComponentDownload | 组件面板暂停并读取新状态 | 取消时不启动捕捉任务，暂停失败显示原因 |
+| ReferenceStorageSettings | 参考存储设置读取公开配置 | 仅标识密钥是否存在，令牌内容不回传 |
+| SaveReferenceStorage | 参考存储设置提交配置，返回公开字段 | 上传或测试时禁止同时保存 |
+| TestReferenceStorage | 在当前配置下执行连接检查 | 互斥保护，一分钟超时，真实存储待测 |
+| UploadReferenceMedia | reference-link-replacement 提交 1–20 个本地资源 ID，返回链接映射 | 拒绝越界数量和并发写入，失败不替换链接 |
+| OpenBeefTVX、OpenBeefTVWebsite、OpenBeefTVGitHub | 旧推广外链 | 已停用，不重新注册。账号授权另走本地服务 |
+| UpdateStatus、CheckForUpdate、DownloadUpdate、InstallUpdate、ConfirmUpdateStartup、OpenUpdateLogDirectory | 原更新入口与日志目录 | 不接入 Wails 更新源，同系列更新及恢复待后续版本演练 |
 
 ### M3　安装、更新与回退演练
 
@@ -90,7 +111,7 @@
 
 | 功能 ID | 功能 | 主责批次 | 专项检查 | M0 基线与本轮证据 |
 | --- | --- | --- | --- | --- |
-| QTV-ACCOUNT-001 | 浏览器授权千寻账号 | M2 | 自动打开与复制链接都能完成授权，取消、过期与重放均失败 | 局部 · 登录进度、复制及取消状态 |
+| QTV-ACCOUNT-001 | 浏览器授权千寻账号 | M2 | 自动打开与复制链接都能完成授权，取消、过期与重放均失败 | 局部 · 模拟登录进度、取消、过期、拒绝和重试成功 |
 | QTV-ACCOUNT-002 | 退出、换账号、设备撤销 | M2 | 重开保持登录，改密、退出、撤销后失效，换号不串线上任务 | 历史 · 保持登录与撤销 |
 | QTV-ACCOUNT-003 | 未登录本地创作 | M2 | 未连接千寻时本地编辑导出可用，本站生成受限 | 局部 · 离线工程读写 |
 | QTV-ACCOUNT-004 | 本站账号与人民币余额入口 | M2 | 核对积分、抵扣券两项余额及日志、流水入口，金额按人民币显示 | 历史 · 双余额及流水入口 |

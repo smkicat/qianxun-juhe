@@ -12,6 +12,10 @@
 | `4d58a22d8ea613127cbfe371ec6e8d57d40fea90` / v1.7.27 | 基座之后的 MIT 音乐交付修复 | 2026-12-13 按文件合入 QTV-AUDIO-002 |
 | `63c288a8a76db32f4c98eb3ce1b7957df62d1094` / v2.9.1系列 | 完整功能目标与验收对照 | 仅用于需求盘点；本批没有从该快照复制生产实现，也没有整仓merge/rebase到该版本 |
 
+## 2026-12-13 · Windows 桌面宿主
+
+固定使用 [MyGo v1.0.0-beta.11](https://github.com/egoist/mygo/tree/v1.0.0-beta.11)，[MIT 许可](https://github.com/egoist/mygo/blob/v1.0.0-beta.11/LICENSE)，Copyright (c) 2026 MyGo contributors。[独立模块](../backend/cmd/desktoplab/go.mod) 固定依赖，Windows 包在 `agent-host/licenses/go` 携带实际依赖的声明。千寻聚合实现宿主、原生桥接、工作区与安装器，继续使用历史 React 界面、Go 业务模块和已有品牌资源。
+
 ## 2026-12-13 · QTV-AUDIO-002 的来源
 
 核对 [固定提交](https://github.com/glanderness/BeefTV/commit/4d58a22d8ea613127cbfe371ec6e8d57d40fea90) 的父提交为上述历史基座，并读取该提交的 [MIT 许可](https://github.com/glanderness/BeefTV/blob/4d58a22d8ea613127cbfe371ec6e8d57d40fea90/LICENSE)。保留原有版权和通知，按以下范围选择性合入。其后的许可变更和受限新代码未纳入本批。
