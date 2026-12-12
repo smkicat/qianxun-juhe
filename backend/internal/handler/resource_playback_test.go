@@ -29,6 +29,7 @@ func TestPlaybackMissingCopyDoesNotReturnStaleVariant304(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := app.NewLocal(repository.New(db), dataDir)
+	cleanupHandlerWorkspace(t, db, svc)
 	owner, err := svc.LocalWorkspaceOwner()
 	if err != nil {
 		t.Fatal(err)

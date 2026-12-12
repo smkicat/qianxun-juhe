@@ -75,7 +75,7 @@ func TestStreamTaskTextEventsCachedReplayReachesTerminalWithoutDuplicateDelta(t 
 		t.Fatal(err)
 	}
 	svc := app.New(repository.New(db), t.TempDir())
-	t.Cleanup(func() { _ = svc.Close() })
+	cleanupHandlerWorkspace(t, db, svc)
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	replayAPI := appTextReplayAPI{svc}
@@ -130,7 +130,7 @@ func textReplayRouter(t *testing.T) (*gin.Engine, *app.Service, string) {
 		t.Fatal(err)
 	}
 	svc := app.New(repository.New(db), t.TempDir())
-	t.Cleanup(func() { _ = svc.Close() })
+	cleanupHandlerWorkspace(t, db, svc)
 	owner, err := svc.LocalWorkspaceOwner()
 	if err != nil {
 		t.Fatal(err)

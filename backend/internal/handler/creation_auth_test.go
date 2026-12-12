@@ -34,6 +34,7 @@ func TestExternalAgentTokenCannotApproveCreationWithArbitraryOwner(t *testing.T)
 		t.Fatal(err)
 	}
 	service := app.NewLocal(repository.New(db), t.TempDir())
+	cleanupHandlerWorkspace(t, db, service)
 	trust := func(r *http.Request) bool {
 		return r.Header.Get("X-Desktop-Token") == "launch" && r.Header.Get("X-Beeftv-UI-Bootstrap") == "ui"
 	}

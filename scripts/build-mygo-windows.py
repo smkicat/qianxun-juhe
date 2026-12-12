@@ -60,6 +60,10 @@ def build(stage):
     package_protocols(stage / "plugin-packages")
     env["CANVAS_OFFICIAL_PLUGIN_DIR"] = str(stage / "plugin-packages")
     env["QIANXUN_LAB_FFMPEG"] = str(stage / "media-runtime/ffmpeg.exe")
+    subprocess.run(["go", "test", "./internal/handler", "-run", "^TestDesktopVideoShots$", "-count=1", "-v"],
+                   cwd=ROOT / "backend", check=True,
+                   env=dict(env, CANVAS_FFMPEG_PATH=env["QIANXUN_LAB_FFMPEG"],
+                            CANVAS_FFPROBE_PATH=str(stage / "media-runtime/ffprobe.exe")))
     public_key = (ROOT / "release/updater-public-key.txt").read_text(encoding="utf-8").strip()
     subprocess.run(["go", "run", "./cmd/update-release", "verify-depth", "--input",
                     "../release/depth-runtime-manifest.v2.json", "--public-key", "../release/updater-public-key.txt"],

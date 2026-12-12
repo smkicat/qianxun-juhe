@@ -23,7 +23,7 @@ func TestSubtitleFontFailureWithSuccessfulExit(t *testing.T) {
 		"couldn't find font family", "missing glyph 0x4E2D", "no fonts found",
 	} {
 		t.Run(message, func(t *testing.T) {
-			cmd := exec.Command("/bin/sh", "-c", `printf '%s\n' "$1" >&2; exit 0`, "font-fixture", message)
+			cmd := exec.Command(fixtureEncoder(t, "subtitle"), message)
 			output, err := cmd.CombinedOutput()
 			if err != nil {
 				t.Fatalf("fixture must exit zero: %v", err)
@@ -544,15 +544,8 @@ func TestRenderFFmpegPortraitCaptions(t *testing.T) {
 }
 
 func TestRendererRejectsVideoOnlyFakeOutput(t *testing.T) {
-	ffmpeg, err := exec.LookPath("ffmpeg")
-	if err != nil {
-		t.Skip("ffmpeg required")
-	}
 	src := requireTinyAVSource(t)
-	script := fmt.Sprintf(`out=""; for arg in "$@"; do out=$arg; done
-%q -v error -y -f lavfi -i color=c=red:s=320x180:r=30:d=1 -an -c:v libx264 "$out"
-exit 0`, ffmpeg)
-	renderer := &Renderer{FFmpeg: writeFakeFFmpeg(t, script), Sources: fileSources{"src": src}}
+	renderer := &Renderer{FFmpeg: fixtureEncoder(t, "silent"), Sources: fileSources{"src": src}}
 	_, cleanup, err := renderer.Render(context.Background(), shortVideoPlan(), nil)
 	if cleanup != nil {
 		cleanup()
@@ -563,16 +556,9 @@ exit 0`, ffmpeg)
 }
 
 func TestRendererRejectsDurationMismatchFakeOutput(t *testing.T) {
-	ffmpeg, err := exec.LookPath("ffmpeg")
-	if err != nil {
-		t.Skip("ffmpeg required")
-	}
 	src := requireTinyAVSource(t)
-	script := fmt.Sprintf(`out=""; for arg in "$@"; do out=$arg; done
-%q -v error -y -f lavfi -i color=c=red:s=320x180:r=30:d=3 -f lavfi -i sine=frequency=440:duration=3 -c:v libx264 -c:a aac "$out"
-exit 0`, ffmpeg)
 	plan := shortVideoPlan()
-	renderer := &Renderer{FFmpeg: writeFakeFFmpeg(t, script), Sources: fileSources{"src": src}}
+	renderer := &Renderer{FFmpeg: fixtureEncoder(t, "long"), Sources: fileSources{"src": src}}
 	_, cleanup, err := renderer.Render(context.Background(), plan, nil)
 	if cleanup != nil {
 		cleanup()

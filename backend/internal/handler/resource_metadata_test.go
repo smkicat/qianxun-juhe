@@ -36,6 +36,7 @@ func metadataRouteFixture(t *testing.T) (*gin.Engine, *gorm.DB, *model.Resource)
 		t.Fatal(err)
 	}
 	svc := app.NewLocal(repository.New(db), dir)
+	cleanupHandlerWorkspace(t, db, svc)
 	owner, err := svc.LocalWorkspaceOwner()
 	if err != nil {
 		t.Fatal(err)

@@ -37,6 +37,8 @@ import { DEFAULT_PORTRAIT_TEXTURE_SETTINGS } from "@/lib/canvas/canvas-portrait-
 import { IMAGE_PROMPT_REVERSE } from "@/lib/prompts";
 import { createPortraitTextureNode } from "@/lib/canvas/canvas-image-source";
 import { mediaResultMetadata } from "@/lib/canvas/canvas-node-semantics";
+import { createVideoShotNodes } from "@/lib/canvas/canvas-video-shots";
+import type { VideoShot } from "@/services/api/video-shots";
 import { attachOwnedDepthCaptureResult, recoverOwnedDepthCaptureNode, recoverOwnedDepthCaptureNodes } from "@/lib/canvas/canvas-depth-recover";
 import { depthCaptureTaskMetadata, depthCaptureWaitFailureMetadata } from "@/lib/canvas/canvas-depth-capture";
 import { persistOwnedCanvasMediaNodes } from "@/lib/canvas/canvas-media-persist";
@@ -145,6 +147,7 @@ export function useCanvasMediaTools({
     const [lightingNodeId, setLightingNodeId] = useState<string | null>(null);
     const [emotionNodeId, setEmotionNodeId] = useState<string | null>(null);
     const [frameDialogNodeId, setFrameDialogNodeId] = useState<string | null>(null);
+    const [shotDialog, setShotDialog] = useState<{ projectId: string; nodeId: string; resourceId: string; scope: CapturedUserScope } | null>(null);
     const [extractingVideoFramesNodeId, setExtractingVideoFramesNodeId] = useState<string | null>(null);
     const [mergeVideoProgress, setMergeVideoProgress] = useState<MergeVideoProgress | null>(null);
     const [segmentRunningMode, setSegmentRunningMode] = useState<"audio" | null>(null);
@@ -606,6 +609,53 @@ export function useCanvasMediaTools({
         if (extractingVideoFramesNodeIdRef.current) return;
         setFrameDialogNodeId(null);
     }, []);
+
+    const openShotDialog = useCallback((node: CanvasNodeData) => {
+        const resourceId = ownedResourceIdFromMediaRef(node.metadata?.storageKey, node.metadata?.content);
+        if (!resourceId) {
+            message.warning("请先将视频保存到本地资源库");
+            return;
+        }
+        setHoveredNodeId(null);
+        setToolbarNodeId(null);
+        setShotDialog({ projectId, nodeId: node.id, resourceId, scope: captureUserScope() });
+    }, [message, projectId, setHoveredNodeId, setToolbarNodeId]);
+
+    const insertVideoShots = useCallback(async (shots: VideoShot[], signal: AbortSignal) => {
+        if (!shotDialog) return;
+        const { nodeId, resourceId, scope } = shotDialog;
+        const currentSource = () => {
+            signal.throwIfAborted();
+            assertUserScope(scope);
+            const source = nodesRef.current.find((item) => item.id === nodeId);
+            if (projectIdRef.current !== shotDialog.projectId || !source ||
+                ownedResourceIdFromMediaRef(source.metadata?.storageKey, source.metadata?.content) !== resourceId) {
+                throw new Error("画布或原视频已变化，请重新拆镜");
+            }
+            return source;
+        };
+        const { board, media, links } = createVideoShotNodes(currentSource(), nodesRef.current, shots);
+        // Bind assets before the single history change. No late save can
+        // restore nodes after the user undoes the insertion.
+        for (const node of media) {
+            currentSource();
+            const result = await ensureCanvasNodeAsset({
+                canvasId: shotDialog.projectId, domainProjectId, node, source: "canvas-manual", signal, expectedScope: scope,
+            });
+            if (!result.confirmed) throw new Error("资源尚未保存，请重试");
+            node.metadata = { ...node.metadata, assetId: result.assetId };
+        }
+        currentSource();
+        nodesRef.current = [...nodesRef.current, board, ...media];
+        connectionsRef.current = [...connectionsRef.current, ...links];
+        selectedNodeIdsRef.current = new Set([board.id]);
+        setNodes(nodesRef.current);
+        setConnections(connectionsRef.current);
+        setSelectedNodeIds(selectedNodeIdsRef.current);
+        setSelectedConnectionId(null);
+        setShotDialog(null);
+        message.success(`已在画布右侧添加分镜表、${shots.length} 个视频和代表帧，可撤销`);
+    }, [connectionsRef, domainProjectId, message, nodesRef, selectedNodeIdsRef, setConnections, setNodes, setSelectedConnectionId, setSelectedNodeIds, shotDialog]);
 
     const extractVideoFrames = useCallback(async (node: CanvasNodeData, params: CanvasVideoFrameParams) => {
         const content = node.metadata?.content;
@@ -1335,6 +1385,10 @@ export function useCanvasMediaTools({
         extractVideoFrames,
         extractingVideoFramesNodeId,
         frameDialogNodeId,
+        shotDialog,
+        openShotDialog,
+        setShotDialog,
+        insertVideoShots,
         generateAngleNode,
         generateLightingNode,
         openPanoramaConfig,

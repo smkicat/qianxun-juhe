@@ -32,6 +32,24 @@ type retiredAgentHarness struct {
 	db     *gorm.DB
 }
 
+// Release workers before the SQLite pool so Windows can remove the test
+// workspace, including WAL files, when t.TempDir runs its cleanup.
+func cleanupHandlerWorkspace(t *testing.T, db *gorm.DB, service *app.Service) {
+	t.Helper()
+	pool, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := service.Close(); err != nil {
+			t.Errorf("closing test service: %v", err)
+		}
+		if err := pool.Close(); err != nil {
+			t.Errorf("closing test database: %v", err)
+		}
+	})
+}
+
 func newRetiredAgentHarness(t *testing.T) retiredAgentHarness {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -48,6 +66,7 @@ func newRetiredAgentHarness(t *testing.T) retiredAgentHarness {
 	}
 	dir := t.TempDir()
 	svc := app.NewLocal(repository.New(db), dir)
+	cleanupHandlerWorkspace(t, db, svc)
 	router := gin.New()
 	router.Use(WorkspaceMiddleware(workspace.Context{ID: "local", DataDir: dir}))
 	RegisterDesktopCanvasAPIWithDependencies(router.Group("/api"), svc, defaultRuntimeDependencies(svc))

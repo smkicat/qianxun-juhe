@@ -2,6 +2,7 @@ package editing
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -155,7 +156,7 @@ func TestRendererRejectsEmptyPlan(t *testing.T) {
 func TestRendererRejectsNonMediaFakeOutput(t *testing.T) {
 	src := requireTinyAVSource(t)
 	plan := shortVideoPlan()
-	renderer := &Renderer{FFmpeg: writeFakeFFmpeg(t, `out=""; for arg in "$@"; do out=$arg; done; printf 'not-a-media-file' > "$out"; exit 0`), Sources: fileSources{"src": src}}
+	renderer := &Renderer{FFmpeg: fixtureEncoder(t, "invalid"), Sources: fileSources{"src": src}}
 	_, cleanup, err := renderer.Render(context.Background(), plan, nil)
 	if cleanup != nil {
 		cleanup()
@@ -168,15 +169,7 @@ func TestRendererRejectsNonMediaFakeOutput(t *testing.T) {
 func TestRendererKeepsBoundedFFmpegLogOnFailure(t *testing.T) {
 	src := requireTinyAVSource(t)
 	plan := shortVideoPlan()
-	renderer := &Renderer{FFmpeg: writeFakeFFmpeg(t, `
-i=0
-while [ "$i" -lt 8000 ]; do
-  printf 'ffmpeg debug line %s padding-padding-padding-padding\n' "$i" >&2
-  i=$((i+1))
-done
-printf 'UNIQUE_TAIL_MARKER_boom\n' >&2
-exit 1
-`), Sources: fileSources{"src": src}}
+	renderer := &Renderer{FFmpeg: fixtureEncoder(t, "log"), Sources: fileSources{"src": src}}
 	_, cleanup, err := renderer.Render(context.Background(), plan, nil)
 	if cleanup != nil {
 		cleanup()
@@ -229,14 +222,48 @@ func shortVideoPlan() *Plan {
 	}
 }
 
-func writeFakeFFmpeg(t *testing.T, script string) string {
+// Execute the test binary as the renderer's child process on every OS.
+// This exercises real exit codes and stderr without requiring a POSIX shell.
+func fixtureEncoder(t *testing.T, mode string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "ffmpeg")
-	body := "#!/bin/sh\n" + script + "\n"
-	if err := os.WriteFile(path, []byte(body), 0700); err != nil {
+	t.Setenv("QX_EDITING_TEST_ENCODER", mode)
+	path, err := os.Executable()
+	if err != nil {
 		t.Fatal(err)
 	}
 	return path
+}
+
+func TestMain(m *testing.M) {
+	mode := os.Getenv("QX_EDITING_TEST_ENCODER")
+	out := os.Args[len(os.Args)-1]
+	switch mode {
+	case "subtitle":
+		fmt.Fprintln(os.Stderr, out)
+	case "invalid":
+		if err := os.WriteFile(out, []byte("not-a-media-file"), 0600); err != nil {
+			os.Exit(1)
+		}
+	case "log":
+		fmt.Fprint(os.Stderr, strings.Repeat("ffmpeg debug line padding-padding-padding-padding\n", 8000))
+		fmt.Fprintln(os.Stderr, "UNIQUE_TAIL_MARKER_boom")
+		os.Exit(1)
+	case "silent", "long":
+		args := []string{"-v", "error", "-y", "-f", "lavfi", "-i"}
+		if mode == "silent" {
+			args = append(args, "color=c=red:s=320x180:r=30:d=1", "-an")
+		} else {
+			args = append(args, "color=c=red:s=320x180:r=30:d=3", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-c:a", "aac")
+		}
+		cmd := exec.Command("ffmpeg", append(args, "-c:v", "libx264", out)...)
+		cmd.Stderr = os.Stderr
+		if cmd.Run() != nil {
+			os.Exit(1)
+		}
+	default:
+		os.Exit(m.Run())
+	}
+	os.Exit(0)
 }
 
 func requireTinyAVSource(t *testing.T) string {

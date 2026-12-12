@@ -6,6 +6,15 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · QTV-MEDIA-003 自动拆镜
+
+新增本地视频切点检测、手工增删与调整、独立片段与代表帧、分镜表和右上角文字。输出均为派生资源，画布整组插入与撤销。撤销、更改工程或取消不会删除原视频。已保存到素材库的资源不会随撤销删除。切点最多 63 个，单段最短 250 毫秒，支持 30 分钟以内的原片。检测对硬切更敏感，尚未验证全部转场、长视频、旋转元数据和变帧率素材。角标仅支持 Windows。
+
+- Windows 使用随包 FFmpeg 执行 `go test ./internal/editing ./internal/mediatools` 和 `go test ./internal/handler -count=1`。3 秒有声合成片切点为 1000 和 2000 毫秒，改为 1200 和 2000 后核验三段音轨、代表帧、角标、原件字节、错误范围和跨工作区拒绝。测试进程现在跨平台模拟编码异常，接口测试释放工作区与数据库后再清理临时目录。
+- 在 web 执行 `bun run lint`、`bun run typecheck`、`bun test test/canvas-video-shots.browser.test.ts`。浏览器用模拟接口和真实画布历史记录验证浅色、深色、删改切点、时间码和节点关联、撤销重做及取消，3 个用例通过。
+- Windows 本机隔离原生测试使用新的临时工作区，成功创建、编辑和重开四个工程，校验首次点击项目、主题、视频跳转和 MCP。经 MyGo 的真实接口对 6 秒无声视频在 2400 毫秒处拆分，校验代表帧解码和子视频 206 分段读取。未将这三次不同场景的启动时间当作与 Wails 的同机基准。
+- `python scripts/check-feature-matrix.py` 校验 20 模块、80 个 ID。45 项局部、5 项历史、21 项待核实、9 项缺口。
+
 ## 2026-12-13 · Windows v0.3.3 正式版
 
 [正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.3) 标签对应 `243ee16dcf70e745116e4a296c0827bd3ed179d3`。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49018422007)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49018422084)、[Windows 构建与安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49018433149)、[预览校验](https://github.com/smkicat/qianxun-juhe/actions/runs/49019672573) 和 [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49019935182) 通过。预览和正式发布对应相同的安装包和源码。前面的候选构建未公开发布。校验值见[验收回执](../release/published-v0.3.3.json)。

@@ -26,6 +26,35 @@ func RegisterUserDataRoutes(r *gin.RouterGroup, svc *app.Service) {
 // the native app while retaining local resource and workspace CRUD.
 func RegisterDesktopUserDataRoutes(r *gin.RouterGroup, svc *app.Service) {
 	registerUserDataRoutes(r, svc)
+	busy := make(chan struct{}, 1)
+	for _, action := range []string{"analyze", "extract"} {
+		r.POST("/video-shots/"+action, func(c *gin.Context) {
+			user, err := currentUser(c, svc)
+			if err != nil {
+				failService(c, err)
+				return
+			}
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4<<10)
+			var req app.VideoShotRequest
+			if err := c.ShouldBindJSON(&req); err != nil {
+				fail(c, http.StatusBadRequest, errors.New("拆镜参数无效"))
+				return
+			}
+			select {
+			case busy <- struct{}{}:
+				defer func() { <-busy }()
+			default:
+				fail(c, http.StatusConflict, errors.New("已有拆镜任务正在处理，请稍后再试"))
+				return
+			}
+			result, err := svc.ProcessVideoShots(c.Request.Context(), user.ID, req, action == "extract")
+			if err != nil {
+				failService(c, err)
+				return
+			}
+			ok(c, result)
+		})
+	}
 }
 
 func registerUserDataRoutes(r *gin.RouterGroup, svc *app.Service) {

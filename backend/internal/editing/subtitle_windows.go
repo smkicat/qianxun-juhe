@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
+	"image/draw"
 	"image/png"
 	"os"
 	"os/exec"
@@ -21,6 +23,33 @@ import (
 	"golang.org/x/sys/windows"
 	"infinite-canvas/backend/internal/mediatools"
 )
+
+func writeShotLabel(ctx context.Context, path, text string, shortSide int) error {
+	size := max(12, shortSide/26)
+	face, closeFace, err := subtitleFont(ctx, []Subtitle{{Text: text}}, size)
+	if err != nil {
+		return err
+	}
+	defer closeFace()
+	m := face.Metrics()
+	w, h := font.MeasureString(face, text).Ceil()+size, m.Height.Ceil()+size/2
+	if w+12 > shortSide || h+12 > shortSide {
+		return errors.New("角标过长，请缩短文字或选择更大画面")
+	}
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{A: 168}), image.Point{}, draw.Src)
+	d := font.Drawer{Dst: img, Face: face, Src: image.White, Dot: fixed.P(size/2, size/4+m.Ascent.Ceil())}
+	d.DrawString(text)
+	file, err := os.Create(path)
+	if err != nil {
+		return errors.New("无法创建角标")
+	}
+	err = png.Encode(file, img)
+	if file.Close() != nil || err != nil {
+		return errors.New("无法写入角标")
+	}
+	return nil
+}
 
 // Windows media packages without libass consume one local stream of transparent
 // caption images. The stream changes only at cue boundaries, not at every frame.

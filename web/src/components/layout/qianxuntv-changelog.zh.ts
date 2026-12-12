@@ -1,6 +1,14 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.4",
+        changes: [
+            "全新的 MyGo 桌面架构支持本地自动拆镜。选中视频，从「视频处理」进入，检测后可手动调整切点。",
+            "生成带时间码的分镜表、子视频和代表帧。可整组撤销或重做，原片保持不变。",
+            "可为新片段和代表帧添加右上角文字。视频由本机 Go 和 FFmpeg 处理，沿用原来的浅色和深色界面。",
+        ],
+    },
+    {
         version: "v0.3.3",
         changes: [
             "MyGo 首次创建工作区时复用已校验的随包插件，减少磁盘写入。自装插件仍独立保存。",

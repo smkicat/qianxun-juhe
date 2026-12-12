@@ -621,6 +621,52 @@ paths:
           $ref: "#/components/responses/Envelope"
         "400":
           $ref: "#/components/responses/Error"
+  /video-shots/analyze:
+    post:
+      tags: [resources]
+      summary: 桌面端检测本人本地视频的切点
+      description: 仅接受就绪资源 ID。返回 revision、durationMs 和 cutsMs。不传输原片。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resourceId, threshold]
+              properties:
+                resourceId: { type: string }
+                threshold: { type: integer, minimum: 1, maximum: 100, description: 数值越小越灵敏，100 仅探测时长 }
+      responses:
+        "200":
+          $ref: "#/components/responses/Envelope"
+        "409":
+          description: 正在处理另一段视频或原片已变化
+        "422":
+          description: 视频不支持或切点过多
+  /video-shots/extract:
+    post:
+      tags: [resources]
+      summary: 桌面端生成子视频和代表帧，保留原片
+      description: 每段至少 250 毫秒。返回 shots 列表，含 startMs、endMs、videoId、frameId、videoBytes、frameBytes、width、height、hasAudio。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resourceId, revision, cutsMs]
+              properties:
+                resourceId: { type: string }
+                revision: { type: string }
+                cutsMs: { type: array, maxItems: 63, items: { type: integer, minimum: 250 } }
+                label: { type: string, maxLength: 28, description: Windows 右上角文字 }
+      responses:
+        "200":
+          $ref: "#/components/responses/Envelope"
+        "409":
+          description: 正在处理另一段视频或原片已变化
+        "422":
+          description: 切点、视频或角标无法处理
   /resources:
     get:
       tags: [resources]

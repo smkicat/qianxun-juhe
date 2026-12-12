@@ -31,6 +31,7 @@ func conversationRouter(t *testing.T) (*gin.Engine, *app.Service) {
 		t.Fatal(err)
 	}
 	svc := app.New(repository.New(db), t.TempDir())
+	cleanupHandlerWorkspace(t, db, svc)
 	owner, err := svc.LocalWorkspaceOwner()
 	if err != nil {
 		t.Fatal(err)

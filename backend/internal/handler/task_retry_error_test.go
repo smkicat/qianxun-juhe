@@ -42,7 +42,7 @@ func TestTaskRetryHandlerPreservesStructuredErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 			service := app.NewLocal(repository.New(db), t.TempDir())
-			t.Cleanup(func() { _ = service.Close() })
+			cleanupHandlerWorkspace(t, db, service)
 			owner, err := service.LocalWorkspaceOwner()
 			if err != nil {
 				t.Fatal(err)

@@ -32,7 +32,7 @@ func TestRegisteredClientCannotCreatePaidTasksWithDesktopHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := app.NewLocal(repository.New(db), t.TempDir())
-	t.Cleanup(func() { _ = service.Close() })
+	cleanupHandlerWorkspace(t, db, service)
 	trust := func(r *http.Request) bool {
 		return r.Header.Get("X-Desktop-Token") == "launch" && r.Header.Get("X-Beeftv-UI-Bootstrap") == "ui"
 	}
@@ -156,7 +156,7 @@ func TestHostedTaskCreateStillAllowsWorkspaceOwnerWithoutDesktopTrust(t *testing
 		t.Fatal(err)
 	}
 	service := app.NewLocal(repository.New(db), t.TempDir())
-	t.Cleanup(func() { _ = service.Close() })
+	cleanupHandlerWorkspace(t, db, service)
 	capture := &captureTaskPort{}
 	deps := defaultRuntimeDependencies(service)
 	deps.Tasks = capture
@@ -185,7 +185,7 @@ func TestRegisteredClientCannotRetryPaidTasksWithDesktopHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := app.NewLocal(repository.New(db), t.TempDir())
-	t.Cleanup(func() { _ = service.Close() })
+	cleanupHandlerWorkspace(t, db, service)
 	owner, err := service.LocalWorkspaceOwner()
 	if err != nil {
 		t.Fatal(err)
@@ -263,7 +263,7 @@ func TestHostedTaskRetryStillAllowsWorkspaceOwnerWithoutDesktopTrust(t *testing.
 		t.Fatal(err)
 	}
 	service := app.NewLocal(repository.New(db), t.TempDir())
-	t.Cleanup(func() { _ = service.Close() })
+	cleanupHandlerWorkspace(t, db, service)
 	owner, err := service.LocalWorkspaceOwner()
 	if err != nil {
 		t.Fatal(err)

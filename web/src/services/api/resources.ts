@@ -348,6 +348,12 @@ function resourceCacheKey(id: string, expected: CapturedUserScope) {
     return `${expected.userScope}:${expected.epoch}:${id}`;
 }
 
+// Native media elements cannot set the loopback launch header. The desktop
+// protocol serves these same-origin paths with range support, even after restart.
+export function desktopMediaPath(id: string) {
+    return `/api/resources/${encodeURIComponent(id)}/file`;
+}
+
 export function resourceFileUrl(id: string) {
     const base = String(apiBaseURL).replace(/\/+$/, "");
     return `${base}/resources/${encodeURIComponent(id)}/file`;

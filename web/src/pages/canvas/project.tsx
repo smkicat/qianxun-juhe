@@ -92,6 +92,7 @@ import { CanvasTopBar } from "./canvas-project-top-bar";
 import { CanvasFocusModeBar } from "@/components/canvas/canvas-focus-mode-bar";
 import { CanvasProjectContextMenu } from "./canvas-project-context-menu";
 import { CanvasProjectEditorDialogs } from "./canvas-project-editor-dialogs";
+import { VideoShotDialog } from "./video-shot-dialog";
 import { CanvasProjectSelectionToolbar } from "./canvas-project-selection-toolbar";
 import { CanvasProjectWorldLayers } from "./canvas-project-world-layers";
 import { CanvasNodeActionContext, type CanvasNodeActionContextValue } from "@/components/canvas/canvas-node-action-context";
@@ -1114,6 +1115,10 @@ function InfiniteCanvasPage() {
         extractVideoFrames,
         extractingVideoFramesNodeId,
         frameDialogNodeId,
+        shotDialog,
+        openShotDialog,
+        setShotDialog,
+        insertVideoShots,
         generateAngleNode,
         generateLightingNode,
         openPanoramaConfig,
@@ -2996,6 +3001,7 @@ function InfiniteCanvasPage() {
                             onExtractAudioFromVideo={(node) => void extractAudioFromVideo(node)}
                             // 视频剪辑使用视频节点下方的内嵌时间轴，不再打开旧的片段重拍弹窗。
                             onTrimVideoSegments={openInlineVideoTrim}
+                            onSplitShots={openShotDialog}
                             onDepthCapture={(node) => void depthCaptureNode(node)}
                             onSubtitles={(node) => setSubtitleNodeId(node.id)}
                             onTimeline={(node) => setTimelineNodeId(node.id)}
@@ -3120,6 +3126,10 @@ function InfiniteCanvasPage() {
                         <CanvasUploadModal open={uploadModalOpen} onClose={closeUploadModal} onUpload={handleUploadFiles} onImportUrl={handleImportUrl} />
                         <input ref={imageInputRef} type="file" accept="image/*,video/*,.mp4,.mov,.m4v,audio/mpeg,audio/wav,audio/x-wav,.mp3,.wav,.txt,.md,.markdown" multiple className="hidden" onChange={handleImageInputChange} />
 
+                        {shotDialog && shotDialog.projectId === projectId && nodeById.has(shotDialog.nodeId) && (
+                            <VideoShotDialog key={shotDialog.nodeId} resourceId={shotDialog.resourceId} scope={shotDialog.scope}
+                                onClose={() => setShotDialog(null)} onInsert={insertVideoShots} />
+                        )}
                         <CanvasProjectEditorDialogs
                             projectId={projectId}
                             theme={theme}

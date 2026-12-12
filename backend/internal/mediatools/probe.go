@@ -20,6 +20,10 @@ type MediaMetadata struct {
 // ProbeLocal only accepts an existing local regular file. Protocol restrictions
 // prevent a playlist or container from making network requests during probing.
 func ProbeLocal(ctx context.Context, path string) (MediaMetadata, error) {
+	return ProbeVideoContainer(ctx, path, "")
+}
+
+func ProbeVideoContainer(ctx context.Context, path, formats string) (MediaMetadata, error) {
 	var facts MediaMetadata
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
@@ -34,8 +38,12 @@ func ProbeLocal(ctx context.Context, path string) (MediaMetadata, error) {
 	if err != nil {
 		return facts, err
 	}
-	cmd := exec.CommandContext(ctx, bin, "-v", "error", "-protocol_whitelist", "file,pipe",
-		"-show_entries", "stream=codec_type,width,height,duration:format=duration", "-of", "json", path)
+	args := []string{"-v", "error", "-protocol_whitelist", "file,pipe"}
+	if formats != "" {
+		args = []string{"-v", "error", "-protocol_whitelist", "file", "-format_whitelist", formats}
+	}
+	cmd := exec.CommandContext(ctx, bin, append(args,
+		"-show_entries", "stream=codec_type,width,height,duration:format=duration", "-of", "json", path)...)
 	HideConsole(cmd)
 	output, err := cmd.Output()
 	if ctx.Err() != nil {

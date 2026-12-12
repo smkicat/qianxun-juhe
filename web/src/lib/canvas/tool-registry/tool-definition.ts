@@ -97,6 +97,7 @@ export type ToolbarHandlers = {
     onNodeExtractVideoFrames: (node: CanvasNodeData, preset?: "current" | "first" | "last") => void;
     onNodeExtractAudioFromVideo: (node: CanvasNodeData) => void;
     onNodeTrimVideoSegments: (node: CanvasNodeData) => void;
+    onNodeSplitShots: (node: CanvasNodeData) => void;
     onNodeCropVideo: (node: CanvasNodeData) => void;
     onNodeDepthCapture: (node: CanvasNodeData) => void;
     onNodeSubtitles: (node: CanvasNodeData) => void;

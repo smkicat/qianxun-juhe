@@ -78,7 +78,7 @@ func TestSpecializedRoutesBindLocalExecutorRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := app.NewLocal(repository.New(db), t.TempDir())
-	t.Cleanup(func() { _ = svc.Close() })
+	cleanupHandlerWorkspace(t, db, svc)
 	owner, err := svc.LocalWorkspaceOwner()
 	if err != nil {
 		t.Fatal(err)

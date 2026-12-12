@@ -35,6 +35,7 @@ func TestTimelineRenderPlanIsAuthenticatedAndSideEffectFree(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := app.NewLocal(repository.New(db), t.TempDir())
+	cleanupHandlerWorkspace(t, db, svc)
 	router := gin.New()
 	router.Use(WorkspaceMiddleware(workspace.Context{ID: "local", DataDir: t.TempDir()}))
 	router.Use(RuntimeDependenciesMiddleware(defaultRuntimeDependencies(svc)))

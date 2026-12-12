@@ -25,13 +25,13 @@
         const { step, stream, cli } = await probe.Scenario();
 
         const config = await host.RuntimeConfig();
-        const api = async (path, body) => {
+        const api = async (path, body, method = "PUT") => {
             const headers = { "X-Desktop-Token": config.launchToken, "X-Beeftv-UI-Bootstrap": config.uiBootstrapToken };
             const request = { headers };
             if (body instanceof FormData) Object.assign(request, { method: "POST", body });
             else if (body) {
                 headers["Content-Type"] = "application/json";
-                Object.assign(request, { method: "PUT", body: JSON.stringify(body) });
+                Object.assign(request, { method, body: JSON.stringify(body) });
             }
             const response = await fetch(config.baseURL + path, request);
             lastStatus = response.status;
@@ -175,6 +175,19 @@
             data.append("file", file, "测试片源.mp4");
             data.append("kind", "video");
             const { resource } = await api("/resources", data);
+            stage = "shot-analysis";
+            const resourceId = resource.id;
+            const analysis = await api("/video-shots/analyze", { resourceId, threshold: 55 }, "POST");
+            check(analysis.durationMs === 6000 && Array.isArray(analysis.cutsMs));
+            stage = "shot-render";
+            const { shots } = await api("/video-shots/extract", { resourceId, revision: analysis.revision, cutsMs: [2400], label: "AI" }, "POST");
+            check(shots.length === 2 && shots[1].startMs === 2400 && !shots[0].hasAudio);
+            const frame = new Image();
+            frame.src = "/api/resources/" + shots[1].frameId + "/file";
+            await frame.decode();
+            check(frame.naturalWidth === 1280);
+            const child = await fetch("/api/resources/" + shots[0].videoId + "/file?variant=playback", { headers: { Range: "bytes=0-1023" } });
+            check(child.status === 206 && (await child.arrayBuffer()).byteLength === 1024);
             stage = "write";
             check(resource.id);
             const storageKey = "resource:" + resource.id;
