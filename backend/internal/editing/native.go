@@ -23,6 +23,12 @@ func ResolveFFmpegBinary() (string, error) {
 // (or absolute paths). Missing source files return nil so execution cannot succeed
 // after dropping content. This function does not re-select or reorder plan clips.
 func BuildFFmpegArgs(plan Plan, files map[string]string, target string) []string {
+	return buildFFmpegArgs(plan, files, target, false)
+}
+
+const subtitleFrames = "render-subtitles.ffconcat"
+
+func buildFFmpegArgs(plan Plan, files map[string]string, target string, overlay bool) []string {
 	if len(plan.Segments) == 0 {
 		return nil
 	}
@@ -83,7 +89,11 @@ func BuildFFmpegArgs(plan Plan, files map[string]string, target string) []string
 		mix += fmt.Sprintf("[extra%d]", i)
 	}
 	filters = append(filters, fmt.Sprintf("%samix=inputs=%d:duration=first:normalize=0,atrim=duration=%.3f[aout]", mix, len(plan.Audio)+1, float64(plan.DurationMs)/1000))
-	if plan.Output.BurnSubtitles && plan.SubtitleSRT != "" {
+	if overlay {
+		// Only generated file names enter this input, never caption text.
+		args = append(args, "-protocol_whitelist", "file", "-f", "concat", "-safe", "0", "-i", subtitleFrames)
+		filters = append(filters, fmt.Sprintf("[vbase][%d:v]overlay=x=0:y=H-h:repeatlast=1[vout]", 2*len(plan.Segments)+len(plan.Audio)))
+	} else if plan.Output.BurnSubtitles && plan.SubtitleSRT != "" {
 		// 固定相对文件名避免工作目录/字幕文本进入滤镜表达式。
 		filters = append(filters, fmt.Sprintf("[vbase]subtitles=filename=%s[vout]", SubtitleFileName))
 	} else {

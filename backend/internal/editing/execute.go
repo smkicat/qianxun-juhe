@@ -85,13 +85,11 @@ func (r *Renderer) Render(ctx context.Context, plan *Plan, progress Progress) (R
 	if err := ApplySourceFacts(plan, facts); err != nil {
 		return fail(err)
 	}
-	if plan.SubtitleSRT != "" {
-		if err := os.WriteFile(filepath.Join(workDir, SubtitleFileName), []byte(plan.SubtitleSRT), 0600); err != nil {
-			return fail(fmt.Errorf("写入字幕文件失败"))
-		}
-	}
 	target := filepath.Join(workDir, renderOutputName)
-	args := BuildFFmpegArgs(*plan, files, target)
+	args, err := prepareRenderArgs(ctx, ffmpegBin, workDir, *plan, files, target)
+	if err != nil {
+		return fail(err)
+	}
 	if len(args) == 0 {
 		return fail(fmt.Errorf("无法生成渲染命令"))
 	}
@@ -128,6 +126,20 @@ func (r *Renderer) Render(ctx context.Context, plan *Plan, progress Progress) (R
 		DurationMs:  outputFacts.DurationMs,
 		SubtitleSRT: plan.SubtitleSRT,
 	}, cleanup, nil
+}
+
+func prepareRenderArgs(ctx context.Context, binary, dir string, plan Plan, files map[string]string, target string) ([]string, error) {
+	if !plan.Output.BurnSubtitles || plan.SubtitleSRT == "" {
+		return BuildFFmpegArgs(plan, files, target), nil
+	}
+	if err := os.WriteFile(filepath.Join(dir, SubtitleFileName), []byte(plan.SubtitleSRT), 0600); err != nil {
+		return nil, fmt.Errorf("写入字幕文件失败")
+	}
+	overlay, err := prepareSubtitleOverlay(ctx, binary, dir, plan)
+	if err != nil {
+		return nil, err
+	}
+	return buildFFmpegArgs(plan, files, target, overlay), nil
 }
 
 func verifyRenderedOutput(ctx context.Context, path string, plan *Plan) (SourceFacts, int64, error) {

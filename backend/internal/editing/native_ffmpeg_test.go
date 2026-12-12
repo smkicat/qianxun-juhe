@@ -8,9 +8,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSubtitleFontFailureWithSuccessfulExit(t *testing.T) {
@@ -82,10 +86,9 @@ func TestRenderFFmpegSixSecondAudioAndChineseSubtitles(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, SubtitleFileName), []byte(plan.SubtitleSRT), 0600); err != nil {
-		t.Fatal(err)
-	}
-	log := run(BuildFFmpegArgs(*plan, files, "output.mp4")...)
+	args, err := prepareRenderArgs(ctx, ffmpeg, dir, *plan, files, "output.mp4")
+	require.NoError(t, err)
+	log := run(args...)
 	if strings.Contains(string(log), "failed to find any fallback") {
 		t.Fatalf("missing Chinese font: %s", log)
 	}
@@ -129,7 +132,9 @@ func TestRenderFFmpegSixSecondAudioAndChineseSubtitles(t *testing.T) {
 	}
 	plan.Audio[0].Volume = 0
 	plan.Audio[1].Muted = true
-	run(BuildFFmpegArgs(*plan, files, "muted.mp4")...)
+	mutedArgs, err := prepareRenderArgs(ctx, ffmpeg, dir, *plan, files, "muted.mp4")
+	require.NoError(t, err)
+	run(mutedArgs...)
 	mutedCmd := exec.CommandContext(ctx, ffmpeg, "-v", "error", "-i", filepath.Join(dir, "muted.mp4"), "-vn", "-ac", "1", "-ar", "44100", "-f", "f32le", "-")
 	mutedPCM, err := mutedCmd.Output()
 	if err != nil {
@@ -163,7 +168,11 @@ func TestRenderFFmpegSixSecondAudioAndChineseSubtitles(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, SubtitleFileName)); err != nil {
 		t.Fatal(err)
 	}
-	cmd = exec.CommandContext(ctx, ffmpeg, BuildFFmpegArgs(*plan, files, "failed.mp4")...)
+	if strings.Contains(strings.Join(args, " "), subtitleFrames) {
+		require.NoError(t, os.Remove(filepath.Join(dir, subtitleFrames)))
+	}
+	args[len(args)-1] = "failed.mp4"
+	cmd = exec.CommandContext(ctx, ffmpeg, args...)
 	cmd.Dir = dir
 	if err := cmd.Run(); err == nil {
 		t.Fatal("missing subtitle accepted")
@@ -363,10 +372,8 @@ func TestRenderFFmpegImageGapSubtitleTerminates(t *testing.T) {
 		t.Fatalf("segments=%+v", plan.Segments)
 	}
 	files := map[string]string{"still": "still.png", "voice": "voice.wav"}
-	if err := os.WriteFile(filepath.Join(dir, SubtitleFileName), []byte(plan.SubtitleSRT), 0600); err != nil {
-		t.Fatal(err)
-	}
-	args := BuildFFmpegArgs(*plan, files, "output.mp4")
+	args, err := prepareRenderArgs(ctx, ffmpeg, dir, *plan, files, "output.mp4")
+	require.NoError(t, err)
 	joined := strings.Join(args, " ")
 	if !strings.Contains(joined, "-t 3.000") || strings.Contains(joined, "alimiter") {
 		t.Fatalf("image output must be bounded and mix without limiter: %s", joined)
@@ -399,6 +406,22 @@ func TestRenderFFmpegImageGapSubtitleTerminates(t *testing.T) {
 	}
 	if amp(2.3) > 0.002 {
 		t.Fatal("gap after the still was not silent")
+	}
+	for _, check := range []struct {
+		at      string
+		visible bool
+	}{{"0.2", false}, {"1.0", true}, {"1.8", false}} {
+		frame := exec.CommandContext(ctx, ffmpeg, "-v", "error", "-ss", check.at, "-i", filepath.Join(dir, "output.mp4"), "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-")
+		pixels, err := frame.Output()
+		require.NoError(t, err)
+		require.Len(t, pixels, 320*180*3)
+		white := 0
+		for i := 0; i < len(pixels); i += 3 {
+			if pixels[i] > 160 && pixels[i+1] > 160 && pixels[i+2] > 160 {
+				white++
+			}
+		}
+		assert.Equal(t, check.visible, white > 5, "subtitle at %s, white pixels %d", check.at, white)
 	}
 	if ctx.Err() != nil {
 		t.Fatal("image export did not finish within timeout")
@@ -452,6 +475,70 @@ func TestRendererRenderProbesActualOutput(t *testing.T) {
 	if !facts.HasVideo || !facts.HasAudio || facts.DurationMs <= 0 {
 		t.Fatalf("probe=%+v", facts)
 	}
+}
+
+func TestRenderFFmpegPortraitCaptions(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows system font rendering")
+	}
+	bin, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg required")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	src := requireTinyAVSource(t)
+	opts := DefaultOptions()
+	opts.Width, opts.Height, opts.FPS = 360, 640, 30
+	project := Project{
+		Version: 2, DurationMs: 1000,
+		Tracks: []Track{{ID: "v"}, {ID: "s"}, {ID: "t"}},
+		Clips: []Clip{
+			clip("video", KindVideo, "v", 0, 1000, "resource:src"),
+			{ID: "a", Kind: KindSubtitle, TrackID: "s", StartMs: 200, DurationMs: 600, Text: "第一行字幕测试中文竖屏换行"},
+			{ID: "b", Kind: KindSubtitle, TrackID: "t", StartMs: 400, DurationMs: 200, Text: "第二行 '[,] 中文"},
+		},
+	}
+	plan, err := Compile(project, nil, opts)
+	require.NoError(t, err)
+	renderer := &Renderer{Sources: fileSources{"src": src}}
+	result, cleanup, err := renderer.Render(ctx, plan, nil)
+	require.NoError(t, err)
+	defer cleanup()
+	require.Equal(t, 360, result.Width)
+	require.Equal(t, 640, result.Height)
+	var counts []int
+	for _, at := range []string{"0.1", "0.3", "0.5", "0.7", "0.9"} {
+		pixels, err := exec.CommandContext(ctx, bin, "-v", "error", "-ss", at, "-i", result.Path, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-").Output()
+		require.NoError(t, err)
+		require.Len(t, pixels, 360*640*3)
+		count := 0
+		for i := 360 * 440 * 3; i < len(pixels); i += 3 {
+			if pixels[i] > 160 && pixels[i+1] > 160 && pixels[i+2] > 160 {
+				count++
+			}
+		}
+		counts = append(counts, count)
+	}
+	assert.Zero(t, counts[0])
+	assert.Positive(t, counts[1])
+	assert.Greater(t, counts[2], max(counts[1], counts[3]))
+	assert.Positive(t, counts[3])
+	assert.Zero(t, counts[4])
+	stop, abort := context.WithCancel(ctx)
+	abort()
+	dir := t.TempDir()
+	_, err = prepareRenderArgs(stop, bin, dir, *plan, map[string]string{"src": src}, "out.mp4")
+	require.ErrorIs(t, err, context.Canceled)
+	plan.Subtitles[0].Text = "\U0010FFFF"
+	if _, err := os.Stat(filepath.Join(filepath.Dir(result.Path), subtitleFrames)); err == nil {
+		_, err = prepareRenderArgs(ctx, bin, dir, *plan, map[string]string{"src": src}, "out.mp4")
+		require.ErrorContains(t, err, "系统字体")
+	}
+	plan.Output.BurnSubtitles = false
+	args, err := prepareRenderArgs(ctx, "missing.exe", dir, *plan, map[string]string{"src": src}, "out.mp4")
+	require.NoError(t, err)
+	assert.NotContains(t, strings.Join(args, " "), subtitleFrames)
 }
 
 func TestRendererRejectsVideoOnlyFakeOutput(t *testing.T) {

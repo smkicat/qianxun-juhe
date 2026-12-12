@@ -90,8 +90,12 @@ Versions are locked by `backend/go.sum`.
 | License | Direct modules |
 | --- | --- |
 | Apache-2.0 | `github.com/volcengine/volc-sdk-golang`, `github.com/energye/systray` (v1.0.3, Windows tray; see `licenses/energye-systray-LICENSE.txt`) |
-| BSD-3-Clause | `golang.org/x/net`, `golang.org/x/sync`, `golang.org/x/sys` |
+| BSD-3-Clause | `golang.org/x/image`, `golang.org/x/net`, `golang.org/x/sync`, `golang.org/x/sys` |
 | MIT | `github.com/gin-gonic/gin`, `github.com/google/uuid`, `github.com/wailsapp/wails/v2`, `gorm.io/driver/sqlite`, `gorm.io/gorm` |
+
+Native Windows caption rendering uses `golang.org/x/image` (backend v0.44.0,
+MyGo desktop v0.46.0) with fonts installed on the user's system.
+Windows system fonts are not redistributed.
 
 The SQLite driver includes the SQLite library, which is in the public domain,
 and cgo bindings distributed under their package license.

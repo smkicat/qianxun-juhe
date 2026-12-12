@@ -4,6 +4,7 @@ export const appChangelogZh: { version: string; changes: string[] }[] = [
         version: "v0.3.2",
         changes: [
             "MyGo 桌面窗口与本地工作区并行启动，标题栏显示启动状态。遇到无法启动的情况会显示 Windows 原生提示。",
+            "修复 Windows 原生时间线导出中文字幕失败的问题，支持竖屏换行和重叠字幕。",
             "上传参考素材到对象存储时直接分段读取本机原件，合并重复上传，减少临时磁盘占用。",
             "同一提交中相同的 Seedance 素材保留各自位置。文件传输限流时短暂等待，未能继续时提示手动重试。",
         ],
