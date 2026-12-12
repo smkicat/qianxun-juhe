@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -26,6 +27,7 @@ type Runtime struct {
 	store                 Store
 	registryPath          string
 	packageDir            string
+	officialArchives      map[string][]byte // immutable after open, keyed by SHA256
 	plugins               map[string]Record
 	registry              *protocol.Registry
 	testBeforeMutation    func()
@@ -155,9 +157,16 @@ func (c *Runtime) Package(id string) ([]byte, string, error) {
 	if record.PackagePath == "" || strings.TrimSpace(record.PackageSHA256) == "" {
 		return nil, "", fmt.Errorf("插件 %q 没有可下载的包文件", id)
 	}
-	data, err := os.ReadFile(filepath.Join(packageDir, filepath.Base(record.PackagePath)))
-	if err != nil {
-		return nil, "", fmt.Errorf("读取插件包失败：%w", err)
+	var data []byte
+	if record.Source == OriginOfficial {
+		data = bytes.Clone(c.officialArchives[record.PackageSHA256])
+	}
+	if data == nil {
+		var err error
+		data, err = os.ReadFile(filepath.Join(packageDir, filepath.Base(record.PackagePath)))
+		if err != nil {
+			return nil, "", fmt.Errorf("读取插件包失败：%w", err)
+		}
 	}
 	if pluginHash(data) != strings.TrimSpace(record.PackageSHA256) {
 		return nil, "", fmt.Errorf("插件 %q 包内容与登记哈希不一致", id)

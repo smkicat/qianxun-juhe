@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from "react";
+import { useSyncExternalStore } from "react";
 
 import type { EditorSlotKind } from "./plugin-types";
 
@@ -22,7 +22,8 @@ export type RegisterEditorSlotInput = {
 
 let nextOrder = 0;
 let nextId = 0;
-const registrations: EditorSlotRegistration[] = [];
+const registrations = new Map<EditorSlotKind, EditorSlotRegistration[]>();
+const emptySlots: EditorSlotRegistration[] = [];
 const listeners = new Set<() => void>();
 
 function emitChange(): void {
@@ -35,59 +36,50 @@ export function subscribeEditorSlots(listener: () => void): () => void {
     return () => listeners.delete(listener);
 }
 
-/** React hook：订阅插槽变化并返回当前插槽贡献。 */
-export function useEditorSlots(slot: EditorSlotKind): EditorSlotRegistration[] {
-    const [, force] = useReducer((x: number) => x + 1, 0);
-    useEffect(() => subscribeEditorSlots(force), []);
-    return getEditorSlots(slot);
+/** Only the changed panel receives a new snapshot. */
+export function useEditorSlots(slot: EditorSlotKind): readonly EditorSlotRegistration[] {
+    const snapshot = () => registrations.get(slot) ?? emptySlots;
+    return useSyncExternalStore(subscribeEditorSlots, snapshot, snapshot);
 }
 
-/** 注册一个编辑器插槽贡献。同 pluginId + slot 重复注册会覆盖旧项（幂等，兼容 HMR 重载）。返回的卸载函数只卸载自己注册的实例。 */
 export function registerEditorSlot(input: RegisterEditorSlotInput): () => void {
-    unregisterEditorSlot(input.pluginId, input.slot);
+    const { slot, pluginId } = input;
     const id = nextId++;
-    registrations.push({
-        id,
-        pluginId: input.pluginId,
-        slot: input.slot,
-        priority: input.priority ?? 0,
-        order: nextOrder++,
-        render: input.render,
-    });
+    const items = getEditorSlots(slot).filter((entry) => entry.pluginId !== pluginId);
+    items.push({ id, pluginId, slot, priority: input.priority ?? 0, order: nextOrder++, render: input.render });
+    items.sort((a, b) => b.priority - a.priority || a.order - b.order);
+    registrations.set(slot, items);
+    emitChange();
     return () => {
-        unregisterById(id);
-        emitChange();
+        if (registrations.get(slot)?.some((entry) => entry.id === id)) {
+            unregisterEditorSlot(pluginId, slot);
+        }
     };
 }
 
-function unregisterById(id: number): void {
-    const index = registrations.findIndex((r) => r.id === id);
-    if (index >= 0) registrations.splice(index, 1);
+function removeFromSlot(pluginId: string, slot: EditorSlotKind): boolean {
+    const current = registrations.get(slot);
+    if (!current) return false;
+    const next = current.filter((entry) => entry.pluginId !== pluginId);
+    if (next.length === current.length) return false;
+    if (next.length) registrations.set(slot, next);
+    else registrations.delete(slot);
+    return true;
 }
 
 export function unregisterEditorSlot(pluginId: string, slot: EditorSlotKind): void {
-    const index = registrations.findIndex((r) => r.pluginId === pluginId && r.slot === slot);
-    if (index >= 0) {
-        registrations.splice(index, 1);
-        emitChange();
-    }
+    if (removeFromSlot(pluginId, slot)) emitChange();
 }
 
-/** 卸载某插件的全部编辑器插槽贡献（插件卸载时调用）。 */
+/** Remove all contributions before notifying the editor. */
 export function unregisterPluginSlots(pluginId: string): void {
     let changed = false;
-    for (let i = registrations.length - 1; i >= 0; i--) {
-        if (registrations[i].pluginId === pluginId) {
-            registrations.splice(i, 1);
-            changed = true;
-        }
+    for (const slot of registrations.keys()) {
+        if (removeFromSlot(pluginId, slot)) changed = true;
     }
     if (changed) emitChange();
 }
 
-/** 取某插槽的全部贡献，按 priority 降序、注册序升序稳定排列。 */
 export function getEditorSlots(slot: EditorSlotKind): EditorSlotRegistration[] {
-    return registrations
-        .filter((r) => r.slot === slot)
-        .sort((a, b) => b.priority - a.priority || a.order - b.order);
+    return registrations.get(slot)?.slice() ?? [];
 }

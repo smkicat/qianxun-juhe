@@ -32,6 +32,32 @@ async function clickTwice(page: Page, name: string) {
     await page.getByRole("button", { name, exact: true }).evaluate((button) => { (button as HTMLElement).click(); (button as HTMLElement).click(); });
 }
 
+for (const theme of ["light", "dark"] as const) {
+    test(`editor plugins in ${theme}: dynamic activation, error isolation, live replacement and removal`, async () => {
+        const page = await browser.newPage({ colorScheme: theme });
+        try {
+            await page.goto(`${server.url}?mode=slots`);
+            await page.evaluate((theme) => document.documentElement.classList.toggle("dark", theme === "dark"), theme);
+            await page.getByText("no panels").waitFor();
+            await page.getByRole("button", { name: "activate" }).click();
+            await page.getByText(/插件 broken 加载失败/).waitFor();
+            await page.getByText(/插件 denied 缺少 timeline.command/).waitFor();
+            expect(await page.getByText("unauthorized").count()).toBe(0);
+            expect(await page.locator("body").innerText()).not.toContain("private fixture failure");
+            const draft = page.getByRole("textbox", { name: "draft" });
+            await draft.fill("未保存的字幕");
+            await page.getByRole("button", { name: "replace" }).click();
+            await page.getByText("recovered").waitFor();
+            expect(await draft.inputValue()).toBe("未保存的字幕");
+            expect(await page.getByText(/插件 broken 加载失败/).count()).toBe(0);
+            await page.getByRole("button", { name: "unload" }).click();
+            await page.getByText("no panels").waitFor();
+            expect(await draft.count()).toBe(0);
+            expect(await page.getByText("recovered").count()).toBe(0);
+        } finally { await page.close(); }
+    }, 15_000);
+}
+
 for (const mode of ["editor", "canvas"] as const) {
     test(`${mode}: audio sources survive the UI entry, duplicate clicks submit once, subtitle failure never saves`, async () => {
         const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });

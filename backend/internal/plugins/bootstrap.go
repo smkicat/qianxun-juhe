@@ -57,6 +57,11 @@ func (c *Runtime) reconcileBuiltIns(stored []RegistryRecord) ([]RegistryRecord, 
 		return nil, fmt.Errorf("读取官方插件目录失败：%w", err)
 	}
 	builtInIDs := make(map[string]struct{}, len(entries)+2)
+	// The installed application already owns these archives. Keep a bounded
+	// snapshot so exports match the live registry even during an app update.
+	// Large bundles use the same durable blob store as before.
+	c.officialArchives = make(map[string][]byte)
+	remaining := 2 << 20
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), protocol.PluginPackageExtension) {
 			continue
@@ -94,7 +99,10 @@ func (c *Runtime) reconcileBuiltIns(stored []RegistryRecord) ([]RegistryRecord, 
 		}
 		hash := pluginHash(packageData)
 		packageName := hash + protocol.PluginPackageExtension
-		if _, err := ensurePluginBlob(filepath.Join(c.packageDir, packageName), packageData); err != nil {
+		if len(packageData) <= remaining {
+			c.officialArchives[hash] = packageData
+			remaining -= len(packageData)
+		} else if _, err := ensurePluginBlob(filepath.Join(c.packageDir, packageName), packageData); err != nil {
 			return nil, fmt.Errorf("缓存官方插件 %q：%w", id, err)
 		}
 		now := time.Now().UTC()

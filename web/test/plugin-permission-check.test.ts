@@ -9,6 +9,9 @@ import {
     requiredPermissionForEditorSlot,
 } from "@/lib/plugins/plugin-permission-check";
 import { registerPlugin, unregisterPlugin } from "@/lib/plugins/plugin-registry";
+import { getNodeDefinition } from "@/lib/canvas/node-registry";
+import { getEditorSlots, registerEditorSlot, subscribeEditorSlots } from "@/lib/plugins/editor-slot-registry";
+import { CanvasNodeType } from "@/types/canvas";
 import type { RegisteredPlugin } from "@/lib/plugins/plugin-types";
 
 const ALL_SLOTS = [
@@ -42,6 +45,45 @@ function fakePlugin(id: string, permissions: string[], slots: string[]): Registe
 
 const FAKE_READ_ONLY_ID = "m5-test-read-only";
 const FAKE_FULL_ID = "m5-test-full";
+
+it("replaces a plugin's contributions only after validation and removes its authority before notifying", () => {
+    const id = "local-tool";
+    const first = fakePlugin(id, ["timeline.command"], ["subtitle-tool"]);
+    const node = {
+        id: "local-tool-caption", label: "字幕", defaultTitle: "字幕", defaultSize: { width: 360, height: 220 },
+        schema: {}, renderer: "declarative" as const,
+    };
+    first.manifest.contributes.canvasNodes = [node];
+    const ownSlots = () => getEditorSlots("subtitle-tool").filter((s) => s.pluginId === id);
+    const builtin = getNodeDefinition(CanvasNodeType.Image);
+    let unsubscribe = () => {};
+    try {
+        registerPlugin(first);
+        registerEditorSlot({ pluginId: id, slot: "subtitle-tool", render: () => null });
+        const conflict = fakePlugin(id, ["timeline.read"], ["preview-renderer"]);
+        conflict.manifest.contributes.canvasNodes = [{ ...node, id: CanvasNodeType.Image }];
+        expect(() => registerPlugin(conflict)).toThrow();
+        expect(ownSlots()).toHaveLength(1);
+        expect(getNodeDefinition(node.id)?.label).toBe("字幕");
+
+        registerPlugin(fakePlugin(id, ["timeline.read"], ["preview-renderer"]));
+        expect(ownSlots()).toHaveLength(0);
+        expect(getNodeDefinition(node.id)).toBeUndefined();
+        registerEditorSlot({ pluginId: id, slot: "preview-renderer", render: () => null });
+        const changes: boolean[] = [];
+        unsubscribe = subscribeEditorSlots(() => changes.push(pluginPermissions(id) !== null));
+        unregisterPlugin(id);
+        expect(changes).toEqual([false]);
+        expect(getNodeDefinition(CanvasNodeType.Image)).toBe(builtin);
+    } finally {
+        unsubscribe();
+        unregisterPlugin(id);
+    }
+});
+
+it("rejects the reserved owner so unloading a plugin cannot remove built-in nodes", () => {
+    expect(() => registerPlugin(fakePlugin("builtin", ["timeline.read"], ["preview-renderer"]))).toThrow();
+});
 
 afterAll(() => {
     unregisterPlugin(FAKE_READ_ONLY_ID);

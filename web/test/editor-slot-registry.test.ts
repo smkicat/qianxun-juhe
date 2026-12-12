@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
     getEditorSlots,
     registerEditorSlot,
+    subscribeEditorSlots,
     unregisterEditorSlot,
 } from "../src/lib/plugins/editor-slot-registry";
 
@@ -16,6 +17,24 @@ const ownSlots = (slot: Parameters<typeof getEditorSlots>[0]) =>
         .map((item) => item.pluginId);
 
 describe("editor slot registry", () => {
+    test("publishes the new slot once and ignores stale disposers", () => {
+        const observed: number[][] = [];
+        const unsubscribe = subscribeEditorSlots(() => {
+            observed.push(getEditorSlots("inspector").filter((slot) => slot.pluginId === "live").map((slot) => slot.priority));
+        });
+        try {
+            const old = registerEditorSlot({ pluginId: "live", slot: "inspector", priority: 2, render });
+            const current = registerEditorSlot({ pluginId: "live", slot: "inspector", priority: 4, render });
+            old();
+            current();
+            current();
+            expect(observed).toEqual([[2], [4], []]);
+        } finally {
+            unsubscribe();
+            unregisterEditorSlot("live", "inspector");
+        }
+    });
+
     test("registers a slot and returns it", () => {
         const unregister = registerEditorSlot({ pluginId: "editor-a", slot: "timeline-panel", render });
         expect(ownSlots("timeline-panel")).toEqual(["editor-a"]);

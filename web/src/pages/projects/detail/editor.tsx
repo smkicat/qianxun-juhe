@@ -17,8 +17,7 @@ import {
 
 import type { ProjectAsset, ProjectDetail, ShotArtifact } from "@/services/api/projects";
 import { linkProjectAsset, listProjectAssets } from "@/services/api/projects";
-import { useEditorSlots, type EditorSlotRegistration } from "@/lib/plugins/editor-slot-registry";
-import { pluginMayRenderEditorSlot } from "@/lib/plugins/plugin-permission-check";
+import { SlotStack } from "@/components/editor/editor-slot-stack";
 import { EditorStoreProvider } from "@/components/editor/editor-context";
 import { createEditorStore } from "@/stores/editor/editor-store";
 import { registerDesktopUpdatePreparation } from "@/services/desktop-update-preparation";
@@ -39,48 +38,6 @@ function createEmptyEditorTimeline(): TimelineProject {
     // 没有真实素材时返回空时间线，避免把不存在的 demo node 当成可剪辑资产。
     // 用户添加素材后由编辑器命令创建轨道和片段；空项目不应被伪造为已有成片。
     return normalizeTimelineProject({ version: 2, tracks: [], clips: [], durationMs: 0 });
-}
-
-/** 插槽堆叠：只渲染通过权限检查的插件贡献；无可用插件时显示明确的缺失能力提示。
- *  缺权限插件不渲染，改为一行诊断提示；无贡献时显示空态（停用插件可见）。 */
-function SlotStack({ slots, emptyHint }: { slots: EditorSlotRegistration[]; emptyHint: string }) {
-    const allowed = slots.filter((slot) => pluginMayRenderEditorSlot(slot.pluginId, slot.slot).allowed);
-    const denied = slots.filter((slot) => !pluginMayRenderEditorSlot(slot.pluginId, slot.slot).allowed);
-    if (allowed.length === 0 && denied.length === 0) {
-        return (
-            <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 px-4 text-center">
-                <p className="max-w-md text-sm text-[var(--director-dock-fg)]">{emptyHint}</p>
-            </div>
-        );
-    }
-    return (
-        <>
-            {allowed.map((slot) => (
-                <div key={slot.id} className="min-h-0 flex-1 overflow-hidden">
-                    {slot.render({ pluginId: slot.pluginId })}
-                </div>
-            ))}
-            {denied.map((slot) => {
-                const verdict = pluginMayRenderEditorSlot(slot.pluginId, slot.slot);
-                const missing =
-                    verdict.allowed === false && verdict.reason === "missing-permission" ? verdict.missing : null;
-                return (
-                    <div
-                        key={slot.id}
-                        title={`插件 ${slot.pluginId} 缺少 ${missing ?? "注册"}，已按 fail-closed 拒绝渲染`}
-                        className="flex min-h-8 shrink-0 items-center gap-2 bg-[var(--director-danger)]/10 px-3 text-[11px] text-[var(--director-danger)]"
-                    >
-                        <AlertTriangle className="size-3 shrink-0" />
-                        <span className="truncate">
-                            {missing
-                                ? `插件 ${slot.pluginId} 缺少 ${missing} 权限，已停用该面板。`
-                                : `插件 ${slot.pluginId} 未注册，已停用该面板。`}
-                        </span>
-                    </div>
-                );
-            })}
-        </>
-    );
 }
 
 /** 面板 Tab 条（Concat 式分类/属性切换）：只渲染激活槽，全部槽始终注册。 */
@@ -227,16 +184,6 @@ function EditorStatusBar({ projectName }: { projectName: string }) {
 }
 
 export default function ProjectEditorView({ detail }: { detail: ProjectDetail }) {
-    // 插槽注册（全部 8 种始终注册；左/右栏 Tab 决定当前渲染哪个）。
-    const previewSlots = useEditorSlots("preview-renderer");
-    const timelineSlots = useEditorSlots("timeline-panel");
-    const assetSlots = useEditorSlots("asset-ingest");
-    const transcriptionSlots = useEditorSlots("transcription-provider");
-    const inspectorSlots = useEditorSlots("inspector");
-    const subtitleSlots = useEditorSlots("subtitle-tool");
-    const exportSlots = useEditorSlots("export-renderer");
-    const aiSlots = useEditorSlots("ai-assistant");
-
     const [leftTab, setLeftTab] = useState("asset");
     const [rightTab, setRightTab] = useState("inspector");
 
@@ -474,7 +421,7 @@ export default function ProjectEditorView({ detail }: { detail: ProjectDetail })
                             </button>
                         </div>
                         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                            <SlotStack slots={aiSlots} emptyHint="AI 助手插件未加载。" />
+                            <SlotStack slot="ai-assistant" emptyHint="AI 助手插件未加载。" />
                         </div>
                     </div>
                 </div>
@@ -493,15 +440,15 @@ export default function ProjectEditorView({ detail }: { detail: ProjectDetail })
                                 onChange={setLeftTab}
                             />
                             {leftTab === "asset" ? (
-                                <SlotStack slots={assetSlots} emptyHint="素材库插件未加载。" />
+                                <SlotStack slot="asset-ingest" emptyHint="素材库插件未加载。" />
                             ) : (
-                                <SlotStack slots={transcriptionSlots} emptyHint="转写插件未加载。" />
+                                <SlotStack slot="transcription-provider" emptyHint="转写插件未加载。" />
                             )}
                         </aside>
 
                         {/* 中栏：预览（占满剩余高度） */}
                         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-[var(--director-sequencer-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.3)]">
-                            <SlotStack slots={previewSlots} emptyHint="预览插件未加载。" />
+                            <SlotStack slot="preview-renderer" emptyHint="预览插件未加载。" />
                         </main>
 
                         {/* 右栏：检查 / 字幕 / 导出（Tab 化，可折叠为窄条；AI 助手已移至顶栏浮层） */}
@@ -540,11 +487,11 @@ export default function ProjectEditorView({ detail }: { detail: ProjectDetail })
                                     }
                                 />
                                 {rightTab === "inspector" ? (
-                                    <SlotStack slots={inspectorSlots} emptyHint="检查器插件未加载。" />
+                                    <SlotStack slot="inspector" emptyHint="检查器插件未加载。" />
                                 ) : rightTab === "subtitle" ? (
-                                    <SlotStack slots={subtitleSlots} emptyHint="字幕工具插件未加载。" />
+                                    <SlotStack slot="subtitle-tool" emptyHint="字幕工具插件未加载。" />
                                 ) : (
-                                    <SlotStack slots={exportSlots} emptyHint="导出插件未加载。" />
+                                    <SlotStack slot="export-renderer" emptyHint="导出插件未加载。" />
                                 )}
                             </aside>
                         )}
@@ -579,7 +526,7 @@ export default function ProjectEditorView({ detail }: { detail: ProjectDetail })
 
                     {/* 时间线：横跨编辑面板全宽（左栏到右栏） */}
                     <div className="flex h-full shrink-0 flex-col overflow-hidden rounded-xl bg-[var(--director-sequencer-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.3)]" style={{ height: `${timelineH}px` }}>
-                        <SlotStack slots={timelineSlots} emptyHint="时间线面板插件未加载。" />
+                        <SlotStack slot="timeline-panel" emptyHint="时间线面板插件未加载。" />
                     </div>
                 </div>
 

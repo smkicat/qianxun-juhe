@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,8 @@ import (
 	"infinite-canvas/backend/internal/protocol"
 	"infinite-canvas/backend/internal/repository"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -57,11 +60,85 @@ func newSQLitePluginEnv(t *testing.T) (string, Store, *repository.Repository) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	handle, err := db.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, handle.Close()) })
 	if err := db.AutoMigrate(&model.SystemSetting{}, &model.PluginPlatformState{}, &model.UserPluginState{}); err != nil {
 		t.Fatal(err)
 	}
 	repo := repository.New(db)
 	return dataDir, NewRepositoryStore(repo), repo
+}
+
+func TestOfficialPackageSnapshotAndUserInstallSurviveRestart(t *testing.T) {
+	dir, store, _ := newSQLitePluginEnv(t)
+	official := t.TempDir()
+	t.Setenv("CANVAS_OFFICIAL_PLUGIN_DIR", official)
+	const id = "fixture-bundled"
+	const name = "fixture.beeftv-plugin"
+	source := filepath.Join(official, name)
+	v1 := testPluginPackage(t, testManifest(id, "1.0.0"))
+	require.NoError(t, os.WriteFile(source, v1, 0600))
+	runtime, err := NewRuntimeWithStore(dir, store)
+	require.NoError(t, err)
+	// A clean workspace should contain no extra copies of the shipped archives.
+	copies, err := os.ReadDir(filepath.Join(dir, "plugin-packages"))
+	require.NoError(t, err)
+	assert.Empty(t, copies)
+	_, err = runtime.SetEnabled(id, false)
+	require.NoError(t, err)
+	user := testPluginPackage(t, testManifest("fixture-uploaded", "1.0.0"))
+	_, err = runtime.Install(user, "user.beeftv-plugin")
+	require.NoError(t, err)
+	v2 := testPluginPackage(t, testManifest(id, "2.0.0"))
+	require.NoError(t, os.WriteFile(source, v2, 0600))
+	got, filename, err := runtime.Package(id)
+	require.NoError(t, err)
+	require.Equal(t, v1, got)
+	assert.Equal(t, name, filename)
+	got[0] ^= 0xff
+	got, _, err = runtime.Package(id)
+	require.NoError(t, err)
+	assert.Equal(t, v1, got)
+
+	reopened, err := NewRuntimeWithStore(dir, store)
+	require.NoError(t, err)
+	assertImmediatePlugin(t, reopened, id, "2.0.0", StatusDisabled, v2)
+	assertImmediatePlugin(t, reopened, "fixture-uploaded", "1.0.0", StatusEnabled, user)
+	assertBlobExists(t, reopened, user, true)
+	require.NoError(t, os.WriteFile(source, []byte("broken package"), 0600))
+	_, err = NewRuntimeWithStore(dir, store)
+	require.ErrorContains(t, err, "校验官方插件包")
+}
+
+func TestLargeOfficialPackageExportChecksDurableCopy(t *testing.T) {
+	dir, store, _ := newSQLitePluginEnv(t)
+	official := t.TempDir()
+	t.Setenv("CANVAS_OFFICIAL_PLUGIN_DIR", official)
+	const id = "large-official"
+	var buf bytes.Buffer
+	writer := zip.NewWriter(&buf)
+	manifest, err := writer.Create("manifest.json")
+	require.NoError(t, err)
+	_, err = manifest.Write(testManifest(id, "1.0.0"))
+	require.NoError(t, err)
+	asset, err := writer.CreateHeader(&zip.FileHeader{Name: "assets/background.raw", Method: zip.Store})
+	require.NoError(t, err)
+	_, err = asset.Write(make([]byte, 3<<20))
+	require.NoError(t, err)
+	require.NoError(t, writer.Close())
+	require.NoError(t, os.WriteFile(filepath.Join(official, id+protocol.PluginPackageExtension), buf.Bytes(), 0600))
+	runtime, err := NewRuntimeWithStore(dir, store)
+	require.NoError(t, err)
+	got, _, err := runtime.Package(id)
+	require.NoError(t, err)
+	require.True(t, bytes.Equal(buf.Bytes(), got))
+	path := filepath.Join(runtime.packageDir, blobFileName(pluginHash(buf.Bytes())))
+	require.FileExists(t, path)
+	require.NoError(t, os.WriteFile(path, []byte("damaged"), 0600))
+	got, _, err = runtime.Package(id)
+	require.ErrorContains(t, err, "哈希不一致")
+	assert.Nil(t, got)
 }
 
 func TestInstallCrashBeforeCommitRestartsFromOldState(t *testing.T) {

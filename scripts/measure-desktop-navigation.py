@@ -11,6 +11,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = Path(__file__).with_name("desktop-navigation-probe.js")
+WORKSPACE_STAGES = ("workspace", "schema", "service", "defaults", "prompts", "workflow", "skills", "packages")
 
 # An overlay keeps the marker and temporary entry point out of production builds.
 ENTRY = """
@@ -102,7 +103,7 @@ MYGO = """
 """
 
 
-def build_host(temp, host):
+def build_host(temp, host, *, compare_plugin_io=False):
     if host in ("mygo", "workspace"):
         source = ROOT / "backend/cmd/desktoplab/main_windows.go"
         imports = '"net/http"\n"github.com/egoist/mygo"'
@@ -136,6 +137,18 @@ def build_host(temp, host):
         str(source): str(main),
         str(source.with_name("navbench_windows.go")): str(fixture),
     }
+    if compare_plugin_io:
+        # Only the benchmark binary can force the durable fallback for every
+        # official archive. The release binary never reads this environment flag.
+        bootstrap = ROOT / "backend/internal/plugins/bootstrap.go"
+        code = bootstrap.read_text(encoding="utf-8")
+        anchor = "remaining := 2 << 20"
+        if code.count(anchor) != 1:
+            raise RuntimeError("Cannot locate official archive budget")
+        override = 'if os.Getenv("BENCH_COPY_ARCHIVES") == "1" { remaining = 0 }'
+        instrumented = temp / "plugin_bootstrap.go"
+        instrumented.write_text(code.replace(anchor, anchor + "\n" + override), encoding="utf-8")
+        replacements[str(bootstrap)] = str(instrumented)
     if host == "workspace":
         runtime = ROOT / "backend/internal/bootstrap/runtime.go"
         code = runtime.read_text(encoding="utf-8")
@@ -151,6 +164,19 @@ def build_host(temp, host):
             code = code.replace(start, f"{label}Start := time.Now()\n" + start)
             marker = f'fmt.Printf("NAV {label} %d\\n", time.Since({label}Start).Milliseconds())\n'
             code = code.replace(end, marker + end)
+        # Keep each timing attached to its initializer, even if their order changes.
+        for method, label in (("EnsureDefaultPromptTemplates", "prompts"),
+                              ("EnsureBuiltinProjectWorkflowTemplate", "workflow"),
+                              ("EnsureBuiltinSkills", "skills"), ("EnsureSkillPackages", "packages")):
+            ref = f"svc.{method},"
+            if code.count(ref) != 1:
+                raise RuntimeError(f"Unable to isolate {method}")
+            code = code.replace(ref, f'''func() error {{
+                start := time.Now()
+                err := svc.{method}()
+                fmt.Printf("NAV {label} %d\\n", time.Since(start).Milliseconds())
+                return err
+            }},''')
         instrumented.write_text(code, encoding="utf-8")
         replacements[str(runtime)] = str(instrumented)
     overlay.write_text(json.dumps({"Replace": replacements}), encoding="utf-8")
@@ -169,7 +195,8 @@ def measure(exe, directory, env):
         stages = dict(re.findall(r"^NAV (\w+) (\d+)\s*$", text, re.MULTILINE))
         if proc.returncode or (directory / "webview").exists():
             raise RuntimeError("No isolated workspace result")
-        return [int(stages[key]) for key in ("workspace", "schema", "service", "defaults")]
+        copies = sum(1 for _ in (directory / "workspace/plugin-packages").glob("*.beeftv-plugin"))
+        return [int(stages[key]) for key in WORKSPACE_STAGES] + [copies]
     # WebView2 may hold the profile briefly after the parent exits.
     lock = directory / "webview/EBWebView/lockfile"
     deadline = time.monotonic() + 15
@@ -202,6 +229,8 @@ def main():
                       help="Compare serial and parallel initialization in the same MyGo binary")
     mode.add_argument("--workspace-only", action="store_true",
                       help="Time the local service and SQLite schema setup without starting a WebView")
+    mode.add_argument("--compare-plugin-io", action="store_true",
+                      help="Compare fresh MyGo launches with and without per-package disk copies")
     args = parser.parse_args()
     ui = args.ui.resolve(strict=True)
     plugins = ui.parent / "plugin-packages"
@@ -214,24 +243,37 @@ def main():
         temp = Path(tmp).resolve()
         if args.workspace_only:
             hosts = {"workspace": build_host(temp, "workspace")}
+        elif args.compare_plugin_io:
+            shipped = len(list(plugins.glob("*.beeftv-plugin")))
+            if not shipped:
+                parser.error("Expected packaged protocols next to the trusted UI")
+            exe = build_host(temp, "mygo", compare_plugin_io=True)
+            hosts = {"copied": exe, "snapshot": exe}
         elif args.compare_startup:
             exe = build_host(temp, "mygo")
             hosts = {"serial": exe, "parallel": exe}
         else:
             hosts = {name: build_host(temp, name) for name in ("wails", "mygo")}
         results = {}
-        print("All times in ms. Host startup and page timings can overlap.")
-        print("workspace total | schema setup | local service | builtin defaults" if args.workspace_only else
+        print("Durations in ms. Host startup and page timings can overlap.")
+        print(" | ".join((*WORKSPACE_STAGES, "workspace package copies")) if args.workspace_only else
               "home total | backend | document interactive | navigation to home | first project | repeat x3")
         for i in range(args.runs):
             for name in (list(hosts) if i % 2 == 0 else reversed(hosts)):
                 for phase in (("fresh", "reopen") if args.reopen else ("fresh",)):
-                    row = measure(hosts[name], temp / f"{name}-{i}", dict(env, BENCH_SERIAL=str(int(name == "serial"))))
+                    directory = temp / f"{name}-{i}"
+                    row = measure(hosts[name], directory, dict(env, BENCH_SERIAL=str(int(name == "serial")),
+                                  BENCH_COPY_ARCHIVES=str(int(name == "copied"))))
+                    if args.compare_plugin_io:
+                        copies = len(list((directory / "workspace/plugin-packages").glob("*.beeftv-plugin")))
+                        if (name == "copied" and copies != shipped) or (name == "snapshot" and copies >= shipped):
+                            raise RuntimeError("Unable to verify the package copy comparison")
+                        print(name, phase, "workspace package copies", copies)
                     results.setdefault((name, phase), []).append(row)
                     print(name, phase, i + 1, *row, flush=True)
         for (name, phase), rows in results.items():
             if args.workspace_only:
-                print(name, phase, "median_ms", *(statistics.median(col) for col in zip(*rows)))
+                print(name, phase, "median", *(statistics.median(col) for col in zip(*rows)))
                 continue
             print(name, phase, "median_ms", *(statistics.median(r[i] for r in rows) for i in range(5)),
                   statistics.median(x for r in rows for x in r[5:]))

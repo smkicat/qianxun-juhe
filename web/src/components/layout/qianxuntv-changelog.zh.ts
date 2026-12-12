@@ -1,6 +1,14 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.3",
+        changes: [
+            "MyGo 首次创建工作区时复用已校验的随包插件，减少磁盘写入。自装插件仍独立保存。",
+            "修复剪辑面板启用、替换和卸载时的刷新问题。单个插件渲染失败时，其他面板可继续编辑。",
+            "更新插件后清除过期的画布节点类型，遇到注册冲突时保留原有节点与面板。",
+        ],
+    },
+    {
         version: "v0.3.2",
         changes: [
             "MyGo 桌面窗口与本地工作区并行启动，标题栏显示启动状态。遇到无法启动的情况会显示 Windows 原生提示。",

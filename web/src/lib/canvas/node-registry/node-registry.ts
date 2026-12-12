@@ -12,13 +12,16 @@ const ownerByType = new Map<CanvasNodeTypeId, string>();
 const FALLBACK_MIN_SIZE = { width: 220, height: 160 } as const;
 
 /** 批量注册节点定义 */
-export function registerNodeDefinitions(defs: CanvasNodeDefinition[], ownerId = "builtin") {
+export function registerNodeDefinitions(defs: CanvasNodeDefinition[], ownerId = "builtin", replaceOwner = false) {
     const ids = new Set<string>();
     for (const def of defs) {
         const owner = ownerByType.get(def.type);
         if (ids.has(def.type) || (owner && owner !== ownerId)) throw new Error(`节点类型重复或归属冲突：${def.type}`);
         ids.add(def.type);
     }
+    // A plugin declaration replaces its previous set. Validate the whole set
+    // first so a conflicting reload leaves the working nodes untouched.
+    if (replaceOwner) unregisterNodeDefinitions(ownerId);
     for (const def of defs) {
         definitions.set(def.type, def);
         ownerByType.set(def.type, ownerId);
@@ -27,7 +30,8 @@ export function registerNodeDefinitions(defs: CanvasNodeDefinition[], ownerId = 
 
 /** Registers schema-driven canvas nodes from the unified plugin manifest. */
 export function registerPluginCanvasNodes(pluginId: string, nodes: PluginCanvasNodeContribution[]) {
-    registerNodeDefinitions(nodes.map((node) => canvasNodeDefinitionFromPlugin(pluginId, node)), pluginId);
+    if (pluginId === "builtin") throw new Error("插件不能使用内置节点的保留标识");
+    registerNodeDefinitions(nodes.map((node) => canvasNodeDefinitionFromPlugin(pluginId, node)), pluginId, true);
 }
 
 /**
@@ -35,6 +39,7 @@ export function registerPluginCanvasNodes(pluginId: string, nodes: PluginCanvasN
  * 只删归属该 ownerId 的条目——内置节点不会被其他归属方的增删波及。
  */
 export function unregisterNodeDefinitions(ownerId: string) {
+    if (ownerId === "builtin") return;
     for (const [type, owner] of ownerByType) {
         if (owner !== ownerId) continue;
         definitions.delete(type);

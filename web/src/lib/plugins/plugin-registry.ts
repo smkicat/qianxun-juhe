@@ -64,16 +64,15 @@ export function registerPlugin(plugin: RegisteredPlugin) {
         // v2：编辑器插槽声明由注册器提取存储；UI 渲染函数由插件 activate() 阶段经 registerEditorSlot 提供。
         plugin.editorSlots = plugin.manifest.contributes.editorSlots ?? [];
     }
-    if (plugin.manifest.contributes.canvasNodes?.length) {
-        registerPluginCanvasNodes(plugin.manifest.id, plugin.manifest.contributes.canvasNodes);
-    }
+    registerPluginCanvasNodes(plugin.manifest.id, plugin.manifest.contributes.canvasNodes ?? []);
     registeredPlugins.set(plugin.manifest.id, plugin);
+    if (existing && existing !== plugin) unregisterPluginSlots(plugin.manifest.id);
 }
 
 export function unregisterPlugin(pluginId: string) {
+    registeredPlugins.delete(pluginId);
     unregisterNodeDefinitions(pluginId);
     unregisterPluginSlots(pluginId);
-    registeredPlugins.delete(pluginId);
 }
 
 export function getRegisteredPlugin(pluginId: string) {

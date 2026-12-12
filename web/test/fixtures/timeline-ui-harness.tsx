@@ -1,6 +1,9 @@
 import { createRoot } from "react-dom/client";
 import { App } from "antd";
 import { EditorStoreProvider } from "../../src/components/editor/editor-context";
+import { SlotStack } from "../../src/components/editor/editor-slot-stack";
+import { registerEditorSlot } from "../../src/lib/plugins/editor-slot-registry";
+import { registerPlugin, unregisterPlugin } from "../../src/lib/plugins/plugin-registry";
 import { createEditorStore } from "../../src/stores/editor/editor-store";
 import { EditorExport } from "../../src/lib/plugins/builtin/editor/editor-export";
 import { CanvasTimelineDialog } from "../../src/components/canvas/canvas-timeline-dialog";
@@ -23,7 +26,32 @@ store.getState().load(project);
 HTMLAnchorElement.prototype.click = function () { receipt.downloads++; };
 const root = createRoot(document.getElementById("root")!);
 Object.assign(window, { timelineFixture: { receipt, unmount: () => root.unmount() } });
-root.render(<App>{new URLSearchParams(location.search).get("mode") === "canvas" ?
+function SlotFixture() {
+    function add(id: string, canEdit: boolean) {
+        registerPlugin({ manifest: {
+            apiVersion: "beeftv.plugin/v2", id, name: id, version: "1.0.0", author: "fixture", description: "editor test",
+            surfaces: ["fullscreen"], permissions: canEdit ? ["timeline.command"] : ["timeline.read"],
+            trusted: true, runtime: { backend: "trusted-backend", web: "declarative" },
+            contributes: { editorSlots: [{ slot: "subtitle-tool" }] },
+        } });
+    }
+    function activate() {
+        add("working", true);
+        registerEditorSlot({ pluginId: "working", slot: "subtitle-tool", render: () => <input aria-label="draft" /> });
+        add("denied", false);
+        registerEditorSlot({ pluginId: "denied", slot: "subtitle-tool", render: () => <span>unauthorized</span> });
+        add("broken", true);
+        registerEditorSlot({ pluginId: "broken", slot: "subtitle-tool", render: () => { throw Error("private fixture failure"); } });
+    }
+    return <>
+        <button onClick={activate}>activate</button>
+        <button onClick={() => registerEditorSlot({ pluginId: "broken", slot: "subtitle-tool", render: () => <span>recovered</span> })}>replace</button>
+        <button onClick={() => ["working", "denied", "broken"].forEach(unregisterPlugin)}>unload</button>
+        <SlotStack slot="subtitle-tool" emptyHint="no panels" />
+    </>;
+}
+const mode = new URLSearchParams(location.search).get("mode");
+root.render(<App>{mode === "slots" ? <SlotFixture /> : mode === "canvas" ?
     <CanvasTimelineDialog node={node} nodes={[]} timeline={project} open onClose={() => root.unmount()}
         onSave={() => {}} onSaveSubtitles={() => {}} onUploadLocalFiles={async () => []}
         onCreateAssembledNode={async () => { receipt.created++; return node; }} /> :
