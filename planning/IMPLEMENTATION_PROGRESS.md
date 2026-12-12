@@ -6,6 +6,40 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.1 首页首击与性能
+
+源码 `a9050aa45d6a9d4b3ea38e56a703613cfbd3e488`。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49004780669)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49004780671)、[Windows 构建](https://github.com/smkicat/qianxun-juhe/actions/runs/49004786809)、[预览校验](https://github.com/smkicat/qianxun-juhe/actions/runs/49006051247) 和 [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49006621563) 通过。[原包回执](../release/published-v0.3.1.json)。
+
+QTV-SHELL-002、004。在两种宿主上用 v0.3.0 前端分别启动 4 个空工作区，项目按钮中心共 8 次命中新手引导弹窗外层。旧测试的直接 hash 切换绕开了鼠标命中。原生测试改成点选侧栏中心、返回首页再点项目，旧包复现 `FAIL create stage=pointer-canvas`。引导改为手动打开，首页挂载后预加载项目库。测试中给路由增加独立 Suspense 键曾造成约 300 毫秒等待，正式包已撤销该改动。旧候选 `ad098f98` 未公开发布。
+
+GitHub 安装包在新的空目录运行。Windows 原生窗口向菜单中心发送鼠标按下、抬起消息，首次从首页进入项目、返回再点、深色折叠侧栏再点均一次成功。核对“全部项目”“搜索项目”、选中背景和安装版本。深度捕捉显示 NVIDIA、尚未安装和下载入口。手动新手引导入口在隔离 WebView2 回归中可打开并关闭。没有在用户工作区生成测试项目。
+
+官网 Windows 主备下载已切到 v0.3.1，Mac 两个架构保留 v0.2.4 预览。主节点对 EXE 与源码逐文件比对 SHA256 并检查 206 响应，Chrome 核对版本、更新日志与下载链接。官网页面的通用安装提示仍为旧版说明，七种语言修订在独立网站工作区验证，未随桌面包部署。MyGo 必须安装到空目录。下载节点已移除 v0.3.0 的两个镜像文件，释放 234,794,330 字节，保留 v0.2.4 与 v0.3.1 共两版，含公共组件 2,689,463,319 字节。GitHub 仍保留历史版本。发布工作区移除旧 v0.3.0 安装包，释放 157,455,735 字节，保留 v0.2.4 和 v0.3.1 共 8 个发行文件、1,174,861,884 字节，未触及旧安装的用户数据。
+
+### Wails 与 MyGo 同机对照
+
+两个 Windows 宿主都使用 WebView2，分别固定 Wails v2.16.0 和 MyGo v1.0.0-beta.11。用同一份 v0.3.1 Vite 产物、协议包、1280 × 800 隐藏窗口交替启动。每种组合新建 3 个空工作区，各自关闭再重开一次。临时程序、SQLite 和浏览器配置放在被测盘。首击前留 300 毫秒给新手引导等首屏逻辑，等待不计入首击。重复切换每轮 3 次，表内为毫秒中位数。
+
+| 工作区 | 宿主 | 阶段 | 入口到首页 | Go 打开工作区 | 导航到文档可交互 | 导航到首页挂载 | 首页首次点项目 | 再进项目 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SSD | Wails | 新建 | 1863 | 924 | 132 | 1514 | 31 | 10 |
+| SSD | Wails | 重开 | 1655 | 769 | 118 | 1356 | 26 | 12 |
+| SSD | MyGo | 新建 | 2112 | 816 | 194 | 960 | 29 | 11 |
+| SSD | MyGo | 重开 | 1883 | 613 | 130 | 984 | 27 | 11 |
+| HDD | Wails | 新建 | 19783 | 18479 | 8951 | 19149 | 32 | 13 |
+| HDD | Wails | 重开 | 2088 | 828 | 125 | 1715 | 29 | 14 |
+| HDD | MyGo | 新建 | 19898 | 8850 | 7549 | 10059 | 33 | 13 |
+| HDD | MyGo | 重开 | 2769 | 472 | 189 | 1790 | 32 | 14 |
+
+以 Go 测试入口至首页报告为总时间。Wails 的启动回调与 WebView 可重叠，MyGo 当前先打开工作区再创建窗口。文档可交互时间包含在导航到首页的时间内，两列都含资源读取，不能相加或单独解释成浏览器引擎耗时。切页记录点击到项目页 DOM 挂载，未测合成帧、拖动帧率、大项目或模型吞吐。数据不能外推到所有设备。单独预跑的每组 4 次、未分阶段测试中，SSD 首次点项目 Wails/MyGo 为 29/31 毫秒，HDD 为 28/32 毫秒。以表中同轮分段结果为准。
+
+运行以下命令时使用自己构建、信任的安装目录。脚本在临时目录通过 Go overlay 注入计时入口，退出后清理自己的测试目录。省略 `--scratch` 时使用系统临时盘，显式指定时只使用其新建子目录。
+
+```powershell
+python scripts/measure-desktop-navigation.py --ui D:\QianxunJuhe-v0.3.1\ui --runs 3 --reopen
+python scripts/measure-desktop-navigation.py --ui D:\QianxunJuhe-v0.3.1\ui --runs 3 --reopen --scratch D:\qianxunTV\.local
+```
+
 ## 2026-12-13 · Windows v0.3.0 正式版
 
 [GitHub 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.0) · [原包验收回执](../release/published-v0.3.0.json) · [公开预览](https://github.com/smkicat/qianxun-juhe/actions/runs/49000898644) · [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49001413969)

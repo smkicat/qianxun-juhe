@@ -1,6 +1,6 @@
 # 千寻聚合桌面端 MyGo 迁移与自主研发计划
 
-2026-12-13 · [Windows v0.3.0 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.0) 已发布 · [执行记录](IMPLEMENTATION_PROGRESS.md) · 新安装独立分发，原更新源与 macOS 预览版保留
+2026-12-13 · [Windows v0.3.1 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.1) 已发布 · [执行记录与双宿主计时](IMPLEMENTATION_PROGRESS.md) · 新安装独立分发，原更新源与 macOS 预览版保留
 
 **界面约束**　复用已有千寻聚合 ICO、透明托盘图标和原 React 页面。工作台默认浅色，保留深色切换和记忆。画布维持原有的独立主题。每轮在原生客户端检查项目、资产、搜索框、画布和原生主题同步，禁止因换框架而另行重绘图标或改版。
 

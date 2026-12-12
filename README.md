@@ -11,26 +11,39 @@
 
 ## MyGo 新架构与 v0.2.4 的区别
 
-**Windows v0.3.0 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.0/QianxunJuhe-v0.3.0-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.0/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.0)
+**Windows v0.3.1 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.1/QianxunJuhe-v0.3.1-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.1/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.1)
 
-| 使用场景 | v0.2.4 | v0.3.0 Windows |
+| 使用场景 | v0.2.4 | v0.3.1 Windows |
 | --- | --- | --- |
 | 桌面架构 | Wails v2 | MyGo 独立入口，复用 React 创作界面与本机 Go 服务 |
 | 首次打开 | 使用原用户工作区 | 从空项目库开始，工程在安装目录的 `data/workspace`，浏览器配置在 `data/webview` |
 | 登录 | 支持浏览器授权与复制链接 | 账户入口持续显示打开登录页、等待浏览器授权和完成登录的进度 |
-| 侧栏 | 设置分区分别维护选中状态 | 选中项和页面共用路由，浅色、深色与折叠状态都有明确高亮 |
+| 侧栏 | 设置分区分别维护选中状态 | 首次打开首页可直接点击项目，问号按钮打开新手引导，浅深色和折叠状态均有选中高亮 |
 | 媒体 | 原版组件目录 | 直接查看新目录、占用及剩余空间，按需确认下载深度捕捉组件 |
 | 音乐 | 通用音频格式选项 | MiniMax 音乐请求 MP3、44.1 kHz、256 kbps，校验流式完成事件，断流时阻止保存残片 |
 
-安装需要 Windows x64 和 WebView2。选择本账户可写的全新目录，建议使用空间充足的非系统盘。新版不会迁移旧版登录、工程、素材、模型或缓存，旧版可继续单独使用。首次打开需要重新授权和配置自带渠道。**安装目录包含用户数据，请勿整目录删除或用旧版覆盖安装。**
+安装需要 Windows x64 和 WebView2。选择本账户可写的全新目录，建议使用空间充足的固态硬盘。新版不会迁移旧版登录、工程、素材、模型或缓存，旧版可继续单独使用。首次打开需要重新授权和配置自带渠道。**安装目录包含用户数据，请勿整目录删除或用旧版覆盖安装。**
 
 沿用千寻聚合原图标，工作台默认浅色并记住主题，画布保留独立设置。最小化进入任务栏，关闭窗口隐藏到托盘，通过托盘菜单退出。功能支持情况见 [80 项功能矩阵](planning/FEATURE_MATRIX.md) 和 [实测记录](planning/IMPLEMENTATION_PROGRESS.md)。
+
+## Windows 实测性能
+
+两种桌面框架都用 WebView2 显示同一套工作台。以下为同一台电脑、同一份 v0.3.1 前端的对照，每种组合各建 3 个空工作区，每个重开 1 次。表中为中位数，完整步骤见 [测试记录](planning/IMPLEMENTATION_PROGRESS.md)。
+
+| 工作区所在盘 | 宿主 | 首次启动到首页 | 同一工作区重开 | 重开后首次点项目 | 重复点项目 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| SSD | Wails | 1.86 秒 | 1.66 秒 | 26 毫秒 | 12 毫秒 |
+| SSD | MyGo | 2.11 秒 | 1.88 秒 | 27 毫秒 | 11 毫秒 |
+| 机械硬盘 | Wails | 19.78 秒 | 2.09 秒 | 29 毫秒 | 14 毫秒 |
+| 机械硬盘 | MyGo | 19.90 秒 | 2.77 秒 | 32 毫秒 | 14 毫秒 |
+
+本机上两种框架的项目切换耗时接近，Wails 重开较快。选用 SSD 对首次启动帮助更明显。切页按点击到项目库内容挂载计算，未测屏幕绘制完成时间或大型工程。处理用户点击时，v0.3.1 将新手引导改为手动打开，避免弹窗遮住侧栏。
 
 ## 下载与安装
 
 | 平台 | 分发方式 | 当前状态 |
 | --- | --- | --- |
-| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.0 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.0)，已验证新装、启动、主题与组件检测 |
+| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.1 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.1)，已验证新装、启动、主题与组件检测 |
 | macOS Apple Silicon / Intel | DMG 安装包；ZIP 用于应用内更新 | v0.2.4 预览版，两种架构均已构建，尚无真实 Mac 安装与交互验收 |
 
 优先从[官网发布中心](https://qianxunjuhe.com/downloads)下载，macOS 默认选择 Apple Silicon（ARM64），Intel 用户可在下拉框切换。网络不畅时，可使用页面中的 GitHub 备用下载，并核对对应文件的 SHA256。
