@@ -31,7 +31,6 @@ export function FirstCreationGuide() {
     const guide = useOnboardingStore();
     const config = useConfigStore((state) => state.config);
     const projects = useCanvasStore((state) => state.projects);
-    const hydrated = useCanvasStore((state) => state.hydrated);
     const { pathname, search } = useLocation();
     const navigate = useNavigate();
     const [welcome, setWelcome] = useState(false);
@@ -50,14 +49,12 @@ export function FirstCreationGuide() {
     const connected = Boolean(official && channelHasGenerationCredential(official) && filterModelsByCapability(modelOptionsFromChannels([official]), "image", [official]).length);
     const ready = step === "official" ? connected : step === "project" ? Boolean(project) : step === "node" ? Boolean(node) : step === "generate" ? Boolean(result) : step === "assets" ? pathname === "/assets" && new URLSearchParams(search).get("tab") === "history" && Boolean(result) : guide.visitedLibrary && Boolean(project) && pathname === `/canvas/${project?.id}`;
 
+    // The first visit must leave the sidebar clickable, even as local data finishes loading.
     useEffect(() => {
-        if (hydrated && !projects.length && guide.status === "new") setWelcome(true);
-    }, [hydrated, projects.length, guide.status]);
-    useEffect(() => {
-        const open = () => { guide.restart(); setCollapsed(false); setWelcome(true); };
+        const open = () => { setCollapsed(false); setWelcome(true); };
         window.addEventListener("beeftv:open-guide", open);
         return () => window.removeEventListener("beeftv:open-guide", open);
-    }, [guide.restart]);
+    }, []);
     useEffect(() => { nodeStepStartedAt.current = step === "node" ? Date.now() : null; }, [step]);
     useEffect(() => {
         if (guide.status !== "active") return;

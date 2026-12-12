@@ -1,6 +1,13 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.1",
+        changes: [
+            "修复首页首次点击「项目」被引导浮层挡住的问题。需要新手引导时，点击侧栏底部的问号。",
+            "首页显示后预加载项目库，首次打开时同步切换侧栏和页面。",
+        ],
+    },
+    {
         version: "v0.3.0",
         changes: [
             "Windows 采用全新的 MyGo 桌面架构。首次安装使用独立工作区，请重新登录并新建工程。旧版应用和数据保留原处。",

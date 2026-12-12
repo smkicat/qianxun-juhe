@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { useCanvasStore } from "@/stores/canvas/use-canvas-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { listWorkspaceCanvasProjectsPage, type CanvasLibrarySummary } from "@/services/api/workspace-data";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
+import { loadCanvasPage } from "@/lib/workspace-route-modules";
 import { listCanvasWorkspaceProjectRoots, previewNodesForWorkspaceProject } from "@/lib/canvas/canvas-workspace-project";
 import { HomeDashboard } from "./home-dashboard";
 import "./home-dashboard.css";
@@ -16,6 +17,11 @@ export default function HomePage() {
     const localProjects = useCanvasStore((state) => state.projects);
     const localHydrated = useCanvasStore((state) => state.hydrated);
     const localMode = isLocalWorkspaceMode() || storageMode === "local";
+    useEffect(() => {
+        if (!localMode) return;
+        // Warm the project library after Home mounts. A failed prefetch can retry on navigation.
+        void loadCanvasPage().catch(() => undefined);
+    }, [localMode]);
     const query = useQuery({
         queryKey: ["beeftv-home-canvases", userId],
         queryFn: () => listWorkspaceCanvasProjectsPage({ page: 1, pageSize: 4, sort: "updated" }),

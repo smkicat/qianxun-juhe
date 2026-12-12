@@ -23,8 +23,8 @@ const TestVoiceRecording = lazy(() => import("@/pages/test-voice-recording"));
 const UserLayout = lazy(() => import("@/layouts/user-layout"));
 const RequireFeature = lazy(() => import("@/components/workspace/require-feature").then((module) => ({ default: module.RequireFeature })));
 
-function deferred(element: ReactNode) {
-    return <Suspense fallback={<WorkspaceRouteLoader />}>{element}</Suspense>;
+function deferred(element: ReactNode, page?: string) {
+    return <Suspense key={page} fallback={<WorkspaceRouteLoader />}>{element}</Suspense>;
 }
 
 function fullScreenDeferred(element: ReactNode) {
@@ -75,7 +75,7 @@ export const router = createWorkspaceRouter([
         element: <WorkspaceLayout />,
         errorElement: <RouteErrorPage />,
         children: [
-            { path: "/", element: deferred(<HomePage />) },
+            { path: "/", element: deferred(<HomePage />, "home") },
             { path: "/create", element: deferred(<CreatePage />) },
             {
                 path: "/tasks",
@@ -99,13 +99,13 @@ export const router = createWorkspaceRouter([
             { path: "/test-voice-recording", element: deferred(<TestVoiceRecording />) },
             {
                 path: "/projects",
-                element: deferred(<CanvasPage />),
+                element: deferred(<CanvasPage />, "library"),
             },
             // LibTV 使用单数 `/project` 作为项目库入口；直接渲染本地项目库，
             // 保留原始 URL，避免像素复刻时出现一次重定向造成的布局/加载闪烁。
             {
                 path: "/project",
-                element: deferred(<CanvasPage />),
+                element: deferred(<CanvasPage />, "library"),
             },
             {
                 path: "/projects/:projectId",
@@ -125,7 +125,7 @@ export const router = createWorkspaceRouter([
                 path: "/projects/:projectId/workflow/:unitId/:stage",
                 element: <LocalAwareProjectRoute />,
             },
-            { path: "/canvas", element: deferred(<CanvasPage />) },
+            { path: "/canvas", element: deferred(<CanvasPage />, "library") },
             { path: "/canvas/:id", element: <CanvasProjectPage /> },
         ],
     },

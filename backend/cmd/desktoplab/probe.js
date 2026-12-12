@@ -42,6 +42,30 @@
         stage = "react";
         await waitFor(() => document.querySelector("#root button") && /画布|项目|创作/.test(document.querySelector("#root").innerText));
         const boot = Math.round(performance.now());
+        const nav = (id) => document.querySelector('.app-workspace-sidebar-nav a[data-nav-id="' + id + '"]');
+        // A direct hash change or link.click() can bypass an overlay covering the sidebar.
+        stage = "first-project-hit";
+        await waitFor(() => document.querySelector(".beeftv-home") && nav("canvas"));
+        for (const [id, page] of [["canvas", ".lib-tv-project-page"], ["home", ".beeftv-home"], ["canvas", ".lib-tv-project-page"]]) {
+            stage = "pointer-" + id;
+            const row = nav(id);
+            const bounds = row.getBoundingClientRect();
+            const target = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            check(target?.closest("a") === row);
+            target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+            target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+            await waitFor(() => document.querySelector(page));
+            check(row.getAttribute("aria-current") === "page");
+        }
+        active("canvas");
+        if (step === "create") {
+            stage = "manual-guide";
+            check(!document.querySelector(".first-creation-actions"));
+            document.querySelector('button[aria-label="新手引导"]').click();
+            await waitFor(() => document.querySelector(".first-creation-actions button"));
+            document.querySelector(".first-creation-actions button").click();
+            await waitFor(() => !document.querySelector(".first-creation-actions"));
+        }
         const dark = () => document.documentElement.classList.contains("dark");
         stage = "theme-persistence";
         check(dark() === (step === "edit"));
@@ -71,7 +95,6 @@
             colors.push(rgb(background).join("."));
             check((await window.mygo.call("Probe.Theme")) === (dark() ? "dark" : "light"));
         }
-        const nav = (id) => document.querySelector('.app-workspace-sidebar-nav a[data-nav-id="' + id + '"]');
         function active(id) {
             const row = nav(id);
             check(row?.getAttribute("aria-current") === "page");
