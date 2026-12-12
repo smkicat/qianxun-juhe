@@ -6,6 +6,35 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows 离线时间线
+
+QTV-TIMELINE-001 至 004。使用随包 FFmpeg 8.0.1-qianxun-source-build 和 ffprobe。修复前，六秒混音与图片加空隙用例均因缺少 subtitles 滤镜而失败。`b83759d9` 在 Windows 检测到缺少滤镜时，使用本机字体绘制透明 PNG，并按字幕开始和结束时间合成。字幕文本不进入文件名或滤镜表达式。默认网页编辑器仍能使用 ffmpeg.wasm，网页的字体排版与原生路径独立。
+
+- 把安装目录的 `media-runtime` 放在 PATH 首位，在 backend 运行 `go test -v -count=1 ./internal/editing ./internal/playback ./internal/mediatools -run 'Test(RendererRenderProbesActualOutput|RenderFFmpeg|BuildFFmpegArgs|RendererAccepts|OutputDuration|Playback|ClearCache|PrepareRebuilds|ExplicitFFmpeg|NestedFFmpeg)'`，19 项通过。检查视频顺序、末帧、空隙、原音、配音、背景音乐、淡入淡出和静音。960×540 取 0.2、1.0、1.8 秒样本，360×640 取 0.1、0.3、0.5、0.7、0.9 秒样本，确认字幕出现、重叠及消失。缺字时拒绝输出，取消时停止准备，关闭烧录无需字体。最初的 320×180 双字样例在 Linux libass 上只有 2 个亮白像素，未达到阈值。改用 960×540 和六字字幕，保留相同的亮度及像素数判断，Windows 复测通过。未逐字人工校对或验证复杂文字排版。
+- 在 web 逐文件运行 `bun test --smol`，覆盖时间线、画布历史、保存、路由和项目库等 15 个文件，88 项通过。合并进同一进程时，跨文件模拟模块相互影响，3 组无法导入，单文件隔离后均通过。另跑 `bun test test/timeline-ui.browser.test.ts`，5 项通过。
+- 真实 Worker 测试初次因临时 Vite 目录缺少固定版 ffmpeg-core.js 失败。测试装入同版本的 JS 和 WASM 后，设置 `BEEFTV_BROWSER_WORKER_TEST=1`，运行 `bun test test/timeline-worker.browser.test.ts --timeout 240000`，Chrome 下 8 项通过。检查编辑器和画布入口、MP4 音画字幕、取消与重试、损坏素材及编码失败。渲染计划使用固定样例，画布结果测到新节点回调，未调用线上服务。测试目录的修复独立于安装包。
+- 仍待测试转场与变速、转写、歌词或字幕样式、响度均衡、FCPXML 导入、大项目和磁盘不足。原生导出与网页导出分开验收。
+
+## 2026-12-13 · MyGo 并行启动
+
+QTV-DIAG-002、QTV-LOCAL-005。先取得实例锁并校验工作区路径，随后同时初始化浏览器和本地服务。前端资源、桌面桥和媒体请求都等待本地服务就绪。启动失败使用 Windows 原生提示。退出时等待初始化结束并关闭已打开的本地服务。原生测试验证新建、编辑、重开、非法工作区四条路径，未授权请求返回 403。第一轮非法工作区测试退出后遇到 WebView2 临时文件清理失败。调整为已知启动失败时直接退出，复测四条路径均通过。
+
+用 [基准脚本](../scripts/measure-desktop-navigation.py) 分别在两块盘各跑 4 轮。对照使用相同的 v0.3.1 前端文件、相同的 MyGo 测试二进制，只有是否先等工作区就绪这一项不同。前两轮分别让顺序启动、并行启动先运行，再重复一次。首启与重开各计算 4 次中位数，单位毫秒。不同批次的机器负载和磁盘缓存可能不同，请在同一批内对比。
+
+| 盘与阶段 | 顺序启动 4 次 | 并行启动 4 次 | 中位数变化 |
+| --- | --- | --- | --- |
+| SSD 首次创建 | 2364、2219、2160、2252 | 2009、1943、1990、1990 | 2235.5 → 1990 |
+| SSD 重开 | 1919、1920、2030、1951 | 1689、1627、1686、1702 | 1935.5 → 1687.5 |
+| HDD 首次创建 | 18461、16465、16548、18202 | 16635、20447、18936、18093 | 17375 → 18514.5 |
+| HDD 重开 | 2707、2061、2177、1983 | 1872、1847、1753、1854 | 2119 → 1850.5 |
+
+磁盘首次初始化仍然较慢，尤其是机械硬盘。该测试包含数据文件和 WebView2 用户目录初始化，不能据此把全部时间归因于 React 或 WebView2。重复进入项目页的中位时间在 10.5–14 毫秒之间，未测大型项目或完整绘制耗时。
+
+```powershell
+python scripts/measure-desktop-navigation.py --ui D:\QianxunJuhe-v0.3.1\ui --compare-startup --runs 4 --reopen
+python scripts/measure-desktop-navigation.py --ui D:\QianxunJuhe-v0.3.1\ui --compare-startup --runs 4 --reopen --scratch D:\qianxunTV\.local
+```
+
 ## 2026-12-13 · 参考素材原件读取与重复上传
 
 QTV-CANVAS-002、QTV-LOCAL-001。桌面桥只接收资源 ID。MyGo、Wails 与任务准备通过 Go 读取已验证归属的本地原件，不再完整复制文件到临时目录。自选对象存储按工作区、用户、目标、凭据摘要和内容合并并发上传。最近 5 分钟最多保留 128 条成功记录，复用时重新匿名读回验证，404 时重新上传。Seedance 只在单次请求内复用核对过的回执，每个位置仍执行尺寸、格式和限制检查。429 仅对文件 PUT 和存储检查 GET 最多重试两次，遵守 Retry-After，超过 30 秒停止并提示手动重试。不重发模型请求。

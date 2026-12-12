@@ -12,6 +12,10 @@
 | `4d58a22d8ea613127cbfe371ec6e8d57d40fea90` / v1.7.27 | 基座之后的 MIT 音乐交付修复 | 2026-12-13 按文件合入 QTV-AUDIO-002 |
 | `63c288a8a76db32f4c98eb3ce1b7957df62d1094` / v2.9.1系列 | 完整功能目标与验收对照 | 仅用于需求盘点；本批没有从该快照复制生产实现，也没有整仓merge/rebase到该版本 |
 
+## 2026-12-13 · Windows 原生时间线字幕
+
+QTV-TIMELINE-002 至 004。用本仓库时间线语义计划和离线夹具复现随包 FFmpeg 不包含 subtitles 滤镜的问题。参考已有网页导出的按字幕绘字做法，在 [Windows 渲染入口](../backend/internal/editing/subtitle_windows.go) 独立实现按时间点合并图层，代码提交 `b83759d9`。本地读取系统字体，安装包未附带 Windows 字体。使用 BSD-3-Clause 的 golang.org/x/image，后端模块固定 v0.44.0，MyGo 独立模块解析为 v0.46.0。二进制依赖通知随安装包提供，原媒体组件和源码版本保持 v0.2.1-3。
+
 ## 2026-12-13 · 参考上传
 
 QTV-CANVAS-002、QTV-LOCAL-001。按 [固定快照对比](LATEST_UPSTREAM_COMPARISON.md) 中 `89c3e77a297539ef2609ad0cdc86c81ba2291cd8` 的公开行为目标独立实现。沿用本仓库资源所有权校验、对象存储签名与上传回执协议，没有从该受限版本复制代码。实现位于 `backend/internal/referencestorage/upload.go`、`backend/internal/outbound/reference_retry.go`、`backend/internal/generation/seedance_preupload.go` 和两个桌面入口。前端继续使用同一套任务失败提示。Go 测试引入 testify v1.11.1，仅用于测试断言。

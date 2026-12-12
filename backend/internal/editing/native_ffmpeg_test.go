@@ -359,11 +359,13 @@ func TestRenderFFmpegImageGapSubtitleTerminates(t *testing.T) {
 		Tracks:     []Track{{ID: "v"}, {ID: "a"}, {ID: "s"}},
 		Clips: []Clip{
 			still, voice,
-			{ID: "sub", Kind: KindSubtitle, TrackID: "s", StartMs: 500, DurationMs: 1000, Text: "图片"},
+			{ID: "sub", Kind: KindSubtitle, TrackID: "s", StartMs: 500, DurationMs: 1000, Text: "图片中文字幕"},
 		},
 	}
 	opts := DefaultOptions()
-	opts.Width, opts.Height, opts.FPS = 320, 180, 30
+	// libass scales its default font to the output height. At 180p the strokes
+	// of dense characters can become entirely antialiased after H.264 encoding.
+	opts.Width, opts.Height, opts.FPS = 960, 540, 30
 	plan, err := Compile(project, nil, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -414,7 +416,7 @@ func TestRenderFFmpegImageGapSubtitleTerminates(t *testing.T) {
 		frame := exec.CommandContext(ctx, ffmpeg, "-v", "error", "-ss", check.at, "-i", filepath.Join(dir, "output.mp4"), "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-")
 		pixels, err := frame.Output()
 		require.NoError(t, err)
-		require.Len(t, pixels, 320*180*3)
+		require.Len(t, pixels, opts.Width*opts.Height*3)
 		white := 0
 		for i := 0; i < len(pixels); i += 3 {
 			if pixels[i] > 160 && pixels[i+1] > 160 && pixels[i+2] > 160 {

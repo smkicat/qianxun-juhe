@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chromium, type Browser, type Page } from "playwright";
 import { build } from "vite";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
+import mediaRuntime from "../../release/media-runtime.json";
 
 // Opt-in: requires local ffmpeg/ffprobe and Chromium. Production-style Vite assets,
 // real browser Worker/core/Canvas2D, real downloads. No encoder/task/API mocks.
@@ -28,6 +29,9 @@ beforeAll(async () => {
         resolve: { alias: { "@": resolve(import.meta.dir, "../src") } },
         build: { outDir: dist, emptyOutDir: true, rolldownOptions: { input: resolve(import.meta.dir, "fixtures/timeline-worker-harness.html") } },
     });
+    // Vite's publicDir is disabled for this isolated harness. Serve the same version as the desktop package.
+    const media = join("qianxun-media", mediaRuntime.version);
+    cpSync(resolve(import.meta.dir, "../public", media), join(dist, media), { recursive: true });
     const goldenPlan = JSON.parse(readFileSync(resolve(import.meta.dir, "../../fixtures/editing/six-second-mix.plan.json"), "utf8"));
     server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
         const path = new URL(request.url).pathname;
