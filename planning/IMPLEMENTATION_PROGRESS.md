@@ -6,6 +6,39 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.2 正式版
+
+[正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.2) 对应提交 `47fd5b1d074d7a2fff7b4d4f4c65272d6deae88f`。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49012097738)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49012097731)、[Windows 构建](https://github.com/smkicat/qianxun-juhe/actions/runs/49012104570)、[预览校验](https://github.com/smkicat/qianxun-juhe/actions/runs/49013343671) 和 [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49013710431) 通过。GitHub 发布标志为正式版，原 Wails 客户端仍使用 v0.2.4。两个早期构建只生成草稿。最终构建通过了前一草稿中未通过的 Linux 字幕测试。
+
+- [验收回执](../release/published-v0.3.2.json) 列明安装包、源码与 SHA256。Windows runner 运行源码原生测试，分进程检查新建、修改、重开和无效路径。4 个工程、明暗主题、侧栏、CPU 组件状态、每阶段 20 次视频跳播通过。随后用实际 NSIS 安装包静默安装到空目录，核对 86 个协议包及运行时。安装测试和原生窗口测试分开执行。
+- 本机校验发布页安装包、SHA256SUMS 与 GitHub 返回值，使用 7-Zip 解包检查图标、86 个插件、FFmpeg、WASM、MyGo 与 x/image 的许可清单。自动审批拒绝本机组合安装与窗口自动操作，未在本机启动发布包主程序。保留运行中的 v0.3.1 和用户数据。未购买签名，未使用生产账号、真实对象存储或付费模型，未下载深度模型。未验收新版 macOS。
+- SSD 上用解包后的 ui 及插件，执行 `python scripts/measure-desktop-navigation.py --ui <解包目录>\ui --runs 3 --reopen`。两种测试宿主均从空目录开始，交替运行。以点击位置命中侧栏链接并加载项目库内容为通过条件，未使用大型工程或系统级鼠标输入。
+
+| 宿主 | 首次至首页，毫秒 | 重开至首页，毫秒 | 重开后第一次点项目，毫秒 | 重开后重复点击中位数，毫秒 |
+| --- | --- | --- | --- | ---: |
+| Wails | 2895、1878、1913 | 1635、1676、1661 | 37、29、29 | 12 |
+| MyGo | 2073、2083、1961 | 1613、1744、1635 | 31、29、31 | 12 |
+
+### 下载与保留记录
+
+- [下载中心](https://qianxunjuhe.com/downloads) 经 Chrome 实测显示 v0.3.2 安装包主链接和 GitHub 备用链接。官网生产目录通过网站实际解析逻辑，Windows x64 选中 v0.3.2 正式版，macOS 两种架构选中 v0.2.4 预览版。通用安装提示的七种语言修订仍在网站工作区，未部署。安装请遵循版本说明，保留旧目录，使用空目录重新登录。
+- 安装包 157,588,353 字节、对应源码 77,372,230 字节，镜像分别验证完整 HTTPS 下载的 SHA256 和 206 分段读取。切换目录后复核 v0.2.4 三份更新源和 GitHub latest 均未改变。静态镜像只保留 v0.3.2 和 v0.2.4 两版共 9 个文件，版本文件合计 1,252,367,322 字节，包含媒体组件和清单的镜像总计 2,689,620,735 字节。清理 v0.3.1 两个旧分发文件共 234,803,186 字节。
+- 本机构建目录已核验 v0.3.2 安装包；自动审批策略拒绝删除 dist 中 v0.3.1 安装包（157,455,145 字节），两份安装包合计 315,043,498 字节。另有旧更新源 v0.2.4 的 7 个发布文件共 1,017,406,739 字节。三版合计 1,332,450,237 字节，本地产物保留数量仍超出两版要求。未改动已安装应用。一次启动测试失败留下 2,579,699 字节的临时浏览器缓存，自动审批拒绝删除。后续隔离测试正常退出。
+- `python scripts/check-feature-matrix.py` 通过，20 个模块 80 个 ID 完全对应。单独构造漏行、重号、空列、名称不符、两表同时漏项五种临时样例均被拒绝。当前索引含 35 项局部证据、6 项历史记录、29 项待核实、10 项已知缺口。分类反映证据范围，没有将任一局部测试视为整项完成。
+
+## 2026-12-13 · 参考快照与本地交互回归
+
+在 Windows 使用 Bun 1.4.5，在 web 目录逐文件运行 `bun test --smol test/<名称>.test.ts --timeout 50000`，仅 diagnostics-native-export 后缀为 .tsx。浏览器用例使用本机 Chrome 和测试服务。以下 223 项为分组测试总数，同一功能可有多项测试，不能折算成已完成的功能 ID。
+
+| 关联功能 | 测试文件名 | 观察到的行为及边界 |
+| --- | --- | --- |
+| QTV-CANVAS-008、QTV-GEN-002 至 004 | canvas-media-download、canvas-image-source、canvas-image-regeneration、canvas-video-regeneration、canvas-image-batch-retry、canvas-video-frame、image-resolution-tiers | 65 项通过。核对下载命名、显式参考连线、视频再生成约束、取帧时机和批次失败重试。没有验证所有输出文件的原图字节、原尺寸恢复或原节点重出 |
+| QTV-CATALOG-002、QTV-GEN-003 | model-capabilities、seedance-task-constraints、video-settings-constraints、video-reference-duration | 51 项通过。核对切换模型时的模式约束、比例和时长，未验证服务器下发独立尾帧模式 |
+| QTV-TASK-001 至 003、QTV-CATALOG-003 | canvas-image-recovery.browser、video-recovery.browser、external-video-settings.browser | 9 项通过。原任务取回、防止重复请求、画布持久化、深浅色窄窗提示及外部协议选择均用本地响应，未发生计费生成 |
+| QTV-SHELL-004、QTV-CANVAS-001 | workspace-sidebar-state、workspace-sidebar-storage、canvas-theme-isolation、create-sidebar-theme、canvas-keyboard、canvas-keyboard-delete、canvas-keyboard-backspace-navigation、canvas-shortcuts、canvas-selection | 35 项通过。覆盖侧栏折叠记忆、存储受阻仍可操作、主题独立、文本选择与节点快捷键冲突。未测全部输入法或触控板 |
+| QTV-CANVAS-005 至 006、QTV-LOCAL-003 | canvas-folder、canvas-folder-storage、canvas-batch-table、canvas-batch-connection、local-canvas-import-copy、local-canvas-export-contract | 53 项通过。核对文件夹存储、批量列重排与手工行保留、媒体与画板导入导出合同。未做跨设备工程复制 |
+| QTV-DIAG-001 | local-storage-diagnostics、environment-check、diagnostics-native-export | 10 项通过。核对磁盘不足不展示私有路径、存储超时、诊断文件保存与取消，尚未全面审核真实诊断包 |
+
 ## 2026-12-13 · Windows 离线时间线
 
 QTV-TIMELINE-001 至 004。使用随包 FFmpeg 8.0.1-qianxun-source-build 和 ffprobe。修复前，六秒混音与图片加空隙用例均因缺少 subtitles 滤镜而失败。`b83759d9` 在 Windows 检测到缺少滤镜时，使用本机字体绘制透明 PNG，并按字幕开始和结束时间合成。字幕文本不进入文件名或滤镜表达式。默认网页编辑器仍能使用 ffmpeg.wasm，网页的字体排版与原生路径独立。
@@ -14,6 +47,24 @@ QTV-TIMELINE-001 至 004。使用随包 FFmpeg 8.0.1-qianxun-source-build 和 ff
 - 在 web 逐文件运行 `bun test --smol`，覆盖时间线、画布历史、保存、路由和项目库等 15 个文件，88 项通过。合并进同一进程时，跨文件模拟模块相互影响，3 组无法导入，单文件隔离后均通过。另跑 `bun test test/timeline-ui.browser.test.ts`，5 项通过。
 - 真实 Worker 测试初次因临时 Vite 目录缺少固定版 ffmpeg-core.js 失败。测试装入同版本的 JS 和 WASM 后，设置 `BEEFTV_BROWSER_WORKER_TEST=1`，运行 `bun test test/timeline-worker.browser.test.ts --timeout 240000`，Chrome 下 8 项通过。检查编辑器和画布入口、MP4 音画字幕、取消与重试、损坏素材及编码失败。渲染计划使用固定样例，画布结果测到新节点回调，未调用线上服务。测试目录的修复独立于安装包。
 - 仍待测试转场与变速、转写、歌词或字幕样式、响度均衡、FCPXML 导入、大项目和磁盘不足。原生导出与网页导出分开验收。
+
+## 2026-12-13 · 无 WebView2 的工作区对照
+
+在单独进程中只调用 MyGo 入口的 `openRuntime`，不初始化浏览器、不创建窗口或 WebView 配置。测试使用 Go overlay 在原有语句前后插入计时，正式程序不含计时代码。每盘 4 轮，每次创建独立的空工作区并重开一次。下表为毫秒中位数。分项没有覆盖每一步，分别计算中位数，不能相加还原总值。
+
+| 盘与阶段 | 到本地服务可用 | SQLite 结构准备 | app.NewLocal | initializeService |
+| --- | ---: | ---: | ---: | ---: |
+| SSD 首次 | 832.5 | 116 | 505 | 177.5 |
+| SSD 重开 | 687 | 6.5 | 611.5 | 20 |
+| HDD 首次 | 7262 | 204.5 | 4818 | 1774.5 |
+| HDD 重开 | 393 | 5 | 233.5 | 111 |
+
+本机机械硬盘首启即使没有网页，也会在服务构造和内置资源准备阶段等待数秒。前者包括协议插件环境，后者包括模板、工作流与技能包。未进一步拆分每个插件。两轮测试分开运行，缓存状态可能不同。数据不含完整安装目录下的助手进程启动，不能当作正式程序从双击到显示首页的耗时。下一步应对这些读写分别计时，检查是否能合并重复操作，同时保持资源完整性检查。
+
+```powershell
+python scripts/measure-desktop-navigation.py --ui D:\QianxunJuhe-v0.3.1\ui --workspace-only --runs 4 --reopen
+python scripts/measure-desktop-navigation.py --ui D:\QianxunJuhe-v0.3.1\ui --workspace-only --runs 4 --reopen --scratch D:\qianxunTV\.local
+```
 
 ## 2026-12-13 · MyGo 并行启动
 

@@ -11,15 +11,18 @@
 
 ## MyGo 新架构与 v0.2.4 的区别
 
-**Windows v0.3.1 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.1/QianxunJuhe-v0.3.1-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.1/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.1)
+**Windows v0.3.2 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.2/QianxunJuhe-v0.3.2-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.2/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.2)
 
-| 使用场景 | v0.2.4 | v0.3.1 Windows |
+| 使用场景 | v0.2.4 | v0.3.2 Windows |
 | --- | --- | --- |
 | 桌面架构 | Wails v2 | MyGo 独立入口，复用 React 创作界面与本机 Go 服务 |
+| 启动 | 在 Wails 启动回调中加载工作区 | 窗口与工作区并行启动，标题栏显示进度，失败时弹出原生提示 |
 | 首次打开 | 使用原用户工作区 | 从空项目库开始，工程在安装目录的 `data/workspace`，浏览器配置在 `data/webview` |
 | 登录 | 支持浏览器授权与复制链接 | 账户入口持续显示打开登录页、等待浏览器授权和完成登录的进度 |
 | 侧栏 | 设置分区分别维护选中状态 | 首次打开首页可直接点击项目，问号按钮打开新手引导，浅深色和折叠状态均有选中高亮 |
 | 媒体 | 原版组件目录 | 直接查看新目录、占用及剩余空间，按需确认下载深度捕捉组件 |
+| 参考素材 | 先暂存本机文件再上传 | 从原件分段读取，合并重复上传，文件限流时按服务端提示短暂等待 |
+| 时间线字幕 | 原生导出依赖 FFmpeg 字幕滤镜 | 随包 FFmpeg 缺少字幕滤镜时由 Go 使用系统字体绘制，支持竖屏及多条字幕同时显示 |
 | 音乐 | 通用音频格式选项 | MiniMax 音乐请求 MP3、44.1 kHz、256 kbps，校验流式完成事件，断流时阻止保存残片 |
 
 安装需要 Windows x64 和 WebView2。选择本账户可写的全新目录，建议使用空间充足的固态硬盘。新版不会迁移旧版登录、工程、素材、模型或缓存，旧版可继续单独使用。首次打开需要重新授权和配置自带渠道。**安装目录包含用户数据，请勿整目录删除或用旧版覆盖安装。**
@@ -27,6 +30,36 @@
 沿用千寻聚合原图标，工作台默认浅色并记住主题，画布保留独立设置。最小化进入任务栏，关闭窗口隐藏到托盘，通过托盘菜单退出。功能支持情况见 [80 项功能矩阵](planning/FEATURE_MATRIX.md) 和 [实测记录](planning/IMPLEMENTATION_PROGRESS.md)。
 
 ## Windows 实测性能
+
+### v0.3.2 启动优化
+
+本地 Go 服务和 WebView2 同时启动。原生窗口先显示启动状态，工作区就绪后再加载页面。文件选择、托盘、启动失败提示和本机素材读写均由原生程序处理。项目列表和画布继续共享 WebView2。
+
+同一个 MyGo 测试程序使用相同的 v0.3.1 前端文件，交替运行 4 轮，除了启动顺序外使用相同设置。数值为进入首页的中位时间。
+
+| 工作区 | 顺序启动 | 并行启动 |
+| --- | ---: | ---: |
+| SSD 首次创建 | 2.24 秒 | 1.99 秒 |
+| SSD 重开 | 1.94 秒 | 1.69 秒 |
+| 机械硬盘首次创建 | 17.38 秒 | 18.51 秒 |
+| 机械硬盘重开 | 2.12 秒 | 1.85 秒 |
+
+两种磁盘上重开都快约四分之一秒。机械硬盘首次创建反而多用约 1.14 秒，建议将新工作区放在空间足够的 SSD 上。不同机器和磁盘负载会影响结果。
+
+**去掉 WebView2 后还要等多久？** 单独启动本地 Go 服务，不创建窗口，首次创建空工作区的中位时间在 SSD 为 0.83 秒，在机械硬盘为 7.26 秒。后者中，本地服务构造用时 4.82 秒，内置模板和技能初始化用时 1.77 秒。窗口与服务可以同时工作，不能用总耗时减去这组数字来估算 WebView2 耗时。详见[分阶段测试](planning/IMPLEMENTATION_PROGRESS.md)。
+
+### v0.3.2 同一份前端在 SSD 上的对照
+
+从本版安装包提取前端和插件，分别由本地编译的 Wails、MyGo 测试程序加载。每种框架新建 3 个隔离工作区，各重开一次。以下为中位数，点击耗时截至项目库内容挂载，不含完整屏幕绘制。
+
+| 宿主 | 首次启动到首页 | 重开到首页 | 重开后首次点项目 | 重复点项目 |
+| --- | ---: | ---: | ---: | ---: |
+| Wails | 1.913 秒 | 1.661 秒 | 29 毫秒 | 12 毫秒 |
+| MyGo | 2.073 秒 | 1.635 秒 | 31 毫秒 | 12 毫秒 |
+
+两套程序都通过了首次点击位置检查。小样本下重开差异只有 26 毫秒，不能据此断言哪种框架普遍更快。首次点击无反应与引导遮罩有关，切换本身耗时相近。
+
+### v0.3.1 双框架对照
 
 两种桌面框架都用 WebView2 显示同一套工作台。以下为同一台电脑、同一份 v0.3.1 前端的对照，每种组合各建 3 个空工作区，每个重开 1 次。表中为中位数，完整步骤见 [测试记录](planning/IMPLEMENTATION_PROGRESS.md)。
 
@@ -43,7 +76,7 @@
 
 | 平台 | 分发方式 | 当前状态 |
 | --- | --- | --- |
-| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.1 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.1)，已验证新装、启动、主题与组件检测 |
+| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.2 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.2)，已验证新装、启动、主题与组件检测 |
 | macOS Apple Silicon / Intel | DMG 安装包；ZIP 用于应用内更新 | v0.2.4 预览版，两种架构均已构建，尚无真实 Mac 安装与交互验收 |
 
 优先从[官网发布中心](https://qianxunjuhe.com/downloads)下载，macOS 默认选择 Apple Silicon（ARM64），Intel 用户可在下拉框切换。网络不畅时，可使用页面中的 GitHub 备用下载，并核对对应文件的 SHA256。
