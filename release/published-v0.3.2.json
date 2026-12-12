@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "version": "v0.3.2",
+  "commit": "47fd5b1d074d7a2fff7b4d4f4c65272d6deae88f",
+  "releaseId": 479734463,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.2-source.tar.gz",
+      "size": 77372230,
+      "sha256": "c6fc3e5cab3e5650e3927aeef1864e4677e4a8c7389e04c7e639795604b5edd9",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.3.2/QianxunJuhe-v0.3.2-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.2/QianxunJuhe-v0.3.2-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.2-windows-amd64-setup.exe",
+      "size": 157588353,
+      "sha256": "dba1472c07a9ef64bcce6b92737d014974e4c23b687cde5b6fc000357f0a04f0",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.3.2/QianxunJuhe-v0.3.2-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.2/QianxunJuhe-v0.3.2-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installationEnvironment": "GitHub Actions windows-2022, clean NSIS /S install",
+    "localCheck": "Downloaded GitHub installer, verified SHA256 and extracted files without running the installer",
+    "archivedMainSHA256": "6c2047e708221ad8c6752f10ab7d16e056b50128ffb80805d8ca825799dff882",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "mediaRuntimeFilesVerified": true,
+    "mygoAndImageNoticesVerified": true,
+    "webView2NativeTest": "TestFreshDesktop using packaged UI in the Windows build job",
+    "nativeTestPhases": [
+      "create",
+      "edit",
+      "reopen",
+      "invalid-workspace"
+    ],
+    "navigationVerified": true,
+    "depthDetection": "cpu",
+    "depthModelDownload": false,
+    "projectCount": 4,
+    "videoSeeksPerPhase": 20,
+    "productionLoginVerified": false,
+    "newPaidModelCalls": 0,
+    "verifiedQualityRun": 49012097738,
+    "verifiedDirectorRun": 49012097731,
+    "verifiedNativeBuildRun": 49012104570,
+    "verifiedPreviewRun": 49013343671,
+    "localNavigation": "3 fresh SSD workspaces per host with one reopen each, Wails and MyGo using verified v0.3.2 UI, project hit-test passed"
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}
