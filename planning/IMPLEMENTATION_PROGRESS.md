@@ -6,6 +6,90 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.3 正式版
+
+[正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.3) 标签对应 `243ee16dcf70e745116e4a296c0827bd3ed179d3`。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49018422007)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49018422084)、[Windows 构建与安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49018433149)、[预览校验](https://github.com/smkicat/qianxun-juhe/actions/runs/49019672573) 和 [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49019935182) 通过。预览和正式发布对应相同的安装包和源码。前面的候选构建未公开发布。校验值见[验收回执](../release/published-v0.3.3.json)。
+
+Windows runner 的空目录安装检查验证了 86 个插件及安装后的 CLI 握手与工具发现。原生窗口测试在新建、编辑和重开时均通过实际 MCP 页面、命令行入口、CPU 深度组件检测和视频跳转。Windows 访问控制专项用例也通过。本机使用同提交源码和隔离目录验证原生 UI、CUDA 检测和 MCP 页面，用户安装的程序未替换。下载发布包验证 SHA256，解包后检查原图标、86 个插件 CRC 和清单、18 个助手宿主文件、媒体组件和 Go 依赖许可。未在本机执行下载的安装器、配置外部客户端、下载深度模型或使用付费服务。
+
+### v0.3.3 同机双宿主抽测
+
+执行 `python scripts/measure-desktop-navigation.py --ui <发布包解包目录>\ui --runs 3 --reopen`。在 SSD 各建 3 个空工作区、交替重开，使用相同的前端和插件。以下时间为毫秒。点击指标到项目库内容挂载为止，不含显示器实际绘制、输入延迟或大型项目加载。
+
+| 宿主 | 首次至首页 | 重开至首页 | 重开后首次点项目 | 重开后重复点击中位数 |
+| --- | --- | --- | --- | ---: |
+| Wails | 2299、1655、1616 | 1449、1378、1425 | 33、31、27 | 10 |
+| MyGo | 1659、1777、1711 | 1343、1339、1385 | 35、34、31 | 10 |
+
+### 80 项核验
+
+运行 `python scripts/check-feature-matrix.py`，20 个模块和 80 个 ID 全部对应。当前索引有 44 项局部证据、5 项历史记录、21 项待核实、10 项已知缺口。脚本核对文档一致性，不能替代验收。完整功能仍需按原始条件逐项验证，包括同系列更新、双架构 Mac、生产账号与模型、视频自动拆镜、跨项目多窗口及分发服务。
+
+### 下载与保留记录
+
+- Chrome 打开[官网下载中心](https://qianxunjuhe.com/downloads)，已显示 Windows v0.3.3 镜像和 GitHub 备用地址。网站实际目录校验选择 Windows 正式版 v0.3.3、Mac 双架构预览版 v0.2.4。为避免 Wails 自动升级到独立安装版，GitHub latest 和三份原更新源保持 v0.2.4。网站通用安装提示的七种语言修订仅在网站工作区验证，尚未部署，安装以新版说明为准。
+- 镜像同时校验源码包（77,389,391 字节）和安装包（161,273,226 字节）的完整下载 SHA256 与 HTTP 206 分段内容。切换版本目录后移除 v0.3.2 的两个旧分发文件（234,960,583 字节）。现存 v0.2.4 和 v0.3.3 共 9 个版本文件，合计 1,256,069,356 字节。计入独立组件和清单后镜像共 2,693,322,818 字节。
+- 本机验证使用临时目录，结束后未保留新的安装包或解包副本。已核对摘要并移除被替代的 v0.3.2 安装包（157,588,353 字节）。保留运行中 v0.3.1 的安装包和 v0.2.4 的 7 个原更新源文件，本机发布文件共 2 版、8 个文件、1,174,861,884 字节。用户应用、工程、设置均未替换。
+
+## 2026-12-13 · 助手、外部工具与本地权限
+
+QTV-AGENT-001、004 至 006，QTV-LOCAL-005、QTV-SKILL-001。验证使用临时 SQLite、临时工作区、合成素材及回环地址。全过程没有配置用户的外部客户端、读取真实工程或调用付费模型。
+
+### MCP 实际连接
+
+旧测试在可执行文件旁创建占位文件，MyGo 安装器实际没有附带 CLI。加入真实 CLI 后，原生窗口读取连接管理仍返回 403。原因是桌面来源检查仅列入了 Wails。现仅为经过启动令牌校验的本机请求增加 MyGo 在 Windows 实际使用的精确来源。管理凭据仍检查 UI 引导密钥，外部工具不能管理连接。
+
+- [构建程序](../scripts/build-mygo-windows.py) 单独编译 `cli/qianxuntv.exe`，测试程序放在 cli 目录旁，打开「千寻聚合 MCP」核对连接状态及命令。NSIS 安装到空目录后，比对安装前后字节，并用 [随包验收脚本](../scripts/smoke-packaged-cli.py) 在隔离服务上走 MCP 初始化、工具发现和错误凭据拒绝。CLI 另收集 Go 依赖声明。
+- 在本机以 Vite 生产构建与真实 CLI 运行独立 MyGo 测试程序。新建、修改和重开三个进程均通过侧栏、CLI 路径、MCP 页面、CUDA 组件状态、4 个工程及每阶段 20 次视频跳转。无效工作区按预期拒绝，匿名请求 403。未启动用户自己的工程或在其工作区签发连接。
+- 在 backend 运行 `go test -count=1 -v ./cmd/beeftv ./internal/runtimeinfo`。集成用例编译 CLI 并启动隔离服务，实际创建和读回画布节点，重启后重复请求只保留一个节点。其子用例通过官方 MCP 客户端检查协议握手、工具说明、冲突、只读拒绝和断开。需要外部进程环境变量的单独测试入口跳过，同一用例在集成服务内执行通过。前端 `bun test test/agent-clients-settings.test.ts` 通过 19 项。
+
+### 权限及限制
+
+参照 [OWASP ASVS 5.0.0 第 13.3.2 项](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x22-V13-Configuration.md)、[认证](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)、[会话管理](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)、[密钥管理](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)、[请求来源检查](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) 和 [Windows 文件权限](https://learn.microsoft.com/en-us/windows/win32/fileio/file-security-and-access-rights)，本轮检查最小权限、凭据隔离和拒绝越权。
+
+Windows 新建本地 owner、助手宿主和客户端登记文件时，先指定进程用户为所有者并设置禁止继承的 DACL，读取实际权限后才写入内容。登记表仅存令牌哈希，读取失败或空的 owner 文件不能触发悄悄重置。Unix 保留 0600。Windows 测试实际读取新文件及撤销后替换文件的所有者、访问项和继承标志。bootstrap 中覆盖可信界面签发、外部客户端拒绝、伪造来源、非本机请求、缺失凭据与撤销。路径包含中文和空格。未用第二个 Windows 登录账号、非 NTFS 介质或企业域策略验证，未迁移或修改已有凭据，未进行全面 ASVS 认证。应使用只有自己可写的工作区。
+
+### 离线助手回归
+
+- agent-host 使用已锁定的 Pi 1.2.0，Bun 1.4.5、Node 24.15.0。覆盖 skill-resource、operation-policy、operation-bridge-search、session-identity、host-runtime-probe、durable-request-budget、durable-skills、durable-session-owner、durable-model-switch、durable-turn-budget。最后一次合并运行 10 个文件，23 项通过。使用本地模拟模型与操作端点检查会话重启、补充输入、请求上限、意外退出、回执幂等、技能固定版本与模型切换。首次预算探针启动超时，独立重跑通过。模型切换用例原先直接传 URL pathname，在 Windows 进程没有加载探针，改用 fileURLToPath 后通过。
+- 使用随包 FFmpeg，运行 `go test -count=1 ./internal/assistantruntime ./internal/assistantturns ./internal/agentops ./internal/operations` 对应分包测试，以及 app 画布搜索与回合权限用例。首次 operations 测试未把随包二进制加入 PATH，补齐后原生媒体用例全部执行通过，含画布资源归属、按源时间取样、JPEG 摘要、指定时段的 WAV、黑场、静音和边界。未验证所有剪辑工具。
+- 在 Windows 上，首次运行的两个测试夹具未关闭临时 SQLite 文件，业务断言后清理失败。改为测试结束先关闭服务和连接再回收，复测通过。首次失败遗留 38 个仅含测试数据的临时数据库，共 140,083,200 字节，未手动清理数据库。没有修改数据库结构或引入数据迁移。
+
+### 真实本地工作区与模拟模型
+
+另外执行 `go test -count=1 -v ./internal/handler -run 'Test(DefaultDurableHostDispatchesActualNativeMediaBytes|SelectedSkillsActualHostBusinessFlows|DurableActualHostRestartsAgainstRealGoTurnAndUndo|FullAccessActualDurableCrossCanvasMoveCrashReplayAndGroupUndo)'`，4 项通过。为 Windows 夹具增加服务与数据库连接释放，未改业务行为。
+
+- 真实 Node 宿主和 Go 本地工作区跨进程恢复后，结果共 3 个节点、2 条连线。撤销回到初始 1 个节点、0 条连线。另验证双画布修改在中断恢复后只有两份已完成回执，按回合整体撤销。
+- 从临时资源提取图像、音频与视频片段，本地模拟模型服务核对来源版本和实际字节，未把视频结果冒充审片或模型推理。咖啡分镜、访谈区间和音频技能样例验证引用内容和新增草稿数量。未验收实际付费生成、完整成片、真实外部软件接入或长期休眠。
+
+## 2026-12-13 · 随包协议插件与编辑面板
+
+QTV-PLUGIN-001、002，QTV-DIAG-002。修改前每个空工作区都要写入 86 个随包插件，逐个创建临时文件、同步到磁盘并改名。现在启动时仍解析安装目录的包并查验协议，按 SHA256 复用当前运行时已校验的归档。归档内容合计最多保留 2 MiB，超出预算的包继续使用校验过的磁盘副本。用户安装包仍独立落盘。导出时复制返回并核对摘要，更新或损坏安装目录的文件不会改变当前运行中的版本。下次启动重新读取、拒绝无效包，不主动删除任何用户目录。
+
+### 同一 MyGo 测试程序的对照
+
+取 v0.3.2 发布包的 ui 和相邻 86 个协议包。测试脚本通过 Go overlay 让同一个可执行文件交替使用逐包写盘和内存复用，其他启动设置相同。每盘各 3 组新建与重开，逐组检查副本数分别为 86 和 0。以下为从宿主入口到首页及侧栏链接挂载的时间，单位毫秒，不含操作系统加载可执行文件、完整屏幕绘制或付费模型请求。
+
+| 位置与操作 | 逐包写盘 | 复用随包内容 | 中位数变化 |
+| --- | --- | --- | --- |
+| SSD 首次 | 2918、2019、1963 | 1705、1869、1664 | 2019 → 1705 |
+| SSD 重开 | 1870、1773、1666 | 1357、1418、1308 | 1773 → 1357 |
+| 机械硬盘首次 | 19439、18267、18328 | 14360、12830、13586 | 18328 → 13586 |
+| 机械硬盘重开 | 2145、1951、1970 | 2218、1766、2123 | 1970 → 2123 |
+
+机械硬盘首次到首页缩短 4.74 秒，重开慢了 153 毫秒。样本少，磁盘缓存和系统负载会造成波动。每轮首页显示后等待 300 毫秒，再检查并点击目标坐标。两种方式均未出现侧栏首击被挡。单独测试 Go 服务时，用同一份 v0.3.1 资源在改动前后每盘各运行 4 轮。SSD 首次打开从 865.5 降到 554.5 毫秒，机械硬盘从 7533 降到 2999.5 毫秒。机械硬盘上的 app.NewLocal 从 4920 降到 216 毫秒。优化后首启默认内容仍花费 2029 毫秒，其中技能登记和技能包准备分别为 1065、942 毫秒，模板和工作流仅约 3 毫秒。分项独立取中位数，不能直接相加。
+
+```powershell
+python scripts/measure-desktop-navigation.py --ui <本地解包目录>\ui --compare-plugin-io --runs 3 --reopen
+python scripts/measure-desktop-navigation.py --ui <本地解包目录>\ui --compare-plugin-io --runs 3 --reopen --scratch D:\qianxunTV\.local
+```
+
+### 功能回归
+
+- 新测试先在原实现中复现额外写入。使用 SQLite 空库，核对禁用、替换随包版本、重新打开、用户安装包保留、损坏包拒绝导入、导出副本互不影响和超额大包校验。修复测试夹具的 SQLite 句柄释放。backend 下 `go test -count=1 ./internal/plugins ./internal/protocol ./internal/skills`、`go test -race -count=1 ./internal/plugins`、app 与 bootstrap 启动和插件定向测试及相关 go vet 通过。维持既有数据库结构和写入协议。
+- 编辑器原先只在移除时通知，导致动态注册后不显示、替换时短暂空白。改为每个活跃面板订阅自己的快照，替换后再通知，旧卸载函数失效。成功重载清理该插件的过期画布类型，注册冲突保留原状态，内置节点受保护。渲染边界只处理 React 渲染故障，未覆盖插件进程故障或所有异步异常。
+- 3 项前端回归先在旧逻辑下失败。修复后，编辑插槽、插件权限、节点、技能 API 等 10 个文件共 51 项通过。`bun test test/timeline-ui.browser.test.ts` 在 Chrome 通过 7 项，含浅深色下注册、缺权限拒绝、故障提示、替换和卸载。相邻面板未保存的输入在替换期间保留。改动文件 ESLint、类型检查通过。该用例使用本地测试插件，未接通在线市场。
+
 ## 2026-12-13 · Windows v0.3.2 正式版
 
 [正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.2) 对应提交 `47fd5b1d074d7a2fff7b4d4f4c65272d6deae88f`。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49012097738)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49012097731)、[Windows 构建](https://github.com/smkicat/qianxun-juhe/actions/runs/49012104570)、[预览校验](https://github.com/smkicat/qianxun-juhe/actions/runs/49013343671) 和 [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49013710431) 通过。GitHub 发布标志为正式版，原 Wails 客户端仍使用 v0.2.4。两个早期构建只生成草稿。最终构建通过了前一草稿中未通过的 Linux 字幕测试。

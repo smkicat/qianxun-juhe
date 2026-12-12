@@ -2,14 +2,23 @@
 
 安装包不使用付费代码签名证书。Windows 可能显示“未知发布者”或 SmartScreen 提示；macOS 未经过 Apple 公证，首次打开可能被系统阻止。受组织策略或 Smart App Control 限制的设备可能无法运行。请从千寻聚合官网发布中心或 [smkicat/qianxun-juhe Releases](https://github.com/smkicat/qianxun-juhe/releases) 下载，并核对 SHA256。
 
-## Windows x64 · MyGo v0.3.2
+## Windows x64 · MyGo v0.3.3
 
-1. 确认系统已安装 WebView2。在 [v0.3.2 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.2) 下载 `QianxunJuhe-v0.3.2-windows-amd64-setup.exe` 和 `SHA256SUMS.txt`。在下载目录运行 `Get-FileHash .\QianxunJuhe-v0.3.2-windows-amd64-setup.exe -Algorithm SHA256`，核对文件名及完整校验值。
-2. 先从托盘菜单退出运行中的 MyGo。选择当前用户可写的空目录，例如 `D:\QianxunJuhe-v0.3.2`，优先使用 SSD。安装器默认使用 `%LOCALAPPDATA%\Programs\QianxunJuheMyGo`。如果目标中已有文件，请另选目录，切勿清空原目录。
+1. 确认系统已安装 WebView2。在 [v0.3.3 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.3) 下载 `QianxunJuhe-v0.3.3-windows-amd64-setup.exe` 和 `SHA256SUMS.txt`。在下载目录运行 `Get-FileHash .\QianxunJuhe-v0.3.3-windows-amd64-setup.exe -Algorithm SHA256`，核对文件名及完整校验值。
+2. 先从托盘菜单退出运行中的 MyGo。选择当前用户可写的空目录，例如 `D:\QianxunJuhe-v0.3.3`，优先使用 SSD。安装器默认使用 `%LOCALAPPDATA%\Programs\QianxunJuheMyGo`。如果目标中已有文件，请另选目录，切勿清空原目录。
 3. 在开始菜单打开「千寻聚合 MyGo」，也可运行安装目录中的 `QianxunMyGo.exe`。首次启动时标题栏显示「正在打开工作区」。机械硬盘初次创建数据目录可能需要十几秒。进入空工作区后，点击侧栏的「项目」进入项目库，点击下方问号可打开新手引导，账号、项目和模型均需重新设置。旧版可继续独立使用。
 4. 登录时等系统浏览器打开，按提示确认授权。浏览器未弹出时可复制登录链接。授权过期后可重新连接。进入「存储设置」检查剩余空间，按需下载深度捕捉组件。
 
 **请保留安装目录中的 `data`。** 项目和素材位于 `data\workspace`，WebView2 配置位于 `data\webview`。关闭窗口会隐藏到托盘，完全退出请使用托盘菜单。此版不使用旧版的 ZIP、覆盖安装或自动更新流程。
+
+### 连接 MCP 工具（可选）
+
+安装时选用仅自己可写的本地 NTFS 目录。v0.3.3 为新建的本地助手凭据和客户端登记文件设置当前 Windows 用户专用权限。磁盘不支持所需的文件权限时，这些凭据无法写入。请勿把工作区放在其他用户也能修改的共享目录。
+
+1. 启动千寻聚合，打开侧栏「千寻聚合 MCP」。在「命令行工具」里可以查看终端命令名 `qianxuntv`。安装器附带 `cli\qianxuntv.exe`，生成的配置使用绝对路径，连接 MCP 无需设置 PATH。
+2. 仅为信任的工具点「连接」，阅读授权范围后再点「生成连接配置」。当前界面新建的连接能读写创作内容，操作审批由接入的工具负责。未计划授权时点「取消」。
+3. 按面板说明使用命令或合并 JSON 配置。配置包含专用凭据，只显示一次，不要公开、截图或提交到源码库。终端可能记录命令历史。请保留配置中指向本安装目录 `data\workspace` 的路径。连接期间保持桌面程序运行。
+4. 外部工具完成首次访问后，回到面板检查连接状态。停用或配置泄露时，在「管理」中点「断开」并确认。再次连接时重新生成配置。
 
 ## 旧版 Wails 与 macOS 预览版
 

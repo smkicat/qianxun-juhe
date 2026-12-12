@@ -12,6 +12,16 @@
 | `4d58a22d8ea613127cbfe371ec6e8d57d40fea90` / v1.7.27 | 基座之后的 MIT 音乐交付修复 | 2026-12-13 按文件合入 QTV-AUDIO-002 |
 | `63c288a8a76db32f4c98eb3ce1b7957df62d1094` / v2.9.1系列 | 完整功能目标与验收对照 | 仅用于需求盘点；本批没有从该快照复制生产实现，也没有整仓merge/rebase到该版本 |
 
+## 2026-12-13 · 助手和 MCP
+
+QTV-AGENT-001、004、006，QTV-LOCAL-005。从本仓库 `backend/cmd/beeftv` 和 Wails 的 CLI 打包布局恢复独立工具，在 `scripts/build-mygo-windows.py` 和 `backend/cmd/desktoplab/preview.nsi` 中增加构建、安装与验收。沿用 Go MCP SDK 和现有 `scripts/smoke-packaged-cli.py` 的隔离服务。新增 CLI 依赖声明目录 `agent-host/licenses/cli-go`。保留底层环境变量和模块标识，命令名及 MCP 服务名统一为 `qianxuntv`。
+
+本仓库独立实现 Windows 新建凭据文件权限控制、MyGo 精确来源校验和测试。复用已声明的 `golang.org/x/sys/windows`。对应提交 `ec6443fb`、`109ca6e4`、`243ee16d`。未复制后续受限实现，未替用户接入外部工具。
+
+## 2026-12-13 · 插件读取与剪辑面板
+
+QTV-PLUGIN-001、002，QTV-DIAG-002。在本仓库已有 Go 协议包校验与 React 注册表上独立开发，提交 `f177c632`。随包插件归档按 SHA256 在当前进程复用，用户安装包仍走原来的持久化与完整性检查。前端沿用原插槽、权限表和节点定义，新增逐面板渲染错误隔离。原导演视口的恢复组件依赖 3D 渲染器与捕获释放逻辑，无法直接用于普通编辑面板。没有引入新依赖、图标、外部插件或上游受限代码。
+
 ## 2026-12-13 · Windows 原生时间线字幕
 
 QTV-TIMELINE-002 至 004。用本仓库时间线语义计划和离线夹具复现随包 FFmpeg 不包含 subtitles 滤镜的问题。参考已有网页导出的按字幕绘字做法，在 [Windows 渲染入口](../backend/internal/editing/subtitle_windows.go) 独立实现按时间点合并图层，代码提交 `b83759d9`。本地读取系统字体，安装包未附带 Windows 字体。使用 BSD-3-Clause 的 golang.org/x/image，后端模块固定 v0.44.0，MyGo 独立模块解析为 v0.46.0。二进制依赖通知随安装包提供，原媒体组件和源码版本保持 v0.2.1-3。
