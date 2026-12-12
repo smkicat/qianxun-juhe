@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: qianxun-mygo-release
+  group: qianxun-mygo-build-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -104,6 +104,9 @@ jobs:
 
   draft:
     needs: windows
+    concurrency:
+      group: qianxun-mygo-release
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -111,6 +114,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -128,7 +132,18 @@ jobs:
           test -s "$RUNNER_TEMP/release.md"
           printf '\n[源码与许可](https://github.com/%s/blob/%s/THIRD_PARTY_NOTICES.md) · [媒体组件对应源码](https://github.com/%s/releases/tag/media-%s)\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$(jq -r .version release/media-runtime.json)" >> "$RUNNER_TEMP/release.md"
           if gh release view "$version" --json isDraft,targetCommitish > "$RUNNER_TEMP/existing.json" 2>/dev/null; then
-            jq -e --arg sha "$GITHUB_SHA" '.isDraft == true and .targetCommitish == $sha' "$RUNNER_TEMP/existing.json"
+            previous="$(jq -er 'select(.isDraft == true) | .targetCommitish' "$RUNNER_TEMP/existing.json")"
+            if [[ "$previous" != "$GITHUB_SHA" ]]; then
+              # A numbered rebuild may replace its own unpublished ancestor only.
+              [[ "$GITHUB_REF_NAME" =~ ^mygo-build/${version//./\\.}-r[1-9][0-9]*$ ]]
+              [[ "$previous" =~ ^[a-f0-9]{40}$ ]]
+              ! git show-ref --quiet --verify "refs/tags/$version" || exit 1
+              git merge-base --is-ancestor "$previous" "$GITHUB_SHA"
+              git tag --points-at "$previous" | grep -Ex "mygo-build/${version//./\\.}(-r[1-9][0-9]*)?"
+              gh release edit "$version" --target "$GITHUB_SHA" --notes-file "$RUNNER_TEMP/release.md" --draft
+              gh release view "$version" --json isDraft,targetCommitish |
+                jq -e --arg sha "$GITHUB_SHA" '.isDraft == true and .targetCommitish == $sha'
+            fi
           else
             gh release create "$version" --target "$GITHUB_SHA" --draft --title "千寻聚合 $version · MyGo" --notes-file "$RUNNER_TEMP/release.md"
           fi
