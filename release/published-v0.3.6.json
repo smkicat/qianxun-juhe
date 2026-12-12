@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "version": "v0.3.6",
+  "commit": "8817ff703d4f0d18f90ab1bb535841c465bc56fb",
+  "releaseId": 479896816,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.6-source.tar.gz",
+      "size": 77442508,
+      "sha256": "4c87355cbfd73b0559b06c8fb4522f43358d9cdc557533ac33f90f5ebbfca944",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.3.6/QianxunJuhe-v0.3.6-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.6/QianxunJuhe-v0.3.6-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.6-windows-amd64-setup.exe",
+      "size": 161304641,
+      "sha256": "bc2fa240e7fdf5101411017af75d8c8b238af6f7d36d1f34a4feb3e098e41418",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.3.6/QianxunJuhe-v0.3.6-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.6/QianxunJuhe-v0.3.6-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installationEnvironment": "GitHub Actions windows-2022, clean NSIS /S install",
+    "localCheck": "Downloaded GitHub installer, verified SHA256 and extracted files without running the installer",
+    "archivedMainSHA256": "3432f58db6856bdf503466929ccd78309150b2de8a3552552353c1ad844f3d36",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "mediaRuntimeFilesVerified": true,
+    "mygoAndImageNoticesVerified": true,
+    "webView2NativeTest": "TestFreshDesktop using packaged UI in the Windows build job",
+    "nativeTestPhases": [
+      "create",
+      "edit",
+      "reopen",
+      "invalid-workspace"
+    ],
+    "navigationVerified": true,
+    "depthDetection": "cpu",
+    "depthModelDownload": false,
+    "projectCount": 4,
+    "videoSeeksPerPhase": 20,
+    "productionLoginVerified": false,
+    "newPaidModelCalls": 0,
+    "verifiedQualityRun": 49034395444,
+    "verifiedDirectorRun": 49034395473,
+    "verifiedNativeBuildRun": 49034410346,
+    "verifiedPreviewRun": 49035623284,
+    "localNavigation": "3 fresh SSD workspaces per host with one reopen each, Wails and MyGo using verified v0.3.6 UI, project hit-test passed",
+    "archivedCLISHA256": "eb16a5daaa99070014cd9762f375f1e3623e41777e5b4d40b26d92a2c98d1037",
+    "installedCLIMCPSmoke": "initialize and tools/list against authenticated loopback fixture",
+    "nativeMCPSettingsPanelVerified": true,
+    "windowsCredentialACLVerified": true,
+    "allProtocolManifestContentsVerified": true,
+    "outlineLocateNative": true,
+    "outlineDraftRestoreLocal": true,
+    "nativeTrimCropFrameAndSeparation": true,
+    "videoEditCancellationVerified": true,
+    "tailFrameSavedFromCanvas": true,
+    "nativeShotDetectionAndRender": true,
+    "windowsShotLabelVerified": true,
+    "shotUndoRedoBrowserTest": true
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}
