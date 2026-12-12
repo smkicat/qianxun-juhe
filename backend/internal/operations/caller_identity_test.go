@@ -38,6 +38,11 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		if err := sqlDB.Close(); err != nil {
+			t.Errorf("关闭测试数据库失败: %v", err)
+		}
+	})
 	sqlDB.SetMaxOpenConns(1)
 	sqlDB.SetMaxIdleConns(1)
 	if err := database.MigrateLocalSchema(db); err != nil {
@@ -47,6 +52,11 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	service := app.NewLocal(repository.New(db), t.TempDir())
+	t.Cleanup(func() {
+		if err := service.Close(); err != nil {
+			t.Errorf("关闭测试服务失败: %v", err)
+		}
+	})
 	registry := operations.NewRegistry(service, operations.NewStore(db))
 	operations.RegisterDefaultOps(registry)
 	canvasID := "ops-canvas"

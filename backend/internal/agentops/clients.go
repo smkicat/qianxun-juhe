@@ -67,7 +67,7 @@ func (c ClientRegistration) Revoked() bool { return c.RevokedAt != nil }
 // lastUsedThrottle 控制 lastUsedAt 的落盘频率：每次读操作都写文件会让登记表成为热点。
 const lastUsedThrottle = time.Minute
 
-// ClientRegistry 把登记信息持久化在数据目录里（0600），由本机用户维护。
+// ClientRegistry 把登记信息持久化在数据目录里，仅供本机当前用户维护。
 type ClientRegistry struct {
 	mu   sync.Mutex
 	path string
@@ -230,16 +230,12 @@ func (r *ClientRegistry) Revoke(clientID string) error {
 
 // atomicWriteFile 先写临时文件再改名，避免并发登记时留下半截文件丢记录。
 func atomicWriteFile(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".agent-clients-*")
+	tmp, err := newCredentialTemp(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
 	name := tmp.Name()
 	defer os.Remove(name)
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return err
-	}
 	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
 		return err
@@ -257,13 +253,19 @@ func atomicWriteFile(path string, data []byte) error {
 // OwnerTokenPath 是后端与可信本机前端共享的 owner 凭据；只有它能执行写操作与登记客户端。
 func OwnerTokenPath(dataDir string) string { return filepath.Join(dataDir, "agent_owner_token") }
 
-// EnsureOwnerToken 读取已有 owner token，不存在则生成（0600）。
+// EnsureOwnerToken 读取已有 owner token，只在文件不存在时生成。
 func EnsureOwnerToken(dataDir string) (string, error) {
 	path := OwnerTokenPath(dataDir)
-	if raw, err := os.ReadFile(path); err == nil {
-		if token := strings.TrimSpace(string(raw)); token != "" {
-			return token, nil
+	raw, err := os.ReadFile(path)
+	if err == nil {
+		token := strings.TrimSpace(string(raw))
+		if token == "" {
+			return "", os.ErrInvalid
 		}
+		return token, nil
+	}
+	if !os.IsNotExist(err) {
+		return "", err
 	}
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {

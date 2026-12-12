@@ -4,9 +4,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // 已有安装的登记文件没有 kind / lastUsedAt / revokedAt：升级后必须照旧能用，
@@ -105,6 +109,18 @@ func TestRegisterKindLookupAndRevoke(t *testing.T) {
 	}
 }
 
+func TestInvalidOwnerFileFailsClosed(t *testing.T) {
+	dir := t.TempDir()
+	path := OwnerTokenPath(dir)
+	require.NoError(t, os.WriteFile(path, []byte("  "), 0600))
+	_, err := EnsureOwnerToken(dir)
+	require.ErrorIs(t, err, os.ErrInvalid)
+	assert.False(t, OwnerTokenMatches(dir, "invalid"))
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "  ", string(data))
+}
+
 // 登记文件里只存哈希：原始 token 只在签发响应里出现一次。
 func TestRegistryNeverStoresRawToken(t *testing.T) {
 	registry := NewClientRegistry(t.TempDir())
@@ -126,7 +142,8 @@ func TestRegistryNeverStoresRawToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// Windows ACLs are checked after creation and replacement in the Windows test.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("登记文件权限应为 0600，得到 %v", info.Mode().Perm())
 	}
 }

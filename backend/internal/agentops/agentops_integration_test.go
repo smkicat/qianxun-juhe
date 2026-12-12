@@ -41,6 +41,11 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatalf("取底层连接失败: %v", err)
 	}
+	t.Cleanup(func() {
+		if err := sqlDB.Close(); err != nil {
+			t.Errorf("关闭测试数据库失败: %v", err)
+		}
+	})
 	sqlDB.SetMaxOpenConns(1)
 	sqlDB.SetMaxIdleConns(1)
 	if err := database.MigrateLocalSchema(db); err != nil {
@@ -51,6 +56,11 @@ func newHarness(t *testing.T) *harness {
 	}
 	dataDir := t.TempDir()
 	service := app.NewLocal(repository.New(db), dataDir)
+	t.Cleanup(func() {
+		if err := service.Close(); err != nil {
+			t.Errorf("关闭测试服务失败: %v", err)
+		}
+	})
 	registry := agentops.NewRegistry(service, agentops.NewStore(db))
 	agentops.RegisterDefaultOps(registry)
 

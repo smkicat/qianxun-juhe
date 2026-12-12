@@ -45,6 +45,15 @@ func TestMissingDomainBinderFailsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := sqlDB.Close(); err != nil {
+			t.Errorf("关闭测试数据库失败: %v", err)
+		}
+	})
 	if err := database.MigrateLocalSchema(db); err != nil {
 		t.Fatal(err)
 	}

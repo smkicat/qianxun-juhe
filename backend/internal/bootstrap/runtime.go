@@ -212,7 +212,7 @@ func Open(_ context.Context, raw Config) (result *Runtime, openErr error) {
 		router.Use(desktopCORSMiddleware())
 	}
 	router.Use(canvasHandler.WorkspaceMiddleware(scope))
-	// 本机可信凭据在组合根生成：owner 凭据与宿主凭据只在本机数据目录，0600。
+	// 新建的本机凭据仅授予当前用户访问权限（Windows DACL 或 Unix 0600）。
 	agentops.EnsureAgentCredentials(svc.DataDir())
 	assistantHost := assistantruntime.New(assistantruntime.OptionsFromService(svc))
 	api := router.Group("/api")

@@ -43,6 +43,9 @@ jobs:
       - name: Verify open desktop migration and rollback
         working-directory: backend
         run: go test ./cmd/desktop -run 'TestWindowsOpenDesktopMigratesWithBusyScratch|TestNativeMigration' -count=1 -v
+      - name: Verify Windows local agent credentials and client revocation
+        working-directory: backend
+        run: go test ./internal/agentops -run 'TestWindowsLocalCredentialAccess|TestRegistryNeverStoresRawToken|TestInvalidOwnerFileFailsClosed|TestRegisterKindLookupAndRevoke' -count=1
 
   released-windows-upgrades:
     if: github.event_name == 'workflow_dispatch'
