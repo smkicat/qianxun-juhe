@@ -1,6 +1,14 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.6",
+        changes: [
+            "MyGo 新架构新增节点大纲。按分组、类型、正文和标签查找节点，定位时自动展开所属分组和批图。",
+            "大纲支持多选、连选和拖入助手草稿。拖放只添加引用，不移动原节点或发送消息。",
+            "框选、适配视图和小地图共用可见节点列表，减少大画布重复计算。版本冲突时显示保存警告，改用新版前会提示。",
+        ],
+    },
+    {
         version: "v0.3.5",
         changes: [
             "全新 MyGo 架构把本地视频剪辑、裁切、截帧和音视频分离交给本机 Go 和 FFmpeg 处理，减少大文件复制。",

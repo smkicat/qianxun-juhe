@@ -8,7 +8,7 @@ import { CanvasFrameNode } from "@/components/canvas/canvas-frame-node";
 import { ConnectionPath } from "@/components/canvas/canvas-connections";
 import { CanvasNodeActionContext } from "@/components/canvas/canvas-node-action-context";
 import { CanvasNodeGraphContext } from "@/components/canvas/canvas-node-graph-context";
-import { isFrameNode, isNodeHiddenByCollapsedFrame, resolveFrameConnection } from "@/lib/canvas/canvas-frame";
+import { isFrameNode, nodesOutsideCollapsedGroups, resolveFrameConnection } from "@/lib/canvas/canvas-frame";
 import { getCanvasNodesBounds, viewportAtScale, viewportForBounds } from "@/lib/canvas/canvas-viewport";
 import { resolveCanvasAppearance } from "@/lib/canvas/canvas-appearance";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
@@ -58,17 +58,17 @@ export function CanvasVersionPreview({ preview, busy = false, onReturn, onShowVe
             }),
         [project, localMedia],
     );
-    const visibleNodes = useMemo(() => nodes.filter((node) => !isNodeHiddenByCollapsedFrame(node, nodes)), [nodes]);
+    const visibleNodes = nodesOutsideCollapsedGroups(nodes);
+    const byId = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
     const connections = useMemo(
         () =>
             (project?.connections || []).flatMap((connection) => {
-                const resolved = resolveFrameConnection(connection, nodes);
+                const resolved = resolveFrameConnection(connection, byId);
                 return resolved ? [{ connection, ...resolved }] : [];
             }),
-        [project, nodes],
+        [project, byId],
     );
     const graph = useMemo(() => {
-        const byId = new Map(nodes.map((node) => [node.id, node]));
         return {
             getUpstreamNodes: (id: string) =>
                 (project?.connections || [])
@@ -78,11 +78,11 @@ export function CanvasVersionPreview({ preview, busy = false, onReturn, onShowVe
                         return node ? [node] : [];
                     }),
         };
-    }, [nodes, project]);
+    }, [byId, project]);
     const fit = useCallback(() => {
         const rect = containerRef.current?.getBoundingClientRect();
         const sourceNodes = project?.nodes || [];
-        const bounds = getCanvasNodesBounds(sourceNodes.filter((node) => !isNodeHiddenByCollapsedFrame(node, sourceNodes)));
+        const bounds = getCanvasNodesBounds(nodesOutsideCollapsedGroups(sourceNodes));
         if (rect && bounds) setViewport(viewportForBounds(bounds, rect, { padding: 72 }));
     }, [project]);
     useLayoutEffect(() => {

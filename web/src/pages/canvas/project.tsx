@@ -1,6 +1,9 @@
 import { localAssetToInsertPayload } from "@/components/canvas/asset-picker-modal";
 import { isCanvasNodeGenerating } from "@/lib/canvas/canvas-node-task-state";
 import { CanvasAssistantSidebar } from "./canvas-assistant-sidebar";
+import { CanvasNodeOutline } from "@/components/canvas/canvas-node-outline";
+import { collapsedContainersFor } from "@/lib/canvas/canvas-node-outline";
+import type { OutlineReference } from "@/lib/canvas/canvas-outline-reference";
 import { highlightAssistantNodes } from "./canvas-assistant-highlight";
 import { resolveCanvasRightPanel, useCanvasAssistant, useCanvasAssistantDockable } from "./use-canvas-assistant";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -331,6 +334,8 @@ function InfiniteCanvasPage() {
     const [toolbarNodeId, setToolbarNodeId] = useState<string | null>(null);
     const [arkPrivateAssetUploadNodeId, setArkPrivateAssetUploadNodeId] = useState<string | null>(null);
     const [nodeImageSettingsOpen, setNodeImageSettingsOpen] = useState(false);
+    const [outlineOpen, setOutlineOpen] = useState(false);
+    const [outlineReference, setOutlineReference] = useState<OutlineReference | null>(null);
     const [dialogNodeId, setDialogNodeId] = useState<string | null>(null);
     const [scriptScrollTopById, setScriptScrollTopById] = useState<Record<string, number>>({});
     const [titleEditing, setTitleEditing] = useState(false);
@@ -709,6 +714,9 @@ function InfiniteCanvasPage() {
     const canvasMainRef = useRef<HTMLElement>(null);
     const assistantDockable = useCanvasAssistantDockable(canvasMainRef);
     const rightPanel = resolveCanvasRightPanel(assistant.open, versions.open);
+    useEffect(() => {
+        if (rightPanel !== "assistant" || outlineReference?.canvasId !== projectId) setOutlineReference(null);
+    }, [rightPanel, projectId, outlineReference]);
     const openVersions = () => { assistant.setOpen(false); setVersionCompareRootId(null); versions.show(); };
     const toggleVersions = () => {
         if (!versions.open) assistant.setOpen(false);
@@ -779,14 +787,6 @@ function InfiniteCanvasPage() {
         [saveCanvasProject, setConnections, setNodes],
     );
     const linkedProjectId = shortDramaEnabled ? currentProject?.projectId || "" : "";
-    // 助手只接受属于当前画布的选中项：切画布那一帧仍可能残留旧 id，这里做硬约束，
-    // 不让跨画布的 id 进入请求（后端会按画布校验并拒绝整个回合）。
-    const assistantSelectedNodeIds = useMemo(() => {
-        const available = new Set(nodes.map((node) => node.id));
-        return Array.from(selectedNodeIds).filter((id) => available.has(id));
-    }, [nodes, selectedNodeIds]);
-    // 助手的 @ 菜单覆盖整张画布，而不是只覆盖能当生成输入的资源节点。
-    const assistantMentionReferences = useMemo(() => buildCanvasAgentMentionReferences(nodes), [nodes]);
     // 扩展节点（对比/图表/调色）要读自己的上游才能渲染，经 Context 下发；
     // 取上游复用 canvas-resource-references 的实现，别在这里另写一份。必须 memo——
     // 每帧新对象会让所有节点跟着重渲染，错题本里多条崩溃都出在画布高频更新。
@@ -867,6 +867,7 @@ function InfiniteCanvasPage() {
     const {
         fitCanvasContent,
         fitCanvasSelection,
+        focusNodesInView,
         focusCanvasImageNode,
         focusCanvasNode,
         getCanvasCenter,
@@ -1528,6 +1529,7 @@ function InfiniteCanvasPage() {
         saveNodeAsset,
         setBatchPrimary,
         toggleBatchExpanded,
+        revealContainers,
         toggleFrameCollapsed,
         toggleNodeFreeResize,
     } = useCanvasNodeEditor({
@@ -1669,6 +1671,7 @@ function InfiniteCanvasPage() {
         resourceReferenceByNodeId,
         selectedNodeBounds,
         selectedVideoNodes,
+        semanticNodes,
         skillMentionReferences,
         superResolveNode,
         toolbarNode,
@@ -1704,6 +1707,10 @@ function InfiniteCanvasPage() {
         scriptEditorNodeId,
         dialogNodeId,
     });
+    // Position-only changes do not invalidate the outline or the assistant's
+    // mention list. Filter selections against the current graph on canvas switches.
+    const assistantSelectedNodeIds = useMemo(() => [...selectedNodeIds].filter((id) => nodeById.has(id)), [nodeById, selectedNodeIds]);
+    const assistantMentionReferences = useMemo(() => rightPanel === "assistant" ? buildCanvasAgentMentionReferences(semanticNodes) : [], [rightPanel, semanticNodes]);
     const renderedConnections = showConnections ? displayConnections : [];
     useCanvasMentionNormalize(mentionReferencesByNodeId, setNodes);
     const dialogNodeCandidate = dialogNodeId ? nodeById.get(dialogNodeId) || null : null;
@@ -2382,23 +2389,31 @@ function InfiniteCanvasPage() {
         [generateScriptRows, handleRetryNode, message, nodesRef, reconcileImageBatchRootNode, retryDepthCaptureNode, retryImageBatchChildren, setGenerationHistoryOpen],
     );
 
-    // 改动卡片的「在画布上查看」：选中这些节点并把视野带过去，再点亮一下。
+    // Quick search, outline and assistant links reveal the same batch and frame ancestors.
+    const selectOutlineNodes = useCallback((selection: Set<string>, openEditor = false) => {
+        const targets = [...selection].flatMap((id) => nodeById.get(id) ?? []);
+        const { frames, batches } = collapsedContainersFor(nodeById, selection);
+        if (!readOnly) revealContainers(frames, batches);
+        selectedNodeIdsRef.current = selection;
+        setSelectedNodeIds(selection);
+        setSelectedConnectionId(null);
+        setDialogNodeId(null);
+        setToolbarNodeId(null);
+        if (targets.length === 1 && openEditor) focusCanvasNode(targets[0].id);
+        else if (targets.length) focusNodesInView(targets, 1.18);
+    }, [focusCanvasNode, focusNodesInView, nodeById, readOnly, revealContainers, setDialogNodeId, setSelectedConnectionId, setSelectedNodeIds]);
+
     const locateAssistantNodes = useCallback(
         (nodeIds: string[]) => {
-            const available = new Set(nodesRef.current.map((node) => node.id));
-            const targets = nodeIds.filter((id) => available.has(id));
+            const targets = nodeIds.filter((id) => nodeById.has(id));
             if (!targets.length) {
                 message.info("这些节点已经不在画布上了");
                 return;
             }
-            const selection = new Set(targets);
-            selectedNodeIdsRef.current = selection;
-            setSelectedNodeIds(selection);
-            setSelectedConnectionId(null);
-            fitCanvasSelection();
+            selectOutlineNodes(new Set(targets));
             highlightAssistantNodes(containerRef.current, targets);
         },
-        [fitCanvasSelection, message, nodesRef, selectedNodeIdsRef, setSelectedConnectionId, setSelectedNodeIds],
+        [message, nodeById, selectOutlineNodes],
     );
 
     const openCanvasNodeTaskDetails = useCallback(
@@ -2563,6 +2578,15 @@ function InfiniteCanvasPage() {
                 {!focusMode && !versions.preview && shortDramaEnabled && currentProject?.projectId ? (
                     <CanvasProjectSidebar projectId={currentProject.projectId} detail={linkedProjectQuery.data} onAddChapter={handleProjectChapterInsert} onLocateStyle={locateProjectStyleNode} onOpenAssets={() => openProjectAssets()} />
                 ) : null}
+                {outlineOpen && !focusMode && !versions.preview && !readOnly && (
+                    <CanvasNodeOutline key={projectId} canvasId={projectId} nodes={semanticNodes} selected={selectedNodeIds} readOnly={readOnly}
+                        onClose={() => setOutlineOpen(false)} onSelect={selectOutlineNodes}
+                        onToggle={(node) => node.metadata?.isBatchRoot ? toggleBatchExpanded(node.id) : toggleFrameCollapsed(node.id)}
+                        onReference={(nodeIds) => {
+                            setOutlineReference({ canvasId: projectId, nodeIds, scope: captureUserScope() });
+                            openAssistant();
+                        }} />
+                )}
                 <CanvasOverlayLayerProvider>
                     <div className="canvas-editor-shell relative flex min-w-0 flex-1" data-canvas-editor-panel-open={dialogNode || textEditorNodeId ? "true" : "false"} data-canvas-toolbar-node={toolbarNode?.id || undefined}>
                     <section data-canvas-editor inert={Boolean(versions.preview)} style={{ visibility: versions.preview ? "hidden" : undefined, opacity: versions.preview ? 0 : undefined }} className="relative min-w-0 flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -2624,6 +2648,8 @@ function InfiniteCanvasPage() {
                                 mediaPerformanceMode={mediaPerformanceMode}
                                 onMediaPerformanceModeChange={setMediaPerformanceMode}
                                 onOpenSearch={() => setNodeSearchOpen(true)}
+                                outlineOpen={outlineOpen}
+                                onToggleOutline={readOnly ? undefined : () => setOutlineOpen((open) => !open)}
                                 projectContext={
                                     shortDramaEnabled && currentProject?.projectId
                                         ? {
@@ -3143,18 +3169,7 @@ function InfiniteCanvasPage() {
                             search={{
                                 open: nodeSearchOpen,
                                 onClose: () => setNodeSearchOpen(false),
-                                onFocus: (nodeId) => {
-                                    const target = nodeById.get(nodeId);
-                                    const parent = target?.parentId ? nodeById.get(target.parentId) : null;
-                                    if (parent?.metadata?.frame?.collapsed) toggleFrameCollapsed(parent.id);
-                                    const batchRoot = target?.metadata?.batchRootId ? nodeById.get(target.metadata.batchRootId) : null;
-                                    if (batchRoot && !batchRoot.metadata?.imageBatchExpanded) toggleBatchExpanded(batchRoot.id);
-                                    const selection = new Set([nodeId]);
-                                    selectedNodeIdsRef.current = selection;
-                                    setSelectedNodeIds(selection);
-                                    setSelectedConnectionId(null);
-                                    focusCanvasNode(nodeId);
-                                },
+                                onFocus: (nodeId) => selectOutlineNodes(new Set([nodeId]), true),
                             }}
                             generationHistory={{
                                 open: generationHistoryOpen,
@@ -3387,6 +3402,8 @@ function InfiniteCanvasPage() {
                         readOnly={readOnly}
                         selectedNodeIds={assistantSelectedNodeIds}
                         references={assistantMentionReferences}
+                        outlineReference={outlineReference}
+                        onOutlineHandled={() => setOutlineReference(null)}
                         onLocateNodes={locateAssistantNodes}
                         onRunProposal={runAssistantProposal}
                         onOpenModelSettings={() => navigate("/settings?section=channels")}

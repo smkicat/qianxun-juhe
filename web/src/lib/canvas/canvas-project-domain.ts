@@ -5,7 +5,7 @@ import { normalizeStoryboardAssetBindings } from "@/lib/canvas/canvas-storyboard
 import { bindingForConnectedNode, storyboardComposerContent, storyboardRowReferenceNodeIds } from "@/lib/canvas/canvas-storyboard-materializer";
 import type { CanvasImageAngleParams } from "@/components/canvas/canvas-node-angle-dialog";
 import type { NodeGenerationInput } from "@/components/canvas/canvas-node-generation";
-import { isFrameNode } from "@/lib/canvas/canvas-frame";
+import { isFrameNode, nodesOutsideCollapsedGroups } from "@/lib/canvas/canvas-frame";
 import { nodeSizeFromRatio } from "@/lib/canvas/canvas-node-size";
 import { canvasNodeResourceId } from "@/lib/canvas/canvas-resource-id";
 import { canvasNodeMentionToken, canvasResourceMentionToken, type CanvasResourceReference } from "@/lib/canvas/canvas-resource-references";
@@ -333,17 +333,12 @@ export function createNodeAlignmentContext(nodes: CanvasNodeData[], initialPosit
     const initialById = new Map(initialPositions.map((item) => [item.id, item]));
     const movingNodes = nodes.filter((node) => movingIds.has(node.id));
     if (!movingNodes.length) return null;
-    const nodeById = new Map(nodes.map((node) => [node.id, node]));
     const left = Math.min(...movingNodes.map((node) => initialById.get(node.id)?.x ?? node.position.x));
     const top = Math.min(...movingNodes.map((node) => initialById.get(node.id)?.y ?? node.position.y));
     const right = Math.max(...movingNodes.map((node) => (initialById.get(node.id)?.x ?? node.position.x) + node.width));
     const bottom = Math.max(...movingNodes.map((node) => (initialById.get(node.id)?.y ?? node.position.y) + node.height));
-    const targets = nodes.flatMap((node) => {
+    const targets = nodesOutsideCollapsedGroups(nodes).flatMap((node) => {
         if (movingIds.has(node.id)) return [];
-        const batchRoot = node.metadata?.batchRootId ? nodeById.get(node.metadata.batchRootId) : null;
-        if (batchRoot && !batchRoot.metadata?.imageBatchExpanded) return [];
-        const parent = node.parentId ? nodeById.get(node.parentId) : null;
-        if (parent && isFrameNode(parent) && parent.metadata?.frame?.collapsed) return [];
         return [{
             x: [node.position.x, node.position.x + node.width / 2, node.position.x + node.width],
             y: [node.position.y, node.position.y + node.height / 2, node.position.y + node.height],
@@ -390,6 +385,7 @@ export function isHiddenBatchChild(node: CanvasNodeData, nodes: CanvasNodeData[]
     const rootId = node.metadata?.batchRootId;
     if (!rootId) return false;
     const root = nodes.find((item) => item.id === rootId);
+    if (root?.parentId && nodes.some((item) => item.id === root.parentId && item.metadata?.frame?.collapsed)) return true;
     if (root && collapsingBatchIds?.has(rootId)) return false;
     return Boolean(root && !root.metadata?.imageBatchExpanded);
 }

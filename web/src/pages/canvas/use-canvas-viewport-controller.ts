@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, type Dispatch, type MouseEvent, type SetStateAction } from "react";
 
-import { isNodeHiddenByCollapsedFrame } from "@/lib/canvas/canvas-frame";
-import { isHiddenBatchChild } from "@/lib/canvas/canvas-project-domain";
+import { nodesOutsideCollapsedGroups } from "@/lib/canvas/canvas-frame";
 import { applyCanvasLiveViewport } from "@/lib/canvas/canvas-live-viewport";
 import { canOpenCanvasNodePromptPanel, isCanvasMediaResultNode } from "@/lib/canvas/canvas-node-semantics";
 import { getCanvasNodesBounds, viewportAtScale, viewportForBounds, type CanvasViewportSize } from "@/lib/canvas/canvas-viewport";
@@ -87,12 +86,12 @@ export function useCanvasViewportController({
 
     const fitCanvasContent = useCallback(() => {
         const nodes = nodesRef.current;
-        return focusNodesInView(nodes.filter((node) => !isHiddenBatchChild(node, nodes) && !isNodeHiddenByCollapsedFrame(node, nodes)));
+        return focusNodesInView(nodesOutsideCollapsedGroups(nodes));
     }, [focusNodesInView, nodesRef]);
 
     const fitCanvasSelection = useCallback(() => {
         const nodes = nodesRef.current;
-        return focusNodesInView(nodes.filter((node) => selectedNodeIdsRef.current.has(node.id) && !isHiddenBatchChild(node, nodes) && !isNodeHiddenByCollapsedFrame(node, nodes)), 1.25);
+        return focusNodesInView(nodesOutsideCollapsedGroups(nodes).filter((node) => selectedNodeIdsRef.current.has(node.id)), 1.25);
     }, [focusNodesInView, nodesRef, selectedNodeIdsRef]);
 
     const handleCanvasDoubleClick = useCallback((event: MouseEvent<HTMLDivElement>) => {
@@ -168,6 +167,7 @@ export function useCanvasViewportController({
     return {
         fitCanvasContent,
         fitCanvasSelection,
+        focusNodesInView,
         focusCanvasImageNode,
         focusCanvasNode,
         getCanvasCenter,

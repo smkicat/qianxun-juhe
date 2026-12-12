@@ -90,12 +90,17 @@ export function useCanvasRenderModel({
         for (const node of nodes) {
             const rootId = node.metadata?.batchRootId;
             const root = rootId ? nodeById.get(rootId) : undefined;
+            const batchFrame = root?.parentId ? nodeById.get(root.parentId) : undefined;
+            if (batchFrame?.metadata?.frame?.collapsed) {
+                collapsedBatchChildIds.add(node.id);
+                renderHiddenNodeIds.add(node.id);
+            }
             if (root && !root.metadata?.imageBatchExpanded) {
                 collapsedBatchChildIds.add(node.id);
                 if (!collapsingBatchIds.has(root.id)) renderHiddenNodeIds.add(node.id);
             }
 
-            if (rootId && collapsingBatchIds.has(rootId)) renderHiddenNodeIds.delete(node.id);
+            if (rootId && collapsingBatchIds.has(rootId) && !batchFrame?.metadata?.frame?.collapsed) renderHiddenNodeIds.delete(node.id);
             const parent = node.parentId ? nodeById.get(node.parentId) : undefined;
             if (parent && isFrameNode(parent)) {
                 const children = frameChildrenById.get(parent.id);

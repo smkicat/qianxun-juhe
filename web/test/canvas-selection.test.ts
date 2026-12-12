@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { resolveFrameConnection } from "@/lib/canvas/canvas-frame";
 import { applyCanvasSelectionStrategy, canvasSelectionHitsBounds, createCanvasSelectionBounds, createCanvasSelectionSpatialIndexCache, offsetSelectedNodeBounds, resolveCanvasPointerIntent, resolveCanvasSelectionHitMode, resolveCanvasSelectionPreviewDelta, resolveCanvasSelectionStrategy, selectedNodesWorldBounds } from "@/lib/canvas/canvas-selection";
 import { CanvasNodeType, type CanvasNodeData } from "@/types/canvas";
 
@@ -67,6 +68,8 @@ describe("canvas selection semantics", () => {
             node("batch-child", 20, 20, { batchRootId: "batch-root" }),
             { ...node("frame", 300, 0), type: CanvasNodeType.Frame, metadata: { frame: { collapsed: true, expandedWidth: 160, expandedHeight: 90 } } },
             { ...node("frame-child", 320, 20), parentId: "frame" },
+            { ...node("nested-batch", 340, 20, { isBatchRoot: true, imageBatchExpanded: true }), parentId: "frame" },
+            node("nested-result", 360, 20, { batchRootId: "nested-batch" }),
             node("visible", 600, 0),
         ];
         const cache = createCanvasSelectionSpatialIndexCache();
@@ -75,6 +78,11 @@ describe("canvas selection semantics", () => {
         expect(cache.get(nodes)).toBe(first);
         expect(first.query({ left: -10, top: -10, right: 1000, bottom: 300 }).map((item) => item.id)).toEqual(["batch-root", "frame", "visible"]);
         expect(cache.get([...nodes])).not.toBe(first);
+        const byId = new Map(nodes.map((item) => [item.id, item]));
+        const link = { id: "link", fromNodeId: "frame-child", toNodeId: "visible" };
+        expect(resolveFrameConnection(link, byId)?.from.id).toBe("frame");
+        expect(resolveFrameConnection({ ...link, fromNodeId: "batch-child" }, byId)).toBeNull();
+        expect(resolveFrameConnection({ ...link, fromNodeId: "nested-result" }, byId)).toBeNull();
     });
 
     test("uses region selection as the page default and commits selection outside pointer-move", async () => {

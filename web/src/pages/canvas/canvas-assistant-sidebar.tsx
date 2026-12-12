@@ -7,6 +7,7 @@ import { AppDrawer } from "@/components/ui/product/app-drawer";
 import { assetLibraryQueryKey, assetPickerQueryKey } from "@/components/assets/asset-view-session";
 import { appQueryClient } from "@/lib/query-client";
 import { referencedAssetIdsInPrompt, type CanvasResourceReference } from "@/lib/canvas/canvas-resource-references";
+import { appendOutlineReferences, consumeOutlineDrag, OUTLINE_DRAG_TYPE, type OutlineReference } from "@/lib/canvas/canvas-outline-reference";
 import type { AssistantAttachment, AssistantGenerationProposal, AssistantSkillSelection } from "@/services/api/agent-assistant";
 import { listAddedSkills, type Skill } from "@/services/api/skills";
 import { SkillInstallModal } from "@/pages/skills/skill-install-modal";
@@ -27,6 +28,8 @@ type Props = {
     readOnly: boolean;
     selectedNodeIds: string[];
     references: CanvasResourceReference[];
+    outlineReference?: OutlineReference | null;
+    onOutlineHandled?: () => void;
     onLocateNodes: (nodeIds: string[]) => void;
     onRunProposal: (proposal: AssistantGenerationProposal, turnId: string) => void;
     onOpenModelSettings: () => void;
@@ -132,6 +135,17 @@ export function CanvasAssistantSidebar(props: Props) {
     const composerDisabled = readOnly || !inputReady;
     const composerReason = readOnly ? "这个画布是只读的，不能让助手改动。" : !draftLoaded ? "正在读取未发送内容…" : loadedDraftIdentity !== draftIdentity ? "未能读取草稿，请重新读取后继续。" : undefined;
     const attachedIds = selectionAttached ? selectedNodeIds : [];
+    const [outlineHover, setOutlineHover] = useState(false);
+    const addOutlineReferences = useCallback((request: OutlineReference) => {
+        if (composerDisabled || !userScopeMatches(inputScope.current)) return;
+        setDraft((current) => appendOutlineReferences(current, request, assistant.canvasId, references));
+    }, [assistant.canvasId, composerDisabled, references]);
+
+    useEffect(() => {
+        if (!props.outlineReference || !draftLoaded) return;
+        addOutlineReferences(props.outlineReference);
+        props.onOutlineHandled?.();
+    }, [addOutlineReferences, draftLoaded, props.outlineReference, props.onOutlineHandled]);
 
     const send = useCallback(() => {
         const text = draft;
@@ -168,7 +182,25 @@ export function CanvasAssistantSidebar(props: Props) {
         : [{ key: "empty", label: "还没有别的对话", disabled: true }];
 
     const content = (
-        <div className="canvas-assistant-panel" data-canvas-no-zoom>
+        <div className="canvas-assistant-panel" data-canvas-no-zoom data-outline-hover={outlineHover || undefined}
+            onDragOverCapture={(event) => {
+                if (!event.dataTransfer.types.includes(OUTLINE_DRAG_TYPE)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                event.dataTransfer.dropEffect = composerDisabled ? "none" : "copy";
+                setOutlineHover(!composerDisabled);
+            }}
+            onDragLeave={(event) => {
+                if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOutlineHover(false);
+            }}
+            onDropCapture={(event) => {
+                if (!event.dataTransfer.types.includes(OUTLINE_DRAG_TYPE)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setOutlineHover(false);
+                const request = consumeOutlineDrag(event.dataTransfer);
+                if (request) addOutlineReferences(request);
+            }}>
             <header className="canvas-assistant-header">
                 <div className="canvas-assistant-heading"><h2>千寻聚合 Agent</h2></div>
                 <Tooltip title="新对话">

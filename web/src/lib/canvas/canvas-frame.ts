@@ -46,6 +46,19 @@ export function isNodeHiddenByCollapsedFrame(node: CanvasNodeData, nodes: Canvas
     return Boolean(getCollapsedParentFrame(node, nodes));
 }
 
+// A batch can belong to a frame even when its results point only to the
+// batch. Resolve the three links once per immutable graph, not per pointer move.
+const visibleByGraph = new WeakMap<CanvasNodeData[], CanvasNodeData[]>();
+
+export function nodesOutsideCollapsedGroups(nodes: CanvasNodeData[]) {
+    const cached = visibleByGraph.get(nodes);
+    if (cached) return cached;
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    const visible = nodes.filter((node) => visibleEndpoint(node.id, byId) === node);
+    visibleByGraph.set(nodes, visible);
+    return visible;
+}
+
 export function findFrameDropTarget(nodes: CanvasNodeData[], draggedNodeIds: Set<string>) {
     const dragged = nodes.filter((node) => draggedNodeIds.has(node.id));
     if (!dragged.length) return null;
@@ -172,13 +185,18 @@ function layoutCollapsedFolderChildren(nodes: CanvasNodeData[], folder: CanvasNo
     });
 }
 
-export function resolveFrameConnection(connection: CanvasConnection, nodes: CanvasNodeData[]) {
-    const from = nodes.find((node) => node.id === connection.fromNodeId);
-    const to = nodes.find((node) => node.id === connection.toNodeId);
-    if (!from || !to) return null;
+function visibleEndpoint(id: string, byId: ReadonlyMap<string, CanvasNodeData>) {
+    const node = byId.get(id);
+    if (!node) return null;
+    const batch = node.metadata?.batchRootId ? byId.get(node.metadata.batchRootId) : undefined;
+    if (batch && (!batch.metadata?.imageBatchExpanded || (batch.parentId && byId.get(batch.parentId)?.metadata?.frame?.collapsed))) return null;
+    const frame = node.parentId ? byId.get(node.parentId) : undefined;
+    return isFrameNode(frame) && frame.metadata?.frame?.collapsed ? frame : node;
+}
 
-    const displayFrom = getCollapsedParentFrame(from, nodes) || from;
-    const displayTo = getCollapsedParentFrame(to, nodes) || to;
-    if (displayFrom.id === displayTo.id) return null;
-    return { from: displayFrom, to: displayTo };
+export function resolveFrameConnection(connection: CanvasConnection, byId: ReadonlyMap<string, CanvasNodeData>) {
+    const from = visibleEndpoint(connection.fromNodeId, byId);
+    const to = visibleEndpoint(connection.toNodeId, byId);
+    if (!from || !to || from.id === to.id) return null;
+    return { from, to };
 }

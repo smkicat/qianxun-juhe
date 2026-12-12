@@ -359,6 +359,22 @@
                 }
                 check(saved?.metadata?.assetId && saved.metadata.videoFrameTimeMs === 5999);
                 check(saved.metadata.storageKey.startsWith("resource:") && saved.metadata.storageKey !== project.nodes.find((item) => item.id === "lab-shot").metadata.storageKey);
+                stage = "node-outline";
+                const outlineButton = [...document.querySelectorAll('button[aria-label="节点大纲"]')].find((button) => button.getBoundingClientRect().width > 0);
+                check(outlineButton);
+                outlineButton.click();
+                const search = () => document.querySelector('input[aria-label="搜索大纲"]');
+                await waitFor(search);
+                const input = search();
+                input.focus();
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "测试镜头描述");
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+                stage = "outline-filter";
+                await waitFor(() => document.querySelector('#canvas-outline-list [aria-label="镜头描述"]')
+                    && !document.querySelector('#canvas-outline-list [aria-label="测试镜头"]'));
+                input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" }));
+                stage = "outline-locate";
+                await waitFor(() => document.querySelector('[data-node-id="lab-note"] [data-node-selected="true"]'));
             }
         }
         async function events(url) {
@@ -380,7 +396,7 @@
         check(loop === "split");
         stage = "protocol";
         const protocol = await events("/lab.events");
-        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved" : "source_export=ok";
+        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved outline_locate=ok" : "source_export=ok";
         await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok projects=4 video=ended " + mediaCheck + " loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
     }
     const timer = setTimeout(() => probe.Report("FAIL timeout=" + stage + " status=" + lastStatus), 50000);

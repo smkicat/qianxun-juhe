@@ -130,6 +130,37 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); server?.stop(true); if (scratch) rmSync(scratch, { recursive: true, force: true }); });
 beforeEach(() => { registeredAssets.length = 0; assetScope = "guest"; });
 
+test("node outline filters, multi-selects and drops references without sending a message", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.setDefaultTimeout(6000);
+    const sent = chats.length;
+    try {
+        await page.goto(server.url.toString().replace("localhost", "127.0.0.1") + "?outline");
+        const draft = page.getByRole("textbox", { name: "给助手的消息" });
+        await draft.fill("分析");
+        const row = (index: number) => page.getByRole("treeitem", { name: "片段 " + index, exact: true });
+        await row(0).waitFor();
+        expect(await page.getByRole("treeitem").count()).toBeLessThan(40);
+        await row(0).getByRole("button").click();
+        await row(2).getByRole("button").click({ modifiers: ["Control"] });
+        expect(await page.locator('[role="treeitem"][aria-selected="true"]').count()).toBe(2);
+        await row(0).getByRole("button").dragTo(draft);
+        await page.waitForFunction(async () => (await (window as any).assistantInputFixture.draft())?.text?.includes("@[node:text-2]"));
+        const read = () => page.evaluate(async () => (await (window as any).assistantInputFixture.draft())?.text);
+        expect(await read()).toBe("分析 @[node:text-0] @[node:text-2] ");
+        const search = page.getByLabel("搜索大纲");
+        await search.fill("镜头说明 119");
+        await row(119).waitFor();
+        await search.press("Enter");
+        expect(await row(119).getAttribute("aria-selected")).toBe("true");
+        await page.getByRole("button", { name: "引用到助手" }).click();
+        await page.waitForFunction(async () => (await (window as any).assistantInputFixture.draft())?.text?.includes("@[node:text-119]"));
+        expect(await read()).toBe("分析 @[node:text-0] @[node:text-2] @[node:text-119] ");
+        expect(chats.length).toBe(sent);
+        expect(registeredAssets).toHaveLength(0);
+    } finally { await page.close(); }
+}, 25000);
+
 test("real Sidebar handles file, paste, drop, attachment-only, purpose/range, draft restore and busy supplement", async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 900 } }); await page.goto(server.url.toString().replace("localhost", "127.0.0.1"));
     await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>('button[aria-label="添加参考素材"]')?.disabled);

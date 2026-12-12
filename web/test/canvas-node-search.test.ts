@@ -3,6 +3,10 @@ import { describe, expect, test } from "bun:test";
 import { canvasNodeMaterialSummary, canvasNodeSearchContext, canvasNodeSearchTimes, searchCanvasNodes } from "@/lib/canvas/canvas-node-search";
 import { normalizeCanvasNodeTimestamps, stampCanvasNodeChanges, updateCanvasNodes } from "@/lib/canvas/canvas-node-timestamps";
 import { CanvasNodeType, type CanvasNodeData } from "@/types/canvas";
+import { buildCanvasOutline, collapsedContainersFor, filterCanvasOutline, outlineSelection } from "@/lib/canvas/canvas-node-outline";
+import { appendOutlineReferences, consumeOutlineDrag, startOutlineDrag } from "@/lib/canvas/canvas-outline-reference";
+import { buildCanvasAgentMentionReferences } from "@/lib/canvas/canvas-resource-references";
+import { captureUserScope } from "@/lib/user-scope-guard";
 
 function node(id: string, patch: Partial<CanvasNodeData> = {}): CanvasNodeData {
     return {
@@ -16,6 +20,58 @@ function node(id: string, patch: Partial<CanvasNodeData> = {}): CanvasNodeData {
         ...patch,
     };
 }
+
+describe("node outline", () => {
+    const nodes = [
+        node("group", { type: CanvasNodeType.Frame, metadata: { frame: { collapsed: true, expandedWidth: 300, expandedHeight: 400 } } }),
+        node("batch", { parentId: "group", metadata: { isBatchRoot: true, batchChildIds: ["b", "a"], imageBatchExpanded: false } }),
+        node("a", { metadata: { batchRootId: "batch", model: "test-model", assetTags: ["海边"] } }),
+        node("b", { metadata: { batchRootId: "batch", assetTags: ["海边"], content: "https://media.invalid/hidden.jpg" } }),
+        node("other", { type: CanvasNodeType.Video, metadata: { assetTags: ["海边"] } }),
+        node("orphan", { parentId: "gone" }),
+    ];
+    test("group and batch filters reveal ordered descendants without mutating the canvas", () => {
+        const before = structuredClone(nodes);
+        const all = buildCanvasOutline(nodes);
+        expect(filterCanvasOutline(all.rows, "", "", null).rows.map((row) => row.node.id)).toEqual(["group", "other", "orphan"]);
+        const found = filterCanvasOutline(all.rows, "海边", "image", "group");
+        expect([...found.matches]).toEqual(["b", "a"]);
+        expect(found.rows.map((row) => [row.node.id, row.depth])).toEqual([["group", 0], ["batch", 1], ["b", 2], ["a", 2]]);
+        expect([...filterCanvasOutline(all.rows, "test-model", "", null).matches]).toEqual(["a"]);
+        expect([...filterCanvasOutline(all.rows, "hidden.jpg", "", null).matches]).toEqual([]);
+        expect([...filterCanvasOutline(all.rows, "", "", "").matches]).toEqual(["other", "orphan"]);
+        const targets = collapsedContainersFor(new Map(nodes.map((n) => [n.id, n])), found.matches);
+        expect([...targets.frames]).toEqual(["group"]);
+        expect([...targets.batches]).toEqual(["batch"]);
+        expect(nodes).toEqual(before);
+    });
+    test("range selection follows filtered order without implicitly selecting context rows", () => {
+        const found = filterCanvasOutline(buildCanvasOutline(nodes).rows, "海边", "", null);
+        const range = outlineSelection(found.rows, found.matches, new Set(), 2, "other", false, true);
+        expect([...range]).toEqual(["b", "a", "other"]);
+        expect([...outlineSelection(found.rows, found.matches, range, 3, "b", true, false)]).toEqual(["b", "other"]);
+    });
+    test("all matching rows are reachable even when quick search is capped", () => {
+        const many = Array.from({ length: 2000 }, (_, i) => node("item-" + i));
+        expect(filterCanvasOutline(buildCanvasOutline(many).rows, "item-", "", null).matches.size).toBe(2000);
+    });
+    test("drag handles can only add current, distinct references to the same canvas draft once", () => {
+        let payload = "";
+        const transfer = { setData: (_type: string, text: string) => { payload = text; }, getData: () => payload } as DataTransfer;
+        const refs = buildCanvasAgentMentionReferences(nodes);
+        startOutlineDrag(transfer, "first", ["a", "b", "b", "deleted"]);
+        const request = consumeOutlineDrag(transfer)!;
+        expect(consumeOutlineDrag(transfer)).toBeUndefined();
+        const text = "查看 @[node:a]";
+        expect(appendOutlineReferences(text, request, "first", refs)).toBe(text + " @[node:b] ");
+        expect(appendOutlineReferences(text, request, "second", refs)).toBe(text);
+        const changed = { ...request, scope: { ...captureUserScope(), epoch: request.scope.epoch + 1 } };
+        expect(appendOutlineReferences(text, changed, "first", refs)).toBe(text);
+        startOutlineDrag(transfer, "first", ["b"]);
+        payload = "forged";
+        expect(consumeOutlineDrag(transfer)).toBeUndefined();
+    });
+});
 
 describe("canvas node timestamps", () => {
     test("legacy nodes receive the project timestamp baseline", () => {

@@ -17,6 +17,12 @@ import { CanvasNodeType, type CanvasFolderStyle, type CanvasFolderTheme, type Ca
 import { useCanvasOwnerLifetime } from "./canvas-owner-epoch";
 import { createOwnedCanvasUploadGuard, persistOwnedCanvasUploadNode } from "./canvas-upload-ownership";
 
+function expandCanvasFrame(node: CanvasNodeData): CanvasNodeData {
+    const width = node.metadata?.frame?.expandedWidth || NODE_DEFAULT_SIZE[CanvasNodeType.Frame].width;
+    const height = node.metadata?.frame?.expandedHeight || NODE_DEFAULT_SIZE[CanvasNodeType.Frame].height;
+    return { ...node, width, height, metadata: { ...node.metadata, frame: { collapsed: false, expandedWidth: width, expandedHeight: height } } };
+}
+
 type UseCanvasNodeEditorOptions = {
     canvasId: string;
     canvasTitle: string;
@@ -80,10 +86,9 @@ export function useCanvasNodeEditor({
         setNodes((current) =>
             current.map((node) => {
                 if (node.id !== nodeId) return node;
-                const frameState = node.metadata?.frame;
                 const folder = isCanvasFolderNode(node);
                 return collapsed
-                    ? { ...node, width: frameState?.expandedWidth || NODE_DEFAULT_SIZE[CanvasNodeType.Frame].width, height: frameState?.expandedHeight || NODE_DEFAULT_SIZE[CanvasNodeType.Frame].height, metadata: { ...node.metadata, frame: { collapsed: false, expandedWidth: frameState?.expandedWidth || NODE_DEFAULT_SIZE[CanvasNodeType.Frame].width, expandedHeight: frameState?.expandedHeight || NODE_DEFAULT_SIZE[CanvasNodeType.Frame].height } } }
+                    ? expandCanvasFrame(node)
                     : { ...node, width: folder ? FOLDER_COLLAPSED_WIDTH : FRAME_COLLAPSED_WIDTH, height: folder ? FOLDER_COLLAPSED_HEIGHT : FRAME_COLLAPSED_HEIGHT, metadata: { ...node.metadata, frame: { collapsed: true, expandedWidth: node.width, expandedHeight: node.height } } };
             }),
         );
@@ -93,6 +98,15 @@ export function useCanvasNodeEditor({
         setToolbarNodeId(null);
         setHoveredNodeId(null);
     }, [nodesRef, setDialogNodeId, setHoveredNodeId, setNodes, setSelectedConnectionId, setSelectedNodeIds, setToolbarNodeId]);
+
+    const revealContainers = useCallback((frames: Set<string>, batches: Set<string>) => {
+        if (!frames.size && !batches.size) return;
+        setNodes((current) => current.map((node) => {
+            if (frames.has(node.id) && isFrameNode(node)) return expandCanvasFrame(node);
+            if (batches.has(node.id)) return { ...node, metadata: { ...node.metadata, imageBatchExpanded: true } };
+            return node;
+        }));
+    }, [setNodes]);
 
     const handleNodeTitleChange = useCallback((nodeId: string, title: string) => {
         setNodes((current) => current.map((node) => (node.id === nodeId ? { ...node, title } : node)));
@@ -135,6 +149,19 @@ export function useCanvasNodeEditor({
         const root = nodesRef.current.find((node) => node.id === nodeId);
         if (!root?.metadata?.isBatchRoot) return;
         const isExpanded = Boolean(root.metadata.imageBatchExpanded);
+        if (isExpanded) {
+            const childIds = new Set(nodesRef.current.filter((node) => node.metadata?.batchRootId === nodeId).map((node) => node.id));
+            setSelectedNodeIds((current) => {
+                const next = new Set(current);
+                for (const id of childIds) next.delete(id);
+                if (next.size === current.size) return current;
+                next.add(nodeId);
+                return next;
+            });
+            setDialogNodeId((id) => id && childIds.has(id) ? null : id);
+            setToolbarNodeId((id) => id && childIds.has(id) ? null : id);
+            setHoveredNodeId((id) => id && childIds.has(id) ? null : id);
+        }
         window.clearTimeout(batchMotionTimers.current.get(nodeId));
         const updateMotionState = isExpanded ? setCollapsingBatchIds : setOpeningBatchIds;
         const clearMotionState = isExpanded ? setOpeningBatchIds : setCollapsingBatchIds;
@@ -153,7 +180,7 @@ export function useCanvasNodeEditor({
             });
         }, isExpanded ? 320 : 445 + (root.metadata.batchChildIds?.length || 1) * 24));
         setNodes((current) => current.map((node) => (node.id === nodeId ? { ...node, metadata: { ...node.metadata, imageBatchExpanded: !node.metadata?.imageBatchExpanded } } : node)));
-    }, [nodesRef, setNodes]);
+    }, [nodesRef, setNodes, setSelectedNodeIds, setDialogNodeId, setToolbarNodeId, setHoveredNodeId]);
 
     const setBatchPrimary = useCallback((child: CanvasNodeData) => {
         const rootId = child.metadata?.batchRootId;
@@ -277,6 +304,7 @@ export function useCanvasNodeEditor({
         saveNodeAsset,
         setBatchPrimary,
         toggleBatchExpanded,
+        revealContainers,
         toggleFrameCollapsed,
         toggleNodeFreeResize,
     };

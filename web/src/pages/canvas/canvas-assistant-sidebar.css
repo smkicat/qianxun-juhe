@@ -239,6 +239,12 @@
 .canvas-assistant-starter:hover {
     background: var(--muted);
 }
+.canvas-assistant-panel[data-outline-hover="true"] .canvas-assistant-composer {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+    background: var(--surface-active);
+}
+
 .canvas-assistant-composer {
     flex-shrink: 0;
     display: flex;
