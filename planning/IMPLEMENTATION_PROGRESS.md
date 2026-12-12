@@ -6,6 +6,37 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.6 正式发布与验收
+
+[GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.6) 的标签、源码和安装包对应 `8817ff703d4f0d18f90ab1bb535841c465bc56fb`。已通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49034395444)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49034395473)、[Windows 构建与新装](https://github.com/smkicat/qianxun-juhe/actions/runs/49034410346)、[预览核验](https://github.com/smkicat/qianxun-juhe/actions/runs/49035623284) 和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49035836769)。[发布与校验回执](../release/published-v0.3.6.json) 中的安装包 SHA256 为 `bc2fa240e7fdf5101411017af75d8c8b238af6f7d36d1f34a4feb3e098e41418`。
+
+Windows Server 2022 通过空目录安装、86 个协议包核对、CLI 初始化和工具列表检查。原生测试覆盖首次点击项目、浅深色、CPU 深度组件检测、拆镜、剪辑、裁切、截帧、分离音视频和重开画布用大纲选中笔记。本机另下载同一未签名安装包，核对文件清单、SHA256、原图标、媒体组件、依赖许可、插件 CRC 和清单，以及 18 个助手文件。未在本机执行下载的安装器，保留运行中的 v0.3.1。未做真实账号登录、深度模型下载或付费生成。
+
+[下载中心](https://qianxunjuhe.com/downloads) 已验证 Windows 两个链接均为 v0.3.6。安装包与源码均通过 HTTPS 全量 SHA256 和分段 206，目录清单 SHA256 为 `8a271946de2b0c25f2873dac4189d3a5cae49b4ad8b8c0cec6f09d01c5cb4ed7`。核对目录、引用、更新源和文件占用后，移除镜像站 v0.3.5 两个分发文件共 238,731,374 字节，保留 v0.3.6 两个文件 238,747,149 字节、v0.2.4 七个文件 1,017,406,739 字节。分发根目录全部文件合计 2,693,407,336 字节。旧版签名更新源、GitHub latest 及两种 Mac 预览包维持 v0.2.4。官网通用升级提示仍沿用旧版文案，MyGo 需安装到新空目录，不迁移数据。
+
+### 双宿主同机对照
+
+下载校验后解出相同的 v0.3.6 前端，执行 `python scripts/measure-desktop-navigation.py --ui <解包的 ui 目录> --runs 3 --reopen`。SSD 空工作区，单位为毫秒。每行依次是到达首页、后端、文档可交互、开始导航到首页挂载、首次点项目和后续切换。不同阶段可能重叠。以内容挂载为准，未计入整屏绘制。两边均通过点击命中检查。
+
+```text
+wails fresh 1 2033 655 170 1676 37 16 10 11
+wails reopen 1 1420 364 107 1105 27 14 10 11
+mygo fresh 1 1661 766 563 1325 32 12 9 10
+mygo reopen 1 1354 439 188 999 29 13 11 10
+mygo fresh 2 1651 797 534 1293 38 11 9 10
+mygo reopen 2 1354 433 204 1021 35 13 10 9
+wails fresh 2 1632 659 135 1255 29 11 10 10
+wails reopen 2 1369 354 102 1044 30 11 10 12
+wails fresh 3 1610 707 151 1297 30 15 9 8
+wails reopen 3 1397 379 113 1100 27 12 10 9
+mygo fresh 3 1630 751 455 1230 34 12 10 10
+mygo reopen 3 1351 448 233 1014 31 14 12 11
+wails fresh median_ms 1632 659 151 1297 30 10
+wails reopen median_ms 1397 364 107 1100 27 11
+mygo fresh median_ms 1651 766 534 1293 34 10
+mygo reopen median_ms 1354 439 204 1014 31 11
+```
+
 ## 2026-12-13 · v0.3.6 节点大纲与可见性验证
 
 对应 QTV-CANVAS-003、004、007，独立实现节点大纲。常驻侧栏和窄屏抽屉共用搜索、类型与分组筛选、虚拟列表和多选逻辑。拖放只传本次手势的临时标识，接收时校验当前工程和节点。快捷搜索仍限制结果数量，大纲可查全部。批图和分组收起后，隐藏子项退出选择。出现保存冲突时提示用户选择，确认时重新核对远端候选。
@@ -22,6 +53,38 @@
 | 构建大纲并搜索 | 26.80、24.97、20.46、15.34、17.40 | 20.46 |
 
 以上只测 Bun 中的数据处理，未计入绘制、媒体解码和磁盘读写。大工程帧率、低内存模式、外部改动按批撤销及 Mac 尚待验证。
+
+### 2,000 节点桌面实测
+
+另用一次性 Go 测试覆盖文件，在标准桌面夹具的原始笔记、视频和连线外，增加 1,998 个互不重叠的文本节点。分别在两个重开的 WebView2 窗口中打开大纲，搜索并按 Enter 往返定位第 1997、30、1859、58、1934 号文本节点。每次从输入事件开始计时，用 DOM 变动监听记录列表只剩精确匹配、画布出现选中标记、节点边界完全进入窗口三个时刻。第一次实验在节点刚选中时立即检查可见性，发现视角还在移动，遂改为分开验证三个条件。每个窗口初次只挂载 19 行。
+
+```text
+nodes=2000 rows=19 open_ms=78 filter_ms=131,6,11,5,5 locate_total_ms=192,74,76,83,74 visible_ms=329,247,241,248,301
+nodes=2000 rows=19 open_ms=71 filter_ms=27,11,7,4,5 locate_total_ms=91,88,74,84,76 visible_ms=257,197,227,255,222
+```
+
+10 次定位的累计耗时中位数依次为 6.5、79.5、247.5 毫秒。[画布平移](../web/src/pages/canvas/use-canvas-viewport-transition.ts) 设定了 220 毫秒的过渡，移动过程中节点可能提前进入窗口。结果仅代表本机合成场景的窗口几何和选中状态，不包含真人输入或显示器呈现时间，不能代替视频工程帧率测试。
+
+### 同一提交的其他矩阵证据
+
+另在 Windows 运行以下两组检查。前端在 web 目录用 `bun test` 指定文件。Go 在 backend 目录用 `go test -count=1 -v` 指定包和用例。目录中的存量行为与新功能分别记录，这些用例没有使用线上账户。
+
+- QTV-IMAGE-003、AUDIO-001、AUDIO-002、ASSET-002。前端 9 个文件共 42 项通过，Go 生成模块 11 项通过。覆盖蒙版预检和原始字节、音色时长、语音及音乐请求差异、流式中断、角色和分镜引用。没有验证真实重绘图、歌词成品和音轨时长。
+- QTV-ASSET-002、WORKFLOW-001、WORKFLOW-003、PLUGIN-003。前端 7 个文件共 78 项通过，Go 业务层和工作流适配器各 13 项通过。覆盖角色候选去重、媒体节点和连线、阶段限制、输出登记、模拟服务恢复和取消、导演台模板、运镜、场景锁及插件未获授权时的拒绝行为。尚未验证跨集同步、成功配方封装、循环输入拒绝、整组关窗恢复或真实第三方渠道。
+
+<details>
+<summary>专项复测命令</summary>
+
+```sh
+# web
+bun test test/audio-speech-events.test.ts test/audio-generation.test.ts test/project-character-voice-formats.test.ts test/character-voice-duration.test.ts test/canvas-character-reference.test.ts test/canvas-storyboard-references.test.ts test/workflow-shot-references.test.ts test/canvas-inline-mask-edit.test.ts test/model-capabilities.test.ts
+bun test test/canvas-workflow-builder.test.ts test/director-templates.test.ts test/director-template-mode-wiring.test.ts test/workflow-shot-generation.test.ts test/workflow-shot-delete.test.ts test/director-scene-lock.test.ts test/director-camera-paths.test.ts
+# backend
+go test -count=1 -v ./internal/generation -run '^Test(ImageMask|MaskPolicy|SpeechAudioEvents|RunMusic|MusicSSEEndpoint|MusicPlugin|MusicChannelName|MusicSignedResult|MP3Multipart)'
+go test -count=1 -v ./internal/app -run '^Test(RegisterTaskOutputFromTaskPersistsMediaAssetAndArtifactIdempotently|ShortDramaWorkflowV2UsesProductionOrder|CreateProjectCharacterCandidates|WorkflowCompletionRequiresStageGate|CreateShotRevisionInvalidatesExistingArtifacts|ReplaceProjectUnitShotsCreatesGeneratedAssetReferencesAtomically|UnlinkShotAssetDeletesReferenceAndInvalidatesProduction|DeleteProjectShotCleansRelationsAndCompactsPositions|UpdateChapterSourceInvalidatesAllUnitArtifacts|RegisterTaskOutputAcceptsLinkedCanvasAndCreatesShotArtifact|ChapterStoryboard)'
+go test -count=1 -v ./internal/provider/workflow -run '^Test(PluginAuthorizationBlocksRun|ConnectedInputsAreNotOverridden|FieldUnmarshal|RunRunningHubEnforcesPluginGate|NilPluginsFailsBeforePaidCreate|RunningHubRenewal|RunningHubCancellation|RunningHubWrongTaskID|AcceptedReceiptFailurePreservesOriginalAndResumeDoesNotCreate|LocalWorkspaceRejectsMediaUpload)'
+```
+</details>
 
 ## 2026-12-13 · Windows v0.3.5 正式发布与验收
 
