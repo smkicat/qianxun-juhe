@@ -6,6 +6,45 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.5 正式发布与验收
+
+[GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.5) 和源码归档对应 `437f4f52045e7cc5fe9758fd265a9de2b5430590`。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49027227266)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49027227141)、[Windows 新装与验证](https://github.com/smkicat/qianxun-juhe/actions/runs/49027245790)、[预览包核对](https://github.com/smkicat/qianxun-juhe/actions/runs/49029163367) 和 [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49029380088) 已通过。见[发布与校验回执](../release/published-v0.3.5.json)。
+
+Windows Server 2022 使用随包媒体组件运行真实剪辑、裁切、截帧、分离音视频与中途取消测试。原生 WebView2 窗口验证首次点击项目、浅深色、CPU 深度组件检测、MCP、拆镜、剪辑、裁切、PNG 解码、原件导出和重开画布截取尾帧。NSIS 空目录静默安装后验证 86 个协议包和 CLI 握手。安装器未签名。本机下载核验 SHA256、解包检查原图标、媒体组件、许可、86 个插件的 CRC 与清单及 18 个助手文件，未运行下载的安装器，未替换用户仍在运行的 v0.3.1。未使用真实账号或付费服务。
+
+下载中心目录 `catalog.json` SHA256 为 `4353a0f0241c91a4561a3e423a47ad0347561ef1593a04a3ec31f8a17add4f6c`。主下载、GitHub 备用地址均指向 v0.3.5。安装包与源码的 HTTPS 全量哈希和范围请求 206 均通过。替换镜像中 v0.3.4 的两个文件（238,699,029 字节），保留 v0.3.5 两个文件（238,731,374 字节）与 v0.2.4 七个文件（1,017,406,739 字节），共两个版本。含独立组件的站点文件共 2,693,391,541 字节。旧版三份更新清单、GitHub latest 和 Mac 预览保持 v0.2.4。网站的通用手动升级说明仍属旧版，MyGo 请遵循版本说明，另选空目录，不迁移旧数据。
+
+### 本机原生交互补测
+
+下述两项使用临时 Go 覆盖层扩展 `backend/cmd/desktoplab` 测试夹具，仅在本机运行。每次在隔离的新工作区建立四个工程，再通过实际画布控件操作，随后关闭窗口并启动独立进程，复读已保存的工程。测试用临时数据和构建产物已随临时目录清理。
+
+- QTV-MEDIA-002 使用 6 秒、1280×720、24 fps 的 testsrc2 视频与正弦音轨。选中视频截取 5999 毫秒尾帧，执行音视频分离、确认画面裁切，将剪辑起点拖到约 1.5 秒后确认。重开时验证两个原始节点和五个新增节点，五份输出均有素材 ID、各自的资源 ID 和来源关联，全部能读取前 64 字节（206）。日志 `PASS reopen verify_native_edits=5 readback=ok`。
+- QTV-MEDIA-003 在同样的合成视频上从第 3 秒开始反色形成硬切，通过「视频处理 → 自动拆镜」输入「AI 生成」角标，生成两行各 3 秒的分镜表、两段独立视频和两张代表帧。实测 Ctrl+Z 后工程从 7 个节点恢复为 2 个，Ctrl+Shift+Z 恢复到 7 个。再次重开，核验行与节点 ID、来源、素材引用及四份输出分段读取。日志 `PASS reopen verify_shots=2 history=ok readback=ok`。
+- 已覆盖 Windows 本地固定素材，尚未覆盖 Mac 和所有编解码、真实长片情况。矩阵继续保留局部状态。执行 `python scripts/check-feature-matrix.py` 核对 20 个模块、80 个 ID，51 项局部、5 项历史、15 项待核实、9 项缺口。
+
+### 双宿主同机对照
+
+使用已核验安装包的前端和本机 SSD 运行 `python scripts/measure-desktop-navigation.py --ui <已校验的 UI 目录> --runs 3 --reopen`。列依次为到达首页、后端、文档可交互、导航至首页、首次点击项目、三次后续点击，单位毫秒。阶段可重叠，菜单计时截止到项目库挂载，未统计最终绘制时间。
+
+```text
+wails fresh 1 2302 766 197 1971 34 18 10 9
+wails reopen 1 1414 333 81 1081 33 16 10 11
+mygo fresh 1 1711 784 569 1362 31 12 13 11
+mygo reopen 1 1323 445 214 978 29 15 9 9
+mygo fresh 2 1622 738 487 1277 31 11 10 10
+mygo reopen 2 1314 387 154 971 27 14 11 11
+wails fresh 2 1578 711 208 1267 34 17 11 10
+wails reopen 2 1397 360 99 1074 34 14 15 11
+wails fresh 3 1633 711 157 1299 30 18 11 11
+wails reopen 3 1366 344 104 1042 37 12 10 10
+mygo fresh 3 1592 739 393 1136 29 14 12 9
+mygo reopen 3 1331 471 220 974 30 12 12 9
+wails fresh median_ms 1633 711 197 1299 34 11
+wails reopen median_ms 1397 344 99 1074 34 11
+mygo fresh median_ms 1622 739 487 1277 31 11
+mygo reopen median_ms 1323 445 214 974 29 11
+```
+
 ## 2026-12-13 · QTV-MEDIA-002 画布原生视频处理
 
 本轮实现 MyGo 已入库视频的剪辑、画面裁切、PNG 截帧和音视频分离，复用上一版的原片校验和资源域。界面仅传资源 ID 与编辑参数。后台限定容器和本地协议，先生成并校验所有输出，再保存独立资源，新增结果节点前复核原片、当前工程和用户范围。处理阶段可取消。未入库素材保留浏览器路径。
