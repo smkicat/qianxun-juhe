@@ -2,7 +2,9 @@ package bootstrap
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 
 	localasset "infinite-canvas/backend/internal/asset"
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/referencestorage"
 )
 
 const maxSaveFileNameBytes = 180
@@ -48,6 +51,40 @@ func (r *Runtime) CopyOwnedResourceTo(resourceID, destPath string) error {
 	}
 	defer src.Close()
 	return writeOwnedFileAtomically(dest, src, src)
+}
+
+func (r *Runtime) UploadReferenceMedia(ctx context.Context, ids []string) (map[string]string, error) {
+	if r == nil || r.service == nil || r.closed.Load() {
+		return nil, errors.New("本地后端尚未就绪")
+	}
+	if len(ids) == 0 || len(ids) > 20 {
+		return nil, errors.New("参考素材数量无效")
+	}
+	for i, id := range ids {
+		if clean, err := sanitizeOwnedResourceID(id); err != nil || clean != id {
+			return nil, fmt.Errorf("参考素材 %d 标识无效", i+1)
+		}
+	}
+	owner, err := r.service.LocalWorkspaceOwner()
+	if err != nil {
+		return nil, err
+	}
+	config, err := referencestorage.Load(r.cfg.DataDir)
+	if err != nil {
+		return nil, errors.New("参考素材对象存储配置无法读取")
+	}
+	links := make(map[string]string, len(ids))
+	for i, id := range ids {
+		if _, ok := links[id]; ok {
+			continue
+		}
+		link, err := r.service.UploadOwnedReference(ctx, owner.ID, id, config)
+		if err != nil {
+			return nil, fmt.Errorf("参考素材 %d 上传失败：%w", i+1, err)
+		}
+		links[id] = link
+	}
+	return links, nil
 }
 
 func WriteOwnedArtifact(dest string, data []byte) error {

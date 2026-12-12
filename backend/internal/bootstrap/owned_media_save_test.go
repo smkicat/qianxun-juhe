@@ -1,14 +1,24 @@
 package bootstrap
 
 import (
+	"bytes"
 	"errors"
+	"image"
+	"image/png"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"unicode/utf8"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/referencestorage"
 )
 
 type failAfterReader struct {
@@ -41,6 +51,54 @@ func TestSanitizeOwnedResourceIDRejectsTraversalAndURLs(t *testing.T) {
 	if got != "abcdef0123456789" {
 		t.Fatalf("id = %q", got)
 	}
+}
+
+func TestUploadReferenceMediaUsesOnlyReadyOwnedFiles(t *testing.T) {
+	t.Setenv("CANVAS_ALLOW_PRIVATE_UPSTREAMS", "true")
+	h := newDesktopHarness(t)
+	owner, err := h.rt.service.LocalWorkspaceOwner()
+	require.NoError(t, err)
+	var picture bytes.Buffer
+	require.NoError(t, png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 32, 32))))
+	media, err := h.rt.service.UploadLocalResourceFile(owner.ID, "ref.png", int64(picture.Len()), "image", 32, 32, 0, bytes.NewReader(picture.Bytes()))
+	require.NoError(t, err)
+	var puts, reads atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPut:
+			puts.Add(1)
+			assert.NotEmpty(t, r.Header.Get("Authorization"))
+			data, readErr := io.ReadAll(r.Body)
+			assert.NoError(t, readErr)
+			assert.Equal(t, picture.Bytes(), data)
+		case http.MethodGet:
+			reads.Add(1)
+			assert.Empty(t, r.Header.Get("Authorization"))
+			_, _ = w.Write(picture.Bytes())
+		default:
+			http.Error(w, "unexpected method", http.StatusMethodNotAllowed)
+		}
+	}))
+	defer server.Close()
+	cfg := referencestorage.Config{Enabled: true, Endpoint: server.URL, PublicBaseURL: server.URL, Bucket: "bucket", Region: "auto", AccessKeyID: "fixture", SecretAccessKey: "only-for-this-test"}
+	_, err = referencestorage.Save(h.dataDir, cfg)
+	require.NoError(t, err)
+	for _, ids := range [][]string{nil, make([]string, 21), {media.ID, "../other"}, {"unknown"}} {
+		_, err = h.rt.UploadReferenceMedia(t.Context(), ids)
+		require.Error(t, err)
+	}
+	assert.Zero(t, puts.Load())
+	links, err := h.rt.UploadReferenceMedia(t.Context(), []string{media.ID, media.ID})
+	require.NoError(t, err)
+	assert.Len(t, links, 1)
+	assert.True(t, strings.HasPrefix(links[media.ID], server.URL+"/beeftv/references/"))
+	link, err := h.rt.service.UploadOwnedReference(t.Context(), owner.ID, media.ID, cfg)
+	require.NoError(t, err)
+	assert.Equal(t, links[media.ID], link)
+	_, err = h.rt.service.UploadOwnedReference(t.Context(), "another-owner", media.ID, cfg)
+	require.Error(t, err)
+	assert.EqualValues(t, 1, puts.Load())
+	assert.EqualValues(t, 2, reads.Load())
 }
 
 func TestSanitizeSaveFileNameStripsPathsAndIllegalCharacters(t *testing.T) {

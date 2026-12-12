@@ -7,9 +7,68 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"infinite-canvas/backend/internal/generation"
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/outbound"
 )
+
+func TestSeedanceReferenceReusePreservesSlotsAndNeverResubmitsGeneration(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		wantPuts int
+	}{{"duplicate image", 1}, {"storage rate limit", 2}} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newBeefAPISeedanceUploadHarness(t)
+			h.putHook = func(w http.ResponseWriter, r *http.Request) {
+				assert.Empty(t, r.Header.Get("Authorization"))
+				if tc.wantPuts == 2 && h.puts == 1 {
+					w.WriteHeader(http.StatusTooManyRequests)
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+			}
+			content := dataURL("image/png", []byte("same-frame"))
+			input := h.testInput(providerMedia{ID: "start", DataURL: content}, providerMedia{}, providerMedia{})
+			input.ReferenceImages = append(input.ReferenceImages, providerMedia{ID: "end", DataURL: content})
+			require.NoError(t, prepareBeefAPISeedanceReferences(h.ctx(), input.Config, &input, nil))
+			require.Len(t, input.ReferenceImages, 2)
+			assert.Equal(t, "start", input.ReferenceImages[0].ID)
+			assert.Equal(t, "end", input.ReferenceImages[1].ID)
+			require.NotEmpty(t, input.ReferenceImages[0].URL)
+			assert.Equal(t, input.ReferenceImages[0].URL, input.ReferenceImages[1].URL)
+			assert.Empty(t, input.ReferenceImages[1].DataURL)
+			assert.Equal(t, 1, h.creates)
+			assert.Equal(t, 1, h.completes)
+			assert.Equal(t, tc.wantPuts, h.puts)
+			assert.Zero(t, h.generates)
+		})
+	}
+}
+
+func TestSeedanceUploadLongThrottleStopsBeforeModelRequest(t *testing.T) {
+	h := newBeefAPISeedanceUploadHarness(t)
+	h.putHook = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", "120")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}
+	input := h.testInput(providerMedia{DataURL: dataURL("image/png", []byte("first-image"))}, providerMedia{}, providerMedia{})
+	err := prepareBeefAPISeedanceReferences(h.ctx(), input.Config, &input, nil)
+	require.Error(t, err)
+	assert.Equal(t, 1, h.puts)
+	assert.Zero(t, h.completes)
+	assert.Zero(t, h.generates)
+	local := generation.RequestPreparationError{Cause: generation.ReferenceStoragePreparationError{Cause: outbound.ErrReferenceThrottled}}
+	for _, cause := range []error{err, local} {
+		failure := generation.ClassifyError(cause)
+		assert.Equal(t, "reference_upload_throttled", failure.ProviderCode)
+		assert.Equal(t, http.StatusTooManyRequests, failure.HTTPStatus)
+		assert.Contains(t, failure.UserMessage(), "参考素材上传受到限流，本次尚未开始生成")
+		assert.True(t, failure.BlocksAutomaticRetry())
+		assert.False(t, failure.BlocksManualRetry())
+	}
+}
 
 func TestSeedanceUploadRecoveryBeforeSingleGeneration(t *testing.T) {
 	for _, tc := range []struct {

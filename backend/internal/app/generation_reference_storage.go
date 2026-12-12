@@ -4,8 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
-	"path/filepath"
+	"strings"
 
 	"infinite-canvas/backend/internal/referencestorage"
 )
@@ -31,28 +30,26 @@ func (p appReferenceStoragePort) Upload(ctx context.Context, userID, resourceID 
 	if err != nil {
 		return "", errors.New("参考素材对象存储配置无法读取")
 	}
-	// OpenResource enforces ownership; callers cannot pass filesystem paths.
-	_, body, err := p.service.OpenResource(userID, resourceID)
-	if err != nil {
-		return "", errors.New("参考素材无法读取，请检查素材是否仍在当前工作区")
-	}
-	defer body.Close()
-	temp := filepath.Join(p.service.dataDir, "cache", "tmp")
-	if err := os.MkdirAll(temp, 0700); err != nil {
-		return "", errors.New("无法准备参考素材，请检查本地磁盘")
-	}
-	file, err := os.CreateTemp(temp, "reference-generation-*")
-	if err != nil {
-		return "", errors.New("无法准备参考素材，请检查本地磁盘")
-	}
-	defer os.Remove(file.Name())
-	_, copyErr := io.Copy(file, body)
-	closeErr := file.Close()
-	if copyErr != nil || closeErr != nil {
-		return "", errors.New("无法保存临时参考素材，请检查本地磁盘")
+	return p.service.UploadOwnedReference(ctx, userID, resourceID, config)
+}
+
+// UploadOwnedReference is shared by the local desktop bridge and task preparation.
+// Recheck ownership and the actual file even on a potential cache hit.
+func (s *Service) UploadOwnedReference(ctx context.Context, userID, resourceID string, config referencestorage.Config) (string, error) {
+	if s == nil || !s.IsLocalMode() || strings.TrimSpace(userID) == "" || strings.TrimSpace(resourceID) == "" || !config.Enabled {
+		return "", errors.New("当前工作区未启用本地素材上传或素材标识无效")
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	return referencestorage.Upload(ctx, config, file.Name())
+	stream, err := s.OpenResourceRange(userID, resourceID, "")
+	if err != nil {
+		return "", errors.New("参考素材无法读取，请检查素材是否仍在当前工作区")
+	}
+	defer stream.Body.Close()
+	file, ok := stream.Body.(io.ReaderAt)
+	if !ok {
+		return "", errors.New("参考素材不支持本地分段读取")
+	}
+	return s.referenceUploads.Upload(ctx, userID, config, file, stream.ContentLength)
 }

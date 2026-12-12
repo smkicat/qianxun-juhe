@@ -94,7 +94,7 @@ func preview() error {
 }
 
 type workspace struct {
-	referenceMu sync.Mutex
+	referenceMu sync.RWMutex
 	rt          *bootstrap.Runtime
 	dir         string
 	saveDialog  func(mygo.SaveDialogOptions) (string, error)
@@ -177,47 +177,13 @@ func (a *workspace) TestReferenceStorage(ctx context.Context) error {
 }
 
 func (a *workspace) UploadReferenceMedia(ctx context.Context, ids []string) (map[string]string, error) {
-	if len(ids) == 0 || len(ids) > 20 {
-		return nil, errors.New("参考素材数量无效")
-	}
-	if !a.referenceMu.TryLock() {
+	if !a.referenceMu.TryRLock() {
 		return nil, errors.New("参考存储正忙，请稍后上传")
 	}
-	defer a.referenceMu.Unlock()
-	config, err := referencestorage.Load(a.dir)
-	if err != nil {
-		return nil, err
-	}
-	temp := filepath.Join(a.dir, "cache", "tmp")
-	if err := os.MkdirAll(temp, 0700); err != nil {
-		return nil, err
-	}
-	staging, err := os.MkdirTemp(temp, "reference-upload-*")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(staging)
+	defer a.referenceMu.RUnlock()
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	links := make(map[string]string, len(ids))
-	for index, id := range ids {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if _, ok := links[id]; ok {
-			continue
-		}
-		path := filepath.Join(staging, fmt.Sprint(index))
-		if err := a.rt.CopyOwnedResourceTo(id, path); err != nil {
-			return nil, fmt.Errorf("参考素材 %d 读取失败：%w", index+1, err)
-		}
-		link, err := referencestorage.Upload(ctx, config, path)
-		if err != nil {
-			return nil, fmt.Errorf("参考素材 %d 上传失败：%w", index+1, err)
-		}
-		links[id] = link
-	}
-	return links, nil
+	return a.rt.UploadReferenceMedia(ctx, ids)
 }
 
 func (a *workspace) SetDarkTheme(dark bool) {

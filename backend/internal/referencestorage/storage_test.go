@@ -8,7 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestConfigEncryptedAndSecretRetained(t *testing.T) {
@@ -106,6 +112,180 @@ func TestConfigRefusesPrivateURLs(t *testing.T) {
 		if err := config.Validate(); err == nil {
 			t.Fatalf("accepted unsafe storage URL %s", address)
 		}
+	}
+}
+
+func TestReferenceRateLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "reference")
+	content := bytes.Repeat([]byte("media"), 300)
+	require.NoError(t, os.WriteFile(path, content, 0600))
+	cfg := Config{Enabled: true, Endpoint: "https://s3.example.com", Bucket: "fixture", Region: "auto", AccessKeyID: "key", SecretAccessKey: "secret", PublicBaseURL: "https://cdn.example.com"}
+	synctest.Test(t, func(t *testing.T) {
+		var calls []string
+		start := time.Now()
+		client := &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+			calls = append(calls, r.Method)
+			header := make(http.Header)
+			status := http.StatusOK
+			if r.Method == http.MethodPut {
+				data, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				require.Equal(t, content, data)
+				require.Equal(t, int64(len(content)), r.ContentLength)
+				require.NotEmpty(t, r.Header.Get("Authorization"))
+			} else {
+				require.Empty(t, r.Header.Get("Authorization"))
+			}
+			switch len(calls) {
+			case 1:
+				status = http.StatusTooManyRequests
+				header.Set("Retry-After", "4")
+			case 3:
+				status = http.StatusTooManyRequests
+				header.Set("Retry-After", time.Now().Add(3*time.Second).UTC().Format(http.TimeFormat))
+			}
+			return &http.Response{StatusCode: status, Header: header, Body: io.NopCloser(bytes.NewReader(content))}, nil
+		})}
+		link, err := upload(t.Context(), cfg, path, client)
+		require.NoError(t, err)
+		assert.True(t, strings.HasPrefix(link, cfg.PublicBaseURL+"/"))
+		assert.Equal(t, []string{"PUT", "PUT", "GET", "GET"}, calls)
+		assert.Equal(t, 7*time.Second, time.Since(start))
+	})
+}
+
+func TestReferenceUploadCoalescesOnlyVerifiedContent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		content := []byte("owned-content")
+		cfg := Config{Enabled: true, Endpoint: "https://s3.example.com", Bucket: "media", PublicBaseURL: "https://cdn.example.com", AccessKeyID: "fixture", SecretAccessKey: "test-only", Region: "auto"}
+		var uploader Uploader
+		var puts, gets atomic.Int32
+		release := make(chan struct{})
+		missing := false
+		client := &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+			status := http.StatusOK
+			if r.Method == http.MethodPut {
+				puts.Add(1)
+				<-release
+			} else {
+				gets.Add(1)
+				if missing {
+					status = http.StatusNotFound
+					missing = false
+				}
+			}
+			return &http.Response{StatusCode: status, Body: io.NopCloser(bytes.NewReader(content))}, nil
+		})}
+		send := func(ctx context.Context, owner string) (string, error) {
+			return uploader.upload(ctx, owner, cfg, bytes.NewReader(content), int64(len(content)), client)
+		}
+		results := make(chan string, 2)
+		for range 2 {
+			go func() {
+				link, err := send(t.Context(), "alice")
+				assert.NoError(t, err)
+				results <- link
+			}()
+		}
+		synctest.Wait()
+		assert.EqualValues(t, 1, puts.Load())
+		ctx, cancel := context.WithCancel(t.Context())
+		stopped := make(chan error, 1)
+		go func() { _, err := send(ctx, "alice"); stopped <- err }()
+		synctest.Wait()
+		cancel()
+		require.ErrorIs(t, <-stopped, context.Canceled)
+		close(release)
+		first := <-results
+		require.NotEmpty(t, first)
+		assert.Equal(t, first, <-results)
+		assert.EqualValues(t, 1, gets.Load())
+
+		link, err := send(t.Context(), "alice")
+		require.NoError(t, err)
+		assert.Equal(t, first, link)
+		assert.EqualValues(t, 1, puts.Load())
+		assert.EqualValues(t, 2, gets.Load(), "cached object must still be publicly readable")
+		missing = true
+		_, err = send(t.Context(), "alice")
+		require.NoError(t, err)
+		assert.EqualValues(t, 2, puts.Load(), "missing object must be repaired")
+		_, err = send(t.Context(), "bob")
+		require.NoError(t, err)
+		cfg.SecretAccessKey = "rotated"
+		_, err = send(t.Context(), "bob")
+		require.NoError(t, err)
+		assert.EqualValues(t, 4, puts.Load(), "owners and credentials must be isolated")
+		time.Sleep(6 * time.Minute) // Virtual time in synctest.
+		_, err = send(t.Context(), "bob")
+		require.NoError(t, err)
+		assert.EqualValues(t, 5, puts.Load())
+		content = []byte("different-content")
+		changed, err := send(t.Context(), "bob")
+		require.NoError(t, err)
+		assert.NotEqual(t, first, changed)
+		assert.EqualValues(t, 6, puts.Load())
+	})
+}
+
+func TestCanceledThrottleLetsWaitingOwnerFinish(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := Config{Endpoint: "https://s3.example.com", Bucket: "media", PublicBaseURL: "https://cdn.example.com", Region: "auto"}
+		var uploader Uploader
+		var puts atomic.Int32
+		client := &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+			if r.Method == http.MethodPut && puts.Add(1) == 1 {
+				return &http.Response{StatusCode: 429, Header: http.Header{"Retry-After": {"20"}}, Body: http.NoBody}, nil
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("media"))}, nil
+		})}
+		first, cancel := context.WithCancel(t.Context())
+		leader, waiter := make(chan error, 1), make(chan error, 1)
+		send := func(ctx context.Context, result chan<- error) {
+			_, err := uploader.upload(ctx, "owner", cfg, strings.NewReader("media"), 5, client)
+			result <- err
+		}
+		go send(first, leader)
+		synctest.Wait()
+		go send(t.Context(), waiter)
+		synctest.Wait()
+		cancel()
+		require.ErrorIs(t, <-leader, context.Canceled)
+		require.NoError(t, <-waiter)
+		assert.EqualValues(t, 2, puts.Load())
+	})
+}
+
+func TestReferenceThrottlingDoesNotRetryOtherFailuresOrCacheErrors(t *testing.T) {
+	cfg := Config{Endpoint: "https://s3.example.com", Bucket: "media", PublicBaseURL: "https://cdn.example.com", Region: "auto"}
+	for _, tc := range []struct {
+		name   string
+		status int
+		retry  string
+		count  int
+	}{
+		{"bounded", 429, "", 3},
+		{"long server delay", 429, "3600", 1},
+		{"forbidden", 403, "", 1},
+		{"network gateway", 502, "", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var uploader Uploader
+				calls := 0
+				client := &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+					calls++
+					assert.Equal(t, http.MethodPut, r.Method)
+					return &http.Response{StatusCode: tc.status, Header: http.Header{"Retry-After": {tc.retry}}, Body: http.NoBody}, nil
+				})}
+				for range 2 {
+					link, err := uploader.upload(t.Context(), "owner", cfg, strings.NewReader("media"), 5, client)
+					require.Error(t, err)
+					assert.Empty(t, link)
+				}
+				assert.Equal(t, 2*tc.count, calls)
+			})
+		})
 	}
 }
 

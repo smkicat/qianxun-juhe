@@ -50,6 +50,7 @@ func referenceUploadStage(ctx context.Context, stage string) context.Context {
 type ReferenceUploadError struct {
 	Meta       ReferenceUploadMeta
 	HTTPStatus int
+	retryAfter string
 	Code       string
 	RequestID  string
 	Detail     string
@@ -97,7 +98,8 @@ func inlineAfterReferencePutFailure(ctx context.Context, input *Input, read Beef
 	var upload *ReferenceUploadError
 	if ctx.Err() != nil || !errors.As(err, &upload) || upload.Meta.Stage != "put" ||
 		errors.Is(err, errBeefAPISeedanceUploadRedirect) ||
-		(upload.Code != "upload_transport_error" && upload.HTTPStatus != 403 && upload.HTTPStatus != 408 && upload.HTTPStatus != 429 && upload.HTTPStatus < 500) {
+		upload.HTTPStatus == 429 ||
+		(upload.Code != "upload_transport_error" && upload.HTTPStatus != 403 && upload.HTTPStatus != 408 && upload.HTTPStatus < 500) {
 		return err
 	}
 	// No model request exists yet. Reuse the gateway's existing bounded inline

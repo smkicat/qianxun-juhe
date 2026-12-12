@@ -13,6 +13,7 @@ import type { GenerationTask } from "../src/services/api/task-center";
 const preparationMessages = [
     ["image_reference_upload_failed", "参考图片上传失败，本次尚未开始生成。请稍后重试。"],
     ["reference_media_upload_failed", "参考素材上传失败，本次尚未开始生成。请检查对象存储配置和公开读取权限后重试。"],
+    ["reference_upload_throttled", "参考素材上传受到限流，本次尚未开始生成。请稍后手动重试。"],
 ] as const;
 
 function task(error: string, stage = "准备参考素材"): GenerationTask {

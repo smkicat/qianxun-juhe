@@ -198,6 +198,7 @@ const PROVIDER_CODE_CATEGORIES: Record<string, GenerationErrorCategory> = {
     image_reference_upload_failed: "provider_unavailable",
     reference_media_upload_failed: "provider_unavailable",
     reference_preupload_failed: "provider_unavailable",
+    reference_upload_throttled: "provider_unavailable",
     upstream_rejected: "unknown",
     upstream_error: "unknown",
     invalid_api_key: "auth",
@@ -1138,6 +1139,7 @@ const REFERENCE_PREPARATION_COPY: Record<string, CategoryCopy> = {
     image_reference_upload_failed: { reason: "参考图片上传失败，本次尚未开始生成", action: "请稍后重试" },
     reference_media_upload_failed: { reason: "参考素材上传失败，本次尚未开始生成", action: "请检查对象存储配置和公开读取权限后重试" },
     reference_preupload_failed: { reason: "参考素材上传失败，本次尚未开始生成", action: "请检查网络或稍后重试" },
+    reference_upload_throttled: { reason: "参考素材上传受到限流，本次尚未开始生成", action: "请稍后手动重试" },
 };
 
 function persistedReferencePreparation(raw: string): Classified | undefined {

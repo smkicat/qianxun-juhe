@@ -26,6 +26,7 @@ import (
 	"infinite-canvas/backend/internal/plugins"
 	localproject "infinite-canvas/backend/internal/project"
 	"infinite-canvas/backend/internal/prompts"
+	"infinite-canvas/backend/internal/referencestorage"
 	"infinite-canvas/backend/internal/repository"
 	"infinite-canvas/backend/internal/skills"
 	localtask "infinite-canvas/backend/internal/task"
@@ -39,6 +40,7 @@ type Service struct {
 	mode                     serviceMode
 	cancelMu                 sync.Mutex
 	storageMu                sync.Mutex
+	referenceUploads         referencestorage.Uploader
 	workerRuntimeMu          sync.Mutex
 	characterTaskMu          sync.Mutex
 	activeCancels            map[string]context.CancelFunc

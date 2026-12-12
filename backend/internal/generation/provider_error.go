@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"infinite-canvas/backend/internal/outbound"
 )
 
 // FailureCategory 是生成失败的稳定机器可读类目。HTTP 状态只作兜底，不能单独当原因。
@@ -282,6 +284,7 @@ var providerCodeCategories = map[string]FailureCategory{
 	"image_reference_upload_failed":        CategoryProviderUnavailable,
 	"reference_media_upload_failed":        CategoryProviderUnavailable,
 	"reference_preupload_failed":           CategoryProviderUnavailable,
+	"reference_upload_throttled":           CategoryProviderUnavailable,
 	"upstream_rejected":                    CategoryUnknown,
 	"upstream_error":                       CategoryUnknown,
 }
@@ -459,8 +462,12 @@ func ClassifyError(err error) Failure {
 			failure.RequestID = firstNonEmpty(referenceUpload.RequestID, failure.RequestID)
 			return failure
 		}
-		copy := referencePreparationCopies["reference_preupload_failed"]
-		failure := normalizeFailure(Failure{Category: CategoryProviderUnavailable, ProviderCode: "reference_preupload_failed",
+		code := "reference_preupload_failed"
+		if referenceUpload.HTTPStatus == http.StatusTooManyRequests {
+			code = "reference_upload_throttled"
+		}
+		copy := referencePreparationCopies[code]
+		failure := normalizeFailure(Failure{Category: CategoryProviderUnavailable, ProviderCode: code,
 			Reason: copy.reason, Action: copy.action, HTTPStatus: referenceUpload.HTTPStatus, RequestID: referenceUpload.RequestID})
 		failure.Retryable = false
 		return failure
@@ -473,7 +480,12 @@ func ClassifyError(err error) Failure {
 	if errors.As(err, &preparation) {
 		var storage ReferenceStoragePreparationError
 		if errors.As(preparation.Cause, &storage) {
-			failure := normalizeFailure(Failure{Category: CategoryProviderUnavailable, ProviderCode: "reference_media_upload_failed", Reason: "参考素材上传失败，本次尚未开始生成", Action: "请检查对象存储配置和公开读取权限后重试"})
+			code, status := "reference_media_upload_failed", 0
+			if errors.Is(storage, outbound.ErrReferenceThrottled) {
+				code, status = "reference_upload_throttled", http.StatusTooManyRequests
+			}
+			copy := referencePreparationCopies[code]
+			failure := normalizeFailure(Failure{Category: CategoryProviderUnavailable, ProviderCode: code, HTTPStatus: status, Reason: copy.reason, Action: copy.action})
 			failure.Retryable = false
 			return failure
 		}

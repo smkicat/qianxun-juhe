@@ -6,6 +6,12 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · 参考素材原件读取与重复上传
+
+QTV-CANVAS-002、QTV-LOCAL-001。桌面桥只接收资源 ID。MyGo、Wails 与任务准备通过 Go 读取已验证归属的本地原件，不再完整复制文件到临时目录。自选对象存储按工作区、用户、目标、凭据摘要和内容合并并发上传。最近 5 分钟最多保留 128 条成功记录，复用时重新匿名读回验证，404 时重新上传。Seedance 只在单次请求内复用核对过的回执，每个位置仍执行尺寸、格式和限制检查。429 仅对文件 PUT 和存储检查 GET 最多重试两次，遵守 Retry-After，超过 30 秒停止并提示手动重试。不重发模型请求。
+
+原有测试先复现相同素材上传两次和 HTTP 429 被误报为配置错误。以本机模拟存储测试上传、读取、内容变化、缓存失效、异主拒绝、授权变化、并发等待、取消接替和限流。运行 `go test -race ./internal/referencestorage`，以及 outbound、generation 全包与 bootstrap、app、cmd/desktop 定向测试。Go vet 和桌面独立模块检查通过。网页端 `bun test test/reference-preparation-retry.test.tsx test/generation-error.test.ts test/reference-media-upload.test.ts test/beefapi-omni-reference.test.ts` 通过 93 项，类型检查、lint 通过。另修复 Windows 助手回合测试未关闭本地测试数据库导致的临时目录占用。未连接真实对象存储或付费模型，未改用户数据。此批晚于 v0.3.1，发布状态单独记录。
+
 ## 2026-12-13 · Windows v0.3.1 首页首击与性能
 
 源码 `a9050aa45d6a9d4b3ea38e56a703613cfbd3e488`。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49004780669)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49004780671)、[Windows 构建](https://github.com/smkicat/qianxun-juhe/actions/runs/49004786809)、[预览校验](https://github.com/smkicat/qianxun-juhe/actions/runs/49006051247) 和 [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49006621563) 通过。[原包回执](../release/published-v0.3.1.json)。

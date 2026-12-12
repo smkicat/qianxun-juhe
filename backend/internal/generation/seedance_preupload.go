@@ -90,6 +90,9 @@ func PrepareBeefAPISeedanceReferences(ctx context.Context, config Config, input 
 		read = ReadBeefAPISeedanceInlineMedia
 	}
 	started := false
+	// Completed URLs may be signed. Reuse them only inside this submission,
+	// after validating each slot and the original completion receipt.
+	verified := make(map[BeefAPISeedanceUploadRequest]BeefAPISeedanceUploadComplete)
 	for _, group := range BeefAPISeedanceMediaGroups(input) {
 		for index := range group.items {
 			if err := ctx.Err(); err != nil {
@@ -128,18 +131,18 @@ func PrepareBeefAPISeedanceReferences(ctx context.Context, config Config, input 
 			}
 			digest := sha256.Sum256(data)
 			hexDigest := hex.EncodeToString(digest[:])
+			request := BeefAPISeedanceUploadRequest{Kind: group.kind, Bytes: int64(len(data)), SHA256: hexDigest, Mime: mime}
+			if uploaded, ok := verified[request]; ok {
+				uploaded.applyTo(media)
+				continue
+			}
 			uploadCtx := withReferenceUpload(ctx, ReferenceUploadMeta{Kind: group.kind, Index: index + 1})
 			if runtime, ok := RuntimeFromContext(ctx); ok && runtime.Stages != nil {
 				if err := runtime.Stages.SetStage(ctx, ReferenceUploadMeta{Kind: group.kind, Index: index + 1, Stage: "put"}.Label()); err != nil {
 					return err
 				}
 			}
-			session, err := CreateBeefAPISeedanceUpload(uploadCtx, config, BeefAPISeedanceUploadRequest{
-				Kind:   group.kind,
-				Bytes:  int64(len(data)),
-				SHA256: hexDigest,
-				Mime:   mime,
-			})
+			session, err := CreateBeefAPISeedanceUpload(uploadCtx, config, request)
 			if !started && BeefAPISeedancePreuploadUnavailable(err) {
 				return FallbackBeefAPISeedanceInline(ctx, input, read)
 			}
@@ -148,28 +151,30 @@ func PrepareBeefAPISeedanceReferences(ctx context.Context, config Config, input 
 			}
 			started = true
 			uploaded, err := CompleteBeefAPISeedanceUpload(uploadCtx, config, session, data)
-			size := int64(len(data))
 			data = nil
 			if err != nil {
 				return inlineAfterReferencePutFailure(uploadCtx, input, read, err)
 			}
-			if uploaded.Kind != group.kind || uploaded.Bytes != size || uploaded.SHA256 != hexDigest {
+			if uploaded.Kind != request.Kind || uploaded.Bytes != request.Bytes || uploaded.SHA256 != request.SHA256 {
 				return errBeefAPISeedanceUploadIncomplete
 			}
 			if _, ok := CanonicalBeefAPISeedanceDeclaredMime(group.kind, uploaded.Mime); !ok {
 				return errBeefAPISeedanceUploadIncomplete
 			}
-			media.URL = uploaded.URL
-			media.DataURL = ""
-			media.StorageKey = ""
-			media.MimeType = firstNonEmpty(uploaded.Mime, mime)
-			media.Bytes = size
-			if uploaded.Bytes > 0 {
-				media.Bytes = uploaded.Bytes
-			}
+			uploaded.Mime = firstNonEmpty(uploaded.Mime, mime)
+			verified[request] = uploaded
+			uploaded.applyTo(media)
 		}
 	}
 	return nil
+}
+
+func (uploaded BeefAPISeedanceUploadComplete) applyTo(media *Media) {
+	media.URL = uploaded.URL
+	media.DataURL = ""
+	media.StorageKey = ""
+	media.MimeType = uploaded.Mime
+	media.Bytes = uploaded.Bytes
 }
 
 type BeefAPISeedanceMediaGroup struct {
@@ -367,7 +372,23 @@ func BeefAPISeedancePutTimeout(ctx context.Context) time.Duration {
 	return timeout
 }
 
-func PutBeefAPISeedanceBytes(ctx context.Context, session BeefAPISeedanceUploadSession, data []byte) (resultErr error) {
+func PutBeefAPISeedanceBytes(ctx context.Context, session BeefAPISeedanceUploadSession, data []byte) error {
+	for attempt := 0; ; attempt++ {
+		err := putSeedanceObject(ctx, session, data)
+		var failure *ReferenceUploadError
+		if !errors.As(err, &failure) || failure.HTTPStatus != http.StatusTooManyRequests {
+			return err
+		}
+		if !outbound.WaitForReferenceRetry(ctx, attempt, failure.retryAfter) {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return err
+		}
+	}
+}
+
+func putSeedanceObject(ctx context.Context, session BeefAPISeedanceUploadSession, data []byte) (resultErr error) {
 	ctx = referenceUploadStage(ctx, "put")
 	if err := ctx.Err(); err != nil {
 		return err
@@ -433,6 +454,9 @@ func PutBeefAPISeedanceBytes(ctx context.Context, session BeefAPISeedanceUploadS
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		upload := referenceUploadError(ctx, errBeefAPISeedanceUploadUnavailable)
 		upload.HTTPStatus, upload.RequestID = resp.StatusCode, observation.RequestID
+		if resp.StatusCode == http.StatusTooManyRequests {
+			upload.retryAfter = resp.Header.Get("Retry-After")
+		}
 		upload.Detail = fmt.Sprintf("HTTP %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))
 		var storageError struct {
 			Code      string `xml:"Code"`
