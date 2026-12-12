@@ -1,0 +1,83 @@
+name: Publish verified MyGo Windows release
+
+on:
+  push:
+    tags: ['mygo-preview/v*', 'mygo-publish/v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qianxun-mygo-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'smkicat/qianxun-juhe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify source, checksums, build runs and installation receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < VERSION)"
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "${GITHUB_REF_NAME#*/}" == "$version" || "${GITHUB_REF_NAME#*/}" =~ ^${version//./\\.}-r[1-9][0-9]*$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -e --arg version "$version" 'map(select(.tag_name == $version)) | select(length == 1) | .[0] |
+              {isDraft:.draft, isPrerelease:.prerelease, targetCommitish:.target_commitish, assets, tagName:.tag_name}' > "$RUNNER_TEMP/release.json"
+          commit="$(jq -r .targetCommitish "$RUNNER_TEMP/release.json")"
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+          git diff --exit-code "$commit" "$GITHUB_SHA" -- VERSION backend web agent-host plugin-packages scripts/build-mygo-windows.py .github/workflows/mygo-windows.yml
+          for workflow in mygo-windows.yml quality.yml director-e2e.yml; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$commit&event=push&per_page=100" |
+              jq -e --arg sha "$commit" 'any(.workflow_runs[]; .head_sha == $sha and .conclusion == "success")'
+          done
+          export VERSION="$version" RELEASE_SHA="$commit"
+          mkdir "$RUNNER_TEMP/assets"
+          gh release download "$version" --dir "$RUNNER_TEMP/assets"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, tarfile
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          release = json.loads((root / "release.json").read_text())
+          v, sha = os.environ["VERSION"], os.environ["RELEASE_SHA"]
+          setup, source = f"QianxunJuhe-{v}-windows-amd64-setup.exe", f"QianxunJuhe-{v}-source.tar.gz"
+          assert release["tagName"] == v and (release["isDraft"] or release["isPrerelease"])
+          assets = {a["name"]: a for a in release["assets"]}
+          assert set(assets) == {setup, source, "SHA256SUMS.txt"}
+          hashes = {}
+          for name, asset in assets.items():
+              path = root / "assets" / name
+              assert path.is_file() and not path.is_symlink() and path.stat().st_size == asset["size"] > 0
+              with path.open("rb") as f:
+                  hashes[name] = hashlib.file_digest(f, "sha256").hexdigest()
+              assert asset["digest"] == "sha256:" + hashes[name]
+          assert (root/"assets/SHA256SUMS.txt").read_text().splitlines() == [f"{hashes[name]}  {name}" for name in (setup,source)]
+          with tarfile.open(root/"assets"/source) as archive:
+              assert archive.pax_headers["comment"] == sha
+              for name in ("LICENSE","NOTICE","THIRD_PARTY_NOTICES.md","backend/cmd/desktoplab/go.mod","scripts/build-mygo-windows.py"):
+                  assert archive.getmember(name).isfile()
+          if os.environ["GITHUB_REF_NAME"].startswith("mygo-publish/"):
+              assert release["isPrerelease"]
+              receipt = json.loads(pathlib.Path(f"release/published-{v}.json").read_text())
+              assert receipt["version"] == v and receipt["commit"] == sha and receipt["windowsAcceptance"] is True
+              assert {a["filename"]: a["sha256"] for a in receipt["artifacts"]} == {name:hashes[name] for name in (setup,source)}
+          PY
+          if [[ "$GITHUB_REF_NAME" == mygo-preview/* ]]; then
+            gh release edit "$version" --draft=false --prerelease --latest=false
+          else
+            [[ "$(git rev-parse "refs/tags/$version^{commit}")" == "$commit" ]]
+            gh release edit "$version" --draft=false --prerelease=false --latest=false
+          fi

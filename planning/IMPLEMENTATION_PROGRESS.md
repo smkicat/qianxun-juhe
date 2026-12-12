@@ -8,6 +8,10 @@
 
 ## 2026-12-13 · Windows v0.3.0 候选
 
+源码提交 `4135a723bf69cd8ce3bb7ac7352aa28f1808469d`。[GitHub 原生构建](https://github.com/smkicat/qianxun-juhe/actions/runs/48997522456)、[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/48997514883)、[浏览器测试](https://github.com/smkicat/qianxun-juhe/actions/runs/48997514864) 分别保留结果。本机候选包 157,466,754 字节，SHA-256 为 `73e9701e4de7c9f37a76e161880a75d7f95a0e57e626123f7035a4f1e48301fe`，仅用于本机对照，GitHub 发布以云端校验值为准。
+
+本机验收包括 `python scripts/build-mygo-windows.py` 新装核对 86 个协议包、Node 和原生媒体运行时，原生窗口三次独立启动均返回 `depth=cuda nav=ok`，确认出现“尚未安装”“下载组件”和可用空间。未点击下载。Go 的 beefapi、depthcapture、depthruntime、referencestorage、generation 五个包通过，网页端 7 个定向文件 33 项通过，类型检查与 ESLint 通过。
+
 - QTV-ACCOUNT-001、004。设置、顶部账户和画布统一显示打开登录页、等待浏览器确认与完成登录。进度从现有连接状态读取，浏览器确认后隐藏临时链接。复用既有复制、取消、查询和状态处理。新增 2 个断言场景先复现进度不可见，改后登录相关 10 项通过。认证协议、凭据签发和后端授权条件未改。参考 [OWASP ASVS 5.0.0](https://owasp.org/www-project-application-security-verification-standard/)、[认证](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)、[会话](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)、[OAuth](https://cheatsheetseries.owasp.org/cheatsheets/OAuth2_Cheat_Sheet.html) 和 [CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)。尚未做新版本的生产账号授权及完整 ASVS 验收。
 - QTV-SHELL-002、004。原生 WebView2 路由回归首先在资产导航失败。现已使侧栏和设置页从同一分区推导选中状态，切换分区时重置卷动位置，移除会盖住高亮的跨行浮层，浅深主题和折叠侧栏测试均通过。
 - QTV-LOCAL-004、MEDIA-006。恢复实际占用、可用空间与组件安装入口，原生测试能从存储设置读取签名组件信息。新工作区不自动下载组件。新包接入按需下载、暂停、参考存储设置及按资源 ID 上传。未对真实云存储执行写入或下载大型模型。
