@@ -22,6 +22,8 @@ Section
     File "${ROOT}\LICENSE"
     File "${ROOT}\NOTICE"
     File "${ROOT}\THIRD_PARTY_NOTICES.md"
+    SetOutPath "$INSTDIR\cli"
+    File "${STAGE}\cli\qianxuntv.exe"
     SetOutPath "$INSTDIR\plugin-packages"
     File "${STAGE}\plugin-packages\*.beeftv-plugin"
     SetOutPath "$INSTDIR\ui"

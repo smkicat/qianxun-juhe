@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"infinite-canvas/backend/internal/agentops"
 )
 
@@ -352,7 +354,7 @@ func TestAgentClientSetupShapes(t *testing.T) {
 			if err := json.Unmarshal([]byte(value), &config); err != nil {
 				t.Fatal(err)
 			}
-			entry := config.Servers["beeftv"]
+			entry := config.Servers["qianxuntv"]
 			if !filepath.IsAbs(entry.Command) || filepath.Base(filepath.Dir(entry.Command)) != "cli" {
 				t.Fatalf("unsafe CLI command: %q", entry.Command)
 			}
@@ -384,6 +386,35 @@ func TestAgentClientRoutesNeedDesktopUITrust(t *testing.T) {
 		origin: "wails://attacker", launchToken: harness.rt.LaunchToken(), uiBootstrap: harness.rt.UIBootstrapToken()}); unknown.Code != http.StatusForbidden {
 		t.Fatalf("未知 Origin 不该能管理凭据，得到 %d", unknown.Code)
 	}
+}
+
+func TestMyGoClientRegistrationNeedsTrustedLoopbackUI(t *testing.T) {
+	h := newDesktopHarness(t)
+	t.Setenv("BEEFTV_UI_BOOTSTRAP", "")
+	t.Setenv("BEEFTV_ALLOWED_ORIGINS", "")
+	trusted := requestOptions{method: "POST", path: "/agent-clients", origin: "http://mygo.localhost",
+		launchToken: h.rt.LaunchToken(), uiBootstrap: h.rt.UIBootstrapToken(), body: `{"kind":"other","mode":"read-only"}`}
+	for _, change := range []func(*requestOptions){
+		func(req *requestOptions) { req.origin = "http://mygo.localhost:8888" },
+		func(req *requestOptions) { req.origin = "http://mygo.localhost.example.com" },
+		func(req *requestOptions) { req.remoteAddr = "192.0.2.10:12345" },
+		func(req *requestOptions) { req.launchToken = "" },
+		func(req *requestOptions) { req.uiBootstrap = "" },
+		func(req *requestOptions) { req.uiBootstrap = "invalid" },
+		func(req *requestOptions) { req.clientID = "external" },
+	} {
+		request := trusted
+		change(&request)
+		response := h.call(request)
+		require.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden}, response.Code)
+	}
+	registry := agentops.NewClientRegistry(h.dataDir)
+	require.Empty(t, registry.List())
+	response := h.call(trusted)
+	require.Equal(t, http.StatusOK, response.Code)
+	clients := registry.List()
+	require.Len(t, clients, 1)
+	require.Equal(t, agentops.ClientReadOnly, clients[0].Mode)
 }
 
 // 无效 mode 必须在登记前就被拒绝，不能落下一条能力不明的记录。

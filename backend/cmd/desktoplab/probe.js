@@ -22,7 +22,7 @@
             poll();
         });
     async function run() {
-        const { step, stream } = await probe.Scenario();
+        const { step, stream, cli } = await probe.Scenario();
 
         const config = await host.RuntimeConfig();
         const api = async (path, body) => {
@@ -58,6 +58,12 @@
             check(row.getAttribute("aria-current") === "page");
         }
         active("canvas");
+        if (cli === "required") {
+            stage = "packaged-cli";
+            const listing = await api("/agent-clients");
+            check(listing.cli.available && /[\\/]cli[\\/]qianxuntv\.exe$/i.test(listing.cli.path));
+            check(listing.clients.length === 0);
+        }
         if (step === "create") {
             stage = "manual-guide";
             check(!document.querySelector(".first-creation-actions"));
@@ -308,7 +314,7 @@
         check(loop === "split");
         stage = "protocol";
         const protocol = await events("/lab.events");
-        await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " nav=ok projects=4 video=ended loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
+        await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok projects=4 video=ended loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
     }
     const timer = setTimeout(() => probe.Report("FAIL timeout=" + stage + " status=" + lastStatus), 50000);
     run()

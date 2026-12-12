@@ -107,7 +107,7 @@ type Probe struct {
 }
 
 func (a *Probe) Scenario() map[string]string {
-	return map[string]string{"step": a.step, "stream": a.streamURL}
+	return map[string]string{"step": a.step, "stream": a.streamURL, "cli": os.Getenv("QIANXUN_LAB_CLI")}
 }
 
 func (a *Probe) Theme() string { return string(mygo.Theme.Source()) }

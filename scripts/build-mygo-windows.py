@@ -75,7 +75,16 @@ def build(stage):
             raise RuntimeError(f"Missing {media}/{name}")
     flags = (f"-X infinite-canvas/backend/internal/buildinfo.Version={VERSION} "
              f"-X infinite-canvas/backend/internal/app.depthWindowsManifestPublicKeyBase64={public_key}")
-    subprocess.run(["go", "test", "-count=1", "-ldflags", flags, "-v", "."], cwd=LAB, env=env, check=True)
+    cli = stage / "cli/qianxuntv.exe"
+    cli.parent.mkdir()
+    subprocess.run(["go", "build", "-trimpath", "-ldflags", f"-s -w -X infinite-canvas/backend/internal/buildinfo.Version={VERSION}",
+                    "-o", str(cli), "./cmd/beeftv"], cwd=ROOT / "backend", env=env, check=True)
+    # The desktop API only accepts a CLI adjacent to the running executable.
+    # Place the test binary beside the real cli directory, outside the installer inputs.
+    probe = stage / "desktoplab.test.exe"
+    subprocess.run(["go", "test", "-c", "-ldflags", flags, "-o", str(probe), "."], cwd=LAB, env=env, check=True)
+    subprocess.run([str(probe), "-test.v", "-test.count=1", "-test.timeout=8m"], cwd=LAB,
+                   env=dict(env, QIANXUN_LAB_CLI="required"), check=True)
     icon = WEB / "public/qianxun-favicon.ico"
     rc = stage / "app.rc"
     rc.write_text(f'1 ICON "{icon.as_posix()}"\n', encoding="utf-8")
@@ -98,11 +107,16 @@ def build(stage):
     for source in plugins:
         if source.read_bytes() != (check / "plugin-packages" / source.name).read_bytes():
             raise RuntimeError(f"Plugin mismatch: {source.name}")
-    for relative in ("QianxunMyGo.exe", "ui/index.html", "ui/brand/qianxun-icon-32.png",
+    for relative in ("QianxunMyGo.exe", "cli/qianxuntv.exe", "agent-host/licenses/cli-go/go-notices.json",
+                     "ui/index.html", "ui/brand/qianxun-icon-32.png",
                      "ui/qianxun-favicon.ico", "media-runtime/ffmpeg.exe", "media-runtime/ffprobe.exe",
                      "agent-host/server.mjs", "agent-host/runtime/node.exe", "agent-host/licenses/go/go-notices.json"):
         if not (check / relative).is_file():
             raise RuntimeError(f"Missing installation asset: {relative}")
+    if (check / "cli/qianxuntv.exe").read_bytes() != cli.read_bytes():
+        raise RuntimeError("Installed CLI differs from build")
+    subprocess.run([sys.executable, "scripts/smoke-packaged-cli.py", "--platform", "windows-amd64",
+                    "--installed-dir", str(check)], cwd=ROOT, env=env, check=True)
     subprocess.run([str(check / "agent-host/runtime/node.exe"), "--check", str(check / "agent-host/server.mjs")], check=True)
     print("Clean install verified, protocol packages:", len(plugins))
     with package.open("rb") as stream:

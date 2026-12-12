@@ -72,7 +72,8 @@ describe("外部 Agent 接入 API", () => {
 
 describe("接入内容按客户端类型选命令或配置", () => {
     test("Claude Desktop 使用配置文件而非 Claude Code 命令", () => {
-        const block = agentClientSetupBlock({ kind: "claude-desktop", title: "T", json: '{"mcpServers":{"beeftv":{}}}' });
+        const block = agentClientSetupBlock({ kind: "claude-desktop", title: "T", json: '{"mcpServers":{"qianxuntv":{}}}' });
+        expect(block?.instruction).toContain("qianxuntv");
         expect(block?.format).toBe("json");
         expect(block?.instruction).toContain("保留已有服务");
         expect(block?.instruction).toContain("完全退出");

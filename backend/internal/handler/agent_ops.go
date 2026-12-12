@@ -270,8 +270,11 @@ func isLoopbackRequest(r *http.Request) bool {
 		return false
 	}
 	origin := strings.TrimSpace(r.Header.Get("Origin"))
-	if httptransport.DesktopAuthenticated(r) && (origin == "wails://wails" || origin == "http://wails.localhost" || origin == "https://wails.localhost") {
-		return true
+	if httptransport.DesktopAuthenticated(r) {
+		switch origin {
+		case "wails://wails", "http://wails.localhost", "https://wails.localhost", "http://mygo.localhost":
+			return true
+		}
 	}
 	if origin == "" {
 		return true

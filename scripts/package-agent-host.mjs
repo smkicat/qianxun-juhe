@@ -66,6 +66,8 @@ export function packageAgentHost({ runtime, target, destination, source = path.j
       mygo ? collectGoNotices(path.join(root, 'backend/cmd/desktoplab'), path.join(notices, 'go'), ['.'])
         : collectGoNotices(path.join(root, 'backend'), path.join(notices, 'go')),
     ];
+    // The CLI is built from the backend module, independently of the MyGo host.
+    if (mygo) dependencyReports.push(collectGoNotices(path.join(root, 'backend'), path.join(notices, 'cli-go'), ['./cmd/beeftv']));
     if (dependencyReports.some(report => report.missing.length)) {
       throw new Error(`Missing dependency license notices: ${JSON.stringify(dependencyReports.flatMap(report => report.missing))}`);
     }

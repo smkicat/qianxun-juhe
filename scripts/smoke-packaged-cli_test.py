@@ -13,7 +13,7 @@ spec.loader.exec_module(module)
 class PackagedCLITest(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "fixture uses a POSIX executable")
     def test_startup_failure_reports_stderr_without_client_token(self):
-        name = "BeefTV.app/Contents/MacOS/cli/beeftv"
+        name = "QianxunTV.app/Contents/MacOS/cli/qianxuntv"
         with tempfile.TemporaryDirectory() as root:
             archive = Path(root) / "package.zip"
             with zipfile.ZipFile(archive, "w") as bundle:
@@ -23,8 +23,18 @@ class PackagedCLITest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, r"fixture startup failure \[redacted\]"):
                 module.smoke(archive, "darwin-arm64")
 
+    def test_installed_directory_requires_a_real_bundled_cli(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(RuntimeError, "installed Windows CLI"):
+                module.smoke(None, "windows-amd64", root)
+            (root / "cli").mkdir()
+            (root / "cli/qianxuntv.exe").touch()
+            with self.assertRaisesRegex(RuntimeError, "installed Windows CLI"):
+                module.smoke(None, "windows-amd64", root)
+
     def test_rejects_unusable_cli_before_execution(self):
-        name = "BeefTV.app/Contents/MacOS/cli/beeftv"
+        name = "QianxunTV.app/Contents/MacOS/cli/qianxuntv"
         for defect in ("missing", "empty", "symlink", "not-executable"):
             with self.subTest(defect=defect), tempfile.TemporaryDirectory() as root:
                 archive = Path(root) / "package.zip"
