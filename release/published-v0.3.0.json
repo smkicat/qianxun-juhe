@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "version": "v0.3.0",
+  "commit": "4135a723bf69cd8ce3bb7ac7352aa28f1808469d",
+  "releaseId": 479654337,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.0-source.tar.gz",
+      "size": 77338595,
+      "sha256": "988dc59e4657923ac2a968e3885379fd393a72648f04a2a61ff9bdaef1889890",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.3.0/QianxunJuhe-v0.3.0-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.0/QianxunJuhe-v0.3.0-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.0-windows-amd64-setup.exe",
+      "size": 157455735,
+      "sha256": "5dd07b881672862067ee5c7f338ca62024e12dee1b58088a85154606653d2627",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.3.0/QianxunJuhe-v0.3.0-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.0/QianxunJuhe-v0.3.0-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installedMainSHA256": "c536ba9f68310e2a9267773edc5f5aee710399815e447d97bbc9fd1b75a5f255",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "secondInstanceExitCode": 0,
+    "lightExpandedStorage": true,
+    "darkCollapsedStorage": true,
+    "modelSettingsAndAccountNavigation": true,
+    "depthRefresh": "cuda",
+    "depthModelDownload": false,
+    "authorizationTest": "Playwright with simulated responses",
+    "productionLoginVerified": false,
+    "newPaidModelCalls": 0,
+    "verifiedQualityRun": 48997514883,
+    "verifiedDirectorRun": 48997514864,
+    "verifiedNativeBuildRun": 48997522456,
+    "verifiedPreviewRun": 49000898644
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}
