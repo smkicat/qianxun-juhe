@@ -131,6 +131,19 @@
         document.querySelector('button[aria-label="展开侧栏菜单"]').click();
         await waitFor(() => document.querySelector('button[aria-label="收起侧栏"]'));
         active("settings:channels");
+        if (cli === "required") {
+            stage = "mcp-settings";
+            nav("agents").click();
+            await waitFor(() => document.querySelector(".agent-cli-details") || document.querySelector(".agents-settings [role=alert]"));
+            active("agents");
+            const details = document.querySelector(".agent-cli-details");
+            check(details && !document.querySelector(".agents-settings [role=alert]"));
+            details.querySelector("summary").click();
+            check(details.open && details.innerText.includes("qianxuntv"));
+            nav("settings:channels").click();
+            await waitFor(() => document.querySelector(".model-default-section"));
+            active("settings:channels");
+        }
         stage = "isolation";
         // A plain Request built by the app would gain the token via its fetch
         // wrapper. XHR here deliberately has no app interceptors.
