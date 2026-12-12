@@ -47,7 +47,7 @@ func TestFreshDesktop(t *testing.T) {
 		t.Fatal("need a clip larger than one WebView2 range")
 	}
 	t.Logf("fixture bytes=%d", info.Size())
-	for _, step := range []string{"create", "edit", "reopen"} {
+	for _, step := range []string{"create", "edit", "reopen", "invalid-workspace"} {
 		// Start a new native process against the same temporary profile.
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Second)
 		child := exec.CommandContext(ctx, os.Args[0], "-test.run=^$", "-test.timeout=90s")
@@ -123,7 +123,7 @@ func runHost(step, dir string) error {
 	if !filepath.IsAbs(dir) || !strings.HasPrefix(filepath.Base(filepath.Dir(dir)), "TestFreshDesktop") {
 		return errors.New("only the test's generated workspace is allowed")
 	}
-	if step != "create" && step != "edit" && step != "reopen" {
+	if step != "create" && step != "edit" && step != "reopen" && step != "invalid-workspace" {
 		return errors.New("invalid step")
 	}
 	webPath := os.Getenv("QIANXUN_LAB_UI")
@@ -139,21 +139,14 @@ func runHost(step, dir string) error {
 		return err
 	}
 	app := &Probe{started: time.Now(), step: step, result: make(chan string, 1)}
-	host, err := openWorkspace(filepath.Join(dir, "试验工程"))
-	if err != nil {
-		return err
+	workspaceDir := filepath.Join(dir, "试验工程")
+	if step == "invalid-workspace" {
+		// A regular file cannot be opened as a workspace. Exercise the real
+		// startup failure path without changing the three earlier trials.
+		workspaceDir = filepath.Join(dir, "sample.mp4")
 	}
-	defer host.rt.Close(context.Background())
-
-	anon, err := http.Get(host.rt.BaseURL() + "/canvas-projects")
-	if err != nil {
-		return err
-	}
-	anon.Body.Close()
-	if anon.StatusCode != http.StatusUnauthorized && anon.StatusCode != http.StatusForbidden {
-		return fmt.Errorf("unexpected anonymous status %d", anon.StatusCode)
-	}
-	fmt.Printf("LAB anonymous HTTP %d\n", anon.StatusCode)
+	host := startWorkspace(workspaceDir)
+	defer host.close()
 	// No API, credentials or workspace content is served by this test stream.
 	stream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "http://mygo.localhost")
@@ -195,10 +188,32 @@ func runHost(step, dir string) error {
 		}
 	}
 	mygo.App.WhenReady(func() { go watch(mygo.App.Quit) })
-	err = host.run(web, handler, probe)
+	runErr := host.run(web, handler, probe)
+	if step == "invalid-workspace" {
+		<-host.ready
+		if runErr == nil || host.openErr == nil || !errors.Is(runErr, host.openErr) || host.rt != nil {
+			return errors.New("invalid workspace did not stop the native host")
+		}
+		select {
+		case <-status:
+			return errors.New("workspace was loaded or timed out after startup failure")
+		default:
+		}
+		fmt.Println("LAB PASS invalid-workspace no-runtime")
+		return nil
+	}
+	if runErr != nil {
+		return runErr
+	}
+	anon, err := http.Get(host.rt.BaseURL() + "/canvas-projects")
 	if err != nil {
 		return err
 	}
+	anon.Body.Close()
+	if anon.StatusCode != http.StatusUnauthorized && anon.StatusCode != http.StatusForbidden {
+		return fmt.Errorf("unexpected anonymous status %d", anon.StatusCode)
+	}
+	fmt.Printf("LAB anonymous HTTP %d\n", anon.StatusCode)
 	select {
 	case result := <-status:
 		if !regexp.MustCompile(`^(PASS|FAIL) [0-9A-Za-z =,._-]{1,320}$`).MatchString(result) {
@@ -256,5 +271,18 @@ func TestWorkspaceNavigation(t *testing.T) {
 		if workspacePage(tc.raw) != tc.allowed {
 			t.Errorf("unexpected native navigation decision for %s", tc.raw)
 		}
+	}
+}
+
+func TestCanceledStartupDoesNotOpenWorkspace(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	host := &workspace{ready: make(chan struct{})}
+	if err := host.waitReady(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled page got workspace access before startup: %v", err)
+	}
+	close(host.ready)
+	if err := host.waitReady(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled page got workspace access after startup: %v", err)
 	}
 }

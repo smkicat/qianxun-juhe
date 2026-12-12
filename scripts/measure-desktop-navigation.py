@@ -86,10 +86,15 @@ MYGO = """
     mygo.App.SetName("QianxunNavigationLab")
     mygo.App.SetPath(mygo.PathUserData, profile)
     start := time.Now()
-    h, err := openWorkspace(dir)
-    if err != nil { panic(err) }
-    fmt.Printf("NAV backend %d\\n", time.Since(start).Milliseconds())
-    defer h.rt.Close(context.Background())
+    h := startWorkspace(dir)
+    defer h.close()
+    if os.Getenv("BENCH_SERIAL") == "1" {
+        if err := h.waitReady(context.Background()); err != nil { panic(err) }
+    }
+    go func() {
+        if err := h.waitReady(context.Background()); err != nil { panic(err) }
+        fmt.Printf("NAV backend %d\\n", time.Since(start).Milliseconds())
+    }()
     mygo.BindAs("NavigationBench", b)
     mygo.App.WhenReady(func() { go func() { <-b.done; mygo.App.Quit() }() })
     script := "window.navMark=(s)=>window.mygo.call('NavigationBench.Mark',s);" + string(data)
@@ -156,6 +161,8 @@ def main():
     parser.add_argument("--scratch", type=Path, help="Existing parent on the disk being tested")
     parser.add_argument("--runs", type=int, default=4)
     parser.add_argument("--reopen", action="store_true", help="Also reopen each trial's own profile once")
+    parser.add_argument("--compare-startup", action="store_true",
+                        help="Compare serial and parallel initialization in the same MyGo binary")
     args = parser.parse_args()
     ui = args.ui.resolve(strict=True)
     plugins = ui.parent / "plugin-packages"
@@ -166,14 +173,18 @@ def main():
         env["CANVAS_OFFICIAL_PLUGIN_DIR"] = str(plugins)
     with tempfile.TemporaryDirectory(dir=args.scratch, prefix="navtmp-") as tmp:
         temp = Path(tmp).resolve()
-        hosts = {name: build_host(temp, name) for name in ("wails", "mygo")}
+        if args.compare_startup:
+            exe = build_host(temp, "mygo")
+            hosts = {"serial": exe, "parallel": exe}
+        else:
+            hosts = {name: build_host(temp, name) for name in ("wails", "mygo")}
         results = {}
         print("All times in ms. Host startup and page timings can overlap.")
         print("home total | backend | document interactive | navigation to home | first project | repeat x3")
         for i in range(args.runs):
             for name in (list(hosts) if i % 2 == 0 else reversed(hosts)):
                 for phase in (("fresh", "reopen") if args.reopen else ("fresh",)):
-                    row = measure(hosts[name], temp / f"{name}-{i}", env)
+                    row = measure(hosts[name], temp / f"{name}-{i}", dict(env, BENCH_SERIAL=str(int(name == "serial"))))
                     results.setdefault((name, phase), []).append(row)
                     print(name, phase, i + 1, *row, flush=True)
         for (name, phase), rows in results.items():

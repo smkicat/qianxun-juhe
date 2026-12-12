@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"golang.org/x/sys/windows"
 	"infinite-canvas/backend/internal/bootstrap"
 	"infinite-canvas/backend/internal/depthcapture"
 	"infinite-canvas/backend/internal/desktopstorage"
@@ -28,17 +29,27 @@ import (
 var bridge string
 
 func main() {
-	if err := preview(); err != nil {
+	if err := runDesktop(); err != nil {
+		// The frontend and even WebView2 itself may be unavailable at this point.
+		// Show only local recovery instructions, never raw paths or runtime errors.
+		message := "请检查安装目录是否可写、磁盘空间是否充足，并确认工作区没有被其他程序占用。"
+		if errors.Is(err, os.ErrNotExist) {
+			message = "安装文件不完整，请重新下载安装包并选择新的空目录。请保留原目录中的 data 文件夹。"
+		} else if strings.Contains(strings.ToLower(err.Error()), "webview2") {
+			message = "请安装或修复 Microsoft Edge WebView2 运行时，然后重新打开千寻聚合。"
+		}
+		text, _ := windows.UTF16PtrFromString(message)
+		title, _ := windows.UTF16PtrFromString("千寻聚合启动失败")
+		_, _ = windows.MessageBox(0, text, title, windows.MB_OK|windows.MB_ICONERROR)
 		log.Fatal(err)
 	}
 }
 
-func preview() error {
+func runDesktop() error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	// The preview is installed into its own user-selected directory.
 	// Assets and user data are siblings, never under the static web root.
 	base := filepath.Dir(exe)
 	webPath := filepath.Join(base, "ui")
@@ -50,17 +61,17 @@ func preview() error {
 			return err
 		}
 	} else if len(os.Args) != 1 {
-		return errors.New("unsupported MyGo preview option")
+		return errors.New("unsupported desktop option")
 	}
 	if _, err := os.Stat(filepath.Join(webPath, "index.html")); err != nil {
-		return errors.New("missing MyGo preview frontend")
+		return fmt.Errorf("desktop frontend: %w", err)
 	}
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return err
 	}
 	resolved, err := filepath.EvalSymlinks(root)
 	if err != nil || !strings.EqualFold(root, resolved) {
-		return errors.New("preview requires an isolated local directory")
+		return errors.New("desktop requires an isolated local directory")
 	}
 	for _, name := range []string{"workspace", "webview"} {
 		path := filepath.Join(root, name)
@@ -68,7 +79,7 @@ func preview() error {
 			return err
 		}
 		if actual, err := filepath.EvalSymlinks(path); err != nil || !strings.EqualFold(path, actual) {
-			return errors.New("linked preview directory rejected")
+			return errors.New("linked workspace directory rejected")
 		}
 	}
 	profile := filepath.Join(root, "webview")
@@ -80,27 +91,37 @@ func preview() error {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}
-	host, err := openWorkspace(filepath.Join(root, "workspace"))
-	if err != nil {
-		return err
-	}
-	defer host.rt.Close(context.Background())
 	web, err := os.OpenRoot(webPath)
 	if err != nil {
 		return err
 	}
 	defer web.Close()
+	host := startWorkspace(filepath.Join(root, "workspace"))
+	defer host.close()
 	return host.run(web.FS(), nil, "")
 }
 
 type workspace struct {
 	referenceMu sync.RWMutex
+	ready       chan struct{}
+	openErr     error
 	rt          *bootstrap.Runtime
 	dir         string
 	saveDialog  func(mygo.SaveDialogOptions) (string, error)
 }
 
-func openWorkspace(dir string) (*workspace, error) {
+// Initialize SQLite and the WebView2 profile concurrently after the instance
+// lock is held. Closing ready publishes the initialized runtime or its error.
+func startWorkspace(dir string) *workspace {
+	host := &workspace{dir: dir, ready: make(chan struct{}), saveDialog: mygo.Dialog.Save}
+	go func() {
+		defer close(host.ready)
+		host.rt, host.openErr = openRuntime(dir)
+	}()
+	return host
+}
+
+func openRuntime(dir string) (*bootstrap.Runtime, error) {
 	rt, err := bootstrap.Open(context.Background(), bootstrap.Config{
 		Profile: bootstrap.ProfileDesktop, DataDir: dir, DatabaseDriver: "sqlite", ListenAddr: "127.0.0.1:0",
 		AutoMigrate: true, ShutdownTimeout: 10 * time.Second,
@@ -112,7 +133,26 @@ func openWorkspace(dir string) (*workspace, error) {
 		_ = rt.Close(context.Background())
 		return nil, err
 	}
-	return &workspace{rt: rt, dir: dir, saveDialog: mygo.Dialog.Save}, nil
+	return rt, nil
+}
+
+func (a *workspace) waitReady(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-a.ready:
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return a.openErr
+	}
+}
+
+func (a *workspace) close() {
+	<-a.ready
+	if a.rt != nil {
+		_ = a.rt.Close(context.Background())
+	}
 }
 
 func (a *workspace) RuntimeConfig() map[string]string {
@@ -242,11 +282,20 @@ func (a *workspace) run(web fs.FS, fixtures http.Handler, script string) error {
 		if page == nil || !workspacePage(page.URL()) {
 			return nil, errors.New("untrusted workspace page")
 		}
+		if a.waitReady(ctx) != nil {
+			return nil, errors.New("本地工作区未就绪")
+		}
 		return next(ctx)
 	})
 	mygo.BindAs("DesktopApp", a)
 	files := mygo.FileServer(web)
 	if err := mygo.Protocol.HandleFunc("mygo", func(w http.ResponseWriter, r *http.Request) {
+		// WebView2 can initialize while the database opens. Do not load the
+		// application or proxy local media until the workspace is available.
+		if a.waitReady(r.Context()) != nil {
+			http.Error(w, "工作区打开失败，请检查目录权限和磁盘空间后重新启动。", http.StatusServiceUnavailable)
+			return
+		}
 		switch {
 		case fixtures != nil && strings.HasPrefix(r.URL.Path, "/lab."):
 			fixtures.ServeHTTP(w, r)
@@ -259,11 +308,31 @@ func (a *workspace) run(web fs.FS, fixtures http.Handler, script string) error {
 		return err
 	}
 	mygo.App.WhenReady(func() {
+		select {
+		case <-a.ready:
+			if a.openErr != nil {
+				mygo.App.Quit()
+				return
+			}
+		default:
+		}
 		mygo.Theme.SetSource(mygo.ThemeLight)
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title: "千寻聚合", Hidden: fixtures != nil, Width: 1280, Height: 800,
+			Title: "千寻聚合 · 正在打开工作区", Hidden: fixtures != nil, Width: 1280, Height: 800,
 			URL: "/", Page: mygo.PageOptions{PreloadScript: bridge + "\n" + script},
 		})
+		go func() {
+			<-a.ready
+			if win.IsDestroyed() {
+				return
+			}
+			if a.openErr != nil {
+				win.SetTitle("千寻聚合 · 工作区打开失败")
+				mygo.App.Quit()
+				return
+			}
+			win.SetTitle("千寻聚合")
+		}()
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) {
 			if !workspacePage(e.URL) {
 				e.PreventDefault()
@@ -283,7 +352,7 @@ func (a *workspace) run(web fs.FS, fixtures http.Handler, script string) error {
 		}
 		icon, err := fs.ReadFile(web, "brand/qianxun-icon-32.png")
 		if err != nil {
-			log.Print("tray icon unavailable, close exits preview")
+			log.Print("tray icon unavailable, close exits application")
 			return
 		}
 		tray, err := mygo.NewTray(mygo.TrayOptions{
@@ -295,7 +364,7 @@ func (a *workspace) run(web fs.FS, fixtures http.Handler, script string) error {
 			}),
 		})
 		if err != nil {
-			log.Print("tray unavailable, close exits preview")
+			log.Print("tray unavailable, close exits application")
 			return
 		}
 		quitting := false
@@ -312,5 +381,5 @@ func (a *workspace) run(web fs.FS, fixtures http.Handler, script string) error {
 	if err := mygo.App.Run(); err != nil {
 		return fmt.Errorf("MyGo: %w", err)
 	}
-	return nil
+	return a.waitReady(context.Background())
 }
