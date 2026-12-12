@@ -12,6 +12,7 @@ import (
 )
 
 type MediaMetadata struct {
+	VideoCodec         string
 	Width, Height      int
 	DurationMs         int64
 	HasAudio, HasVideo bool
@@ -39,11 +40,13 @@ func ProbeVideoContainer(ctx context.Context, path, formats string) (MediaMetada
 		return facts, err
 	}
 	args := []string{"-v", "error", "-protocol_whitelist", "file,pipe"}
+	entries := "stream=codec_type,width,height,duration:format=duration"
 	if formats != "" {
 		args = []string{"-v", "error", "-protocol_whitelist", "file", "-format_whitelist", formats}
+		entries = "stream=codec_type,codec_name,width,height,duration:stream_side_data=rotation:format=duration"
 	}
 	cmd := exec.CommandContext(ctx, bin, append(args,
-		"-show_entries", "stream=codec_type,width,height,duration:format=duration", "-of", "json", path)...)
+		"-show_entries", entries, "-of", "json", path)...)
 	HideConsole(cmd)
 	output, err := cmd.Output()
 	if ctx.Err() != nil {
@@ -55,8 +58,12 @@ func ProbeVideoContainer(ctx context.Context, path, formats string) (MediaMetada
 	var parsed struct {
 		Streams []struct {
 			CodecType     string `json:"codec_type"`
+			CodecName     string `json:"codec_name"`
 			Width, Height int
 			Duration      string `json:"duration"`
+			SideData      []struct {
+				Rotation int `json:"rotation"`
+			} `json:"side_data_list"`
 		} `json:"streams"`
 		Format struct {
 			Duration string `json:"duration"`
@@ -74,6 +81,13 @@ func ProbeVideoContainer(ctx context.Context, path, formats string) (MediaMetada
 			facts.HasVideo = true
 			if facts.Width == 0 {
 				facts.Width, facts.Height = stream.Width, stream.Height
+				facts.VideoCodec = stream.CodecName
+				for _, data := range stream.SideData {
+					if data.Rotation%180 == 90 || data.Rotation%180 == -90 {
+						facts.Width, facts.Height = facts.Height, facts.Width
+						break
+					}
+				}
 			}
 		}
 		if facts.DurationMs == 0 {

@@ -43,8 +43,8 @@ func OpenShotSource(ctx context.Context, path string) (ShotSource, error) {
 	if err != nil {
 		return src, err
 	}
-	if !info.HasVideo || info.DurationMs < minShotMs || info.DurationMs > 1800000 || info.Width < 16 || info.Height < 16 || info.Width > 8192 || info.Height > 8192 || int64(info.Width)*int64(info.Height) > 16777216 {
-		return src, errors.New("请选择时长 0.25 秒至 30 分钟、分辨率不超过 1600 万像素的本地视频")
+	if !info.HasVideo || info.DurationMs <= 0 || info.Width < 2 || info.Height < 2 || info.Width > 8192 || info.Height > 8192 || int64(info.Width)*int64(info.Height) > 16777216 {
+		return src, errors.New("请选择时长有效、分辨率不超过 1600 万像素的本地视频")
 	}
 	binary, err := mediatools.ResolveFFmpeg()
 	return ShotSource{Path: path, Info: info, binary: binary}, err
@@ -58,6 +58,9 @@ func (s ShotSource) command(ctx context.Context, start int64, args ...string) *e
 }
 
 func (s ShotSource) Detect(ctx context.Context, threshold int) ([]int64, error) {
+	if s.Info.DurationMs < minShotMs || s.Info.DurationMs > 1800000 {
+		return nil, errors.New("拆镜支持 0.25 秒至 30 分钟的视频")
+	}
 	if threshold < 1 || threshold > 100 {
 		return nil, errors.New("检测阈值应在 1 至 100 之间")
 	}
@@ -114,6 +117,9 @@ func (s ShotSource) Detect(ctx context.Context, threshold int) ([]int64, error) 
 }
 
 func (s ShotSource) Render(ctx context.Context, dir string, cuts []int64, label string) ([]ShotFiles, error) {
+	if s.Info.DurationMs < minShotMs || s.Info.DurationMs > 1800000 {
+		return nil, errors.New("拆镜支持 0.25 秒至 30 分钟的视频")
+	}
 	if len(cuts) >= maxShots {
 		return nil, errors.New("一次最多拆分 64 个镜头")
 	}

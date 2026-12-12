@@ -92,6 +92,7 @@ import { CanvasTopBar } from "./canvas-project-top-bar";
 import { CanvasFocusModeBar } from "@/components/canvas/canvas-focus-mode-bar";
 import { CanvasProjectContextMenu } from "./canvas-project-context-menu";
 import { CanvasProjectEditorDialogs } from "./canvas-project-editor-dialogs";
+import { CanvasUploadStatusToast } from "./canvas-project-feedback";
 import { VideoShotDialog } from "./video-shot-dialog";
 import { CanvasProjectSelectionToolbar } from "./canvas-project-selection-toolbar";
 import { CanvasProjectWorldLayers } from "./canvas-project-world-layers";
@@ -1008,6 +1009,7 @@ function InfiniteCanvasPage() {
         replaceNodeMedia,
         createFileNode,
         startUploadStatus,
+        uploadStatus,
         uploadTimelineMedia,
     } = useCanvasUpload({
         canvasId: projectId,
@@ -3123,6 +3125,7 @@ function InfiniteCanvasPage() {
                             onDeleteSelection={() => deleteNodes(selectedNodeIds)}
                         />
 
+                        {uploadStatus?.cancel && <CanvasUploadStatusToast key={uploadStatus.id} status={uploadStatus} theme={theme} />}
                         <CanvasUploadModal open={uploadModalOpen} onClose={closeUploadModal} onUpload={handleUploadFiles} onImportUrl={handleImportUrl} />
                         <input ref={imageInputRef} type="file" accept="image/*,video/*,.mp4,.mov,.m4v,audio/mpeg,audio/wav,audio/x-wav,.mp3,.wav,.txt,.md,.markdown" multiple className="hidden" onChange={handleImageInputChange} />
 

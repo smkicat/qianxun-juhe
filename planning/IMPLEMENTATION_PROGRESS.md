@@ -6,6 +6,22 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · QTV-MEDIA-002 画布原生视频处理
+
+本轮实现 MyGo 已入库视频的剪辑、画面裁切、PNG 截帧和音视频分离，复用上一版的原片校验和资源域。界面仅传资源 ID 与编辑参数。后台限定容器和本地协议，先生成并校验所有输出，再保存独立资源，新增结果节点前复核原片、当前工程和用户范围。处理阶段可取消。未入库素材保留浏览器路径。
+
+- Windows 在 backend 运行 `go test ./internal/editing ./internal/mediatools ./internal/handler -count=1 -p=1` 通过。并行首次回归中独立 Node 助手测试曾出现退出码 0xc0000409，单项和全包顺序复跑通过，未确认并行失败原因。
+- `TestDesktopVideoShots` 使用三色 3 秒片和右缘白条，验证 999 与 1000 毫秒分界、2999 毫秒尾帧、裁切白条像素与尺寸、1200 至 1800 毫秒片段和音轨。核对无声 MP4 的 H.264 码流逐字节一致、WAV 音轨与原片保留。批量截帧写出第一张临时图片后中止，确认没有新增资源或遗留临时目录。Windows 另用临时覆盖层验证 90° 旋转片、变帧率片和伪装成 MP4 的播放列表。
+- 在 web 运行 `bun run typecheck` 及 `bun test test/canvas-video-edits.browser.test.ts test/canvas-video-playback.test.ts test/canvas-video-crop-pipeline.test.ts test/canvas-ffmpeg-warmup.test.ts test/canvas-video-inline-trim-overlay.test.tsx test/canvas-media-performance.test.ts test/canvas-media-persist-scope.test.ts test/canvas-video-shots.browser.test.ts`，67 项通过。浏览器验证真实画布 hook 的操作参数、派生节点、取消、切换项目、更换原件、拒绝残缺结果、原片直读及兼容副本缺失回退，接口和资产确认使用测试替身。
+- 本机隔离 MyGo 窗口通过创建、编辑、重开和无效工作区测试。重开后选中视频，点击「关键帧截取 → 截取尾帧」，通过本机接口复读持久化的图片节点，确认来源、素材绑定、独立资源 ID 与 5999 毫秒时间码。其他操作仍需逐项验证重开，未测试 Mac。
+
+性能复测使用 `python scripts/measure-video-edits.py`。同机、同一段 6 秒 720p 30 fps 合成片，Chrome 中运行原画布 WebAssembly 流程，再调用本机 Go 编辑代码。两端使用 libx264、veryfast、CRF 20 和 AAC，ffprobe 另核验每份输出的画面尺寸、时长和音轨。浏览器每项首轮含 Worker 初始化，后续复用，Go 每次均重新探测、启动编码器并核对输出。未计入工程写入和界面刷新。这项对照不测 Wails 与 MyGo 宿主本身。
+
+| 操作 | Chrome 中原流程，毫秒 | Go 原生，毫秒 | 中位数变化 |
+| --- | --- | --- | --- |
+| 1.5 至 4.5 秒剪辑 | 6099、5524、5453 | 780、797、743 | 5524 → 780 |
+| 960×540 裁切 | 7676、7259、7196 | 846、839、838 | 7259 → 839 |
+
 ## 2026-12-13 · Windows v0.3.4 正式发布与验收
 
 [正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.4) 对应 `1d287d1391412ed1f79f79a1512119b2a36cb57b`。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49022387230)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49022387161)、[Windows 新装与测试](https://github.com/smkicat/qianxun-juhe/actions/runs/49022485341)、[预览包核对](https://github.com/smkicat/qianxun-juhe/actions/runs/49023740424) 和 [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49023971211) 已通过。[验收回执](../release/published-v0.3.4.json) 登记安装包、源码和校验值。

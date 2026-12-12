@@ -188,6 +188,18 @@
             check(frame.naturalWidth === 1280);
             const child = await fetch("/api/resources/" + shots[0].videoId + "/file?variant=playback", { headers: { Range: "bytes=0-1023" } });
             check(child.status === 206 && (await child.arrayBuffer()).byteLength === 1024);
+            stage = "native-video-edit";
+            const edit = async (params) => (await api("/video-edits", { resourceId, ...params }, "POST")).outputs;
+            const [trim] = await edit({ operation: "trim", startMs: 1200, endMs: 2200 });
+            check(trim.kind === "video" && Math.abs(trim.durationMs - 1000) < 100 && !trim.hasAudio);
+            const [crop] = await edit({ operation: "crop", crop: { x: 120, y: 80, width: 640, height: 360 } });
+            check(crop.width === 640 && crop.height === 360 && crop.id !== resourceId);
+            const stills = await edit({ operation: "frames", timesMs: [0, 5999] });
+            check(stills.length === 2 && stills[1].mimeType === "image/png" && stills[1].timeMs === 5999);
+            const tail = new Image();
+            tail.src = "/api/resources/" + stills[1].id + "/file";
+            await tail.decode();
+            check(tail.naturalWidth === 1280 && tail.naturalHeight === 720);
             stage = "write";
             check(resource.id);
             const storageKey = "resource:" + resource.id;
@@ -320,6 +332,34 @@
             check(document.querySelector('[data-node-id="lab-note"]'));
             stage = "canvas-theme";
             check(dark() && (await window.mygo.call("Probe.Theme")) === "dark");
+            if (step === "reopen") {
+                stage = "video-toolbar";
+                const source = document.querySelector('[data-node-id="lab-shot"] [data-node-selected]');
+                const bounds = source.getBoundingClientRect();
+                const mouse = { bubbles: true, cancelable: true, view: window, clientX: bounds.left + 12, clientY: bounds.top + 12 };
+                source.dispatchEvent(new MouseEvent("mousedown", { ...mouse, buttons: 1 }));
+                source.dispatchEvent(new MouseEvent("mouseup", mouse));
+                source.dispatchEvent(new MouseEvent("click", mouse));
+                await waitFor(() => source.getAttribute("data-node-selected") === "true");
+                stage = "video-keyframes-menu";
+                const find = (selector, label) => [...document.querySelectorAll(selector)].find((el) => el.textContent.trim() === label || el.getAttribute("aria-label") === label);
+                const menu = () => find('[role="toolbar"] button', "关键帧截取");
+                await waitFor(menu);
+                menu().click();
+                stage = "video-frame-action";
+                const action = () => find('[role="menuitem"]', "截取尾帧");
+                await waitFor(action);
+                action().click();
+                stage = "video-frame-save";
+                let saved;
+                for (let i = 0; i < 60 && !saved; i++) {
+                    await new Promise((resolve) => setTimeout(resolve, 200));
+                    const latest = (await api(path)).project;
+                    saved = latest.nodes.find((item) => item.metadata?.videoFrameSourceNodeId === "lab-shot");
+                }
+                check(saved?.metadata?.assetId && saved.metadata.videoFrameTimeMs === 5999);
+                check(saved.metadata.storageKey.startsWith("resource:") && saved.metadata.storageKey !== project.nodes.find((item) => item.id === "lab-shot").metadata.storageKey);
+            }
         }
         async function events(url) {
             const reader = (await fetch(url)).body.getReader();
@@ -340,7 +380,8 @@
         check(loop === "split");
         stage = "protocol";
         const protocol = await events("/lab.events");
-        await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok projects=4 video=ended loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
+        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved" : "source_export=ok";
+        await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok projects=4 video=ended " + mediaCheck + " loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
     }
     const timer = setTimeout(() => probe.Report("FAIL timeout=" + stage + " status=" + lastStatus), 50000);
     run()

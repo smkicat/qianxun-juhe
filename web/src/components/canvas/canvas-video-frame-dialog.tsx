@@ -6,6 +6,7 @@ import { nanoid } from "nanoid";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { formatVideoFrameTime, normalizeVideoFrameTimes } from "@/lib/canvas/canvas-video-frame";
 import { resourceIdFromStorageKey } from "@/services/api/resources";
+import { nativeVideoPreview } from "@/services/api/video-edits";
 import { resolveMediaUrl } from "@/services/file-storage";
 import { cacheResourceObjectUrl } from "@/services/resource-blob-cache";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
@@ -52,7 +53,10 @@ export function CanvasVideoFrameDialog({ node, open, onClose, onConfirm }: Canva
         const applyUrl = (url: string) => {
             if (!cancelled) setVideoUrl(url);
         };
-        if (resourceIdFromStorageKey(storageKey)) {
+        const preview = nativeVideoPreview(node.metadata);
+        if (preview) {
+            applyUrl(preview);
+        } else if (resourceIdFromStorageKey(storageKey)) {
             void cacheResourceObjectUrl(storageKey)
                 .then((cached) => {
                     if (cancelled) return;

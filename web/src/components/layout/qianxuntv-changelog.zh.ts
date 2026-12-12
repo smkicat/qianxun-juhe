@@ -1,6 +1,14 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.5",
+        changes: [
+            "全新 MyGo 架构把本地视频剪辑、裁切、截帧和音视频分离交给本机 Go 和 FFmpeg 处理，减少大文件复制。",
+            "画布、时间线和字幕预览按需读取本地视频。处理期间可在保存前取消，换工程后不会插入旧结果。",
+            "支持精确提取尾帧和按竖屏方向裁切。分离 H.264 视频时直接复用原视频码流，同时生成独立 WAV 音轨。",
+        ],
+    },
+    {
         version: "v0.3.4",
         changes: [
             "全新的 MyGo 桌面架构支持本地自动拆镜。选中视频，从「视频处理」进入，检测后可手动调整切点。",

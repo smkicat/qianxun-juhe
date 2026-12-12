@@ -48,7 +48,7 @@ type UseCanvasUploadOptions = {
     setDialogNodeId: Dispatch<SetStateAction<string | null>>;
 };
 
-export type StartCanvasUploadStatus = (title: string, detail: string, total?: number) => {
+export type StartCanvasUploadStatus = (title: string, detail: string, total?: number, cancel?: () => void) => {
     update: (detail: string, step: number) => void;
     done: (detail?: string) => void;
     fail: (detail?: string) => void;
@@ -95,13 +95,14 @@ export function useCanvasUpload({
     const [assetPickerOpen, setAssetPickerOpen] = useState(false);
     const [uploadModalOpen,setUploadModalOpen] = useState(false);
     const [uploadStatus, setUploadStatus] = useState<CanvasUploadStatus | null>(null);
+    useEffect(() => { setUploadStatus(null); }, [canvasId]);
     const [fileDropActive, setFileDropActive] = useState(false);
 
     useEffect(() => () => {
         statusTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     }, []);
 
-    const startUploadStatus = useCallback<StartCanvasUploadStatus>((title, detail, total = 3) => {
+    const startUploadStatus = useCallback<StartCanvasUploadStatus>((title, detail, total = 3, cancel) => {
         const id = (uploadStatusIdRef.current += 1);
         const guard = createOwnedCanvasUploadGuard({
             lifetime,
@@ -109,7 +110,11 @@ export function useCanvasUpload({
             getLiveCanvasId: () => canvasIdRef.current,
             mounted: () => mountedRef.current,
         });
-        if (guard.alive()) setUploadStatus({ id, title, detail, step: 1, total });
+        if (guard.alive()) setUploadStatus((current) => {
+            // A concurrent upload must not hide a running native job's cancel action.
+            if (current?.cancel && !current.done && !current.error) return current;
+            return { id, title, detail, step: 1, total, cancel };
+        });
         const dismiss = (delay: number) => {
             const timer = window.setTimeout(() => {
                 statusTimersRef.current.delete(timer);

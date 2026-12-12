@@ -5,6 +5,7 @@ import { canvasThemes } from "@/lib/canvas-theme";
 import { resolveMediaUrl } from "@/services/file-storage";
 import { cacheResourceObjectUrl } from "@/services/resource-blob-cache";
 import { resourceIdFromStorageKey } from "@/services/api/resources";
+import { nativeVideoPreview } from "@/services/api/video-edits";
 import { formatTimelineTime } from "@/lib/timeline/timeline-view";
 import { createDefaultSubtitleStyle } from "@/types/timeline";
 import type { TimelineClip } from "@/types/timeline";
@@ -63,7 +64,10 @@ export function CanvasTimelinePreview({ clips, nodes, playheadMs, playing, theme
         const applyUrl = (url: string) => {
             if (!cancelled) setVideoUrl(url);
         };
-        if (resourceIdFromStorageKey(storageKey)) {
+        const preview = nativeVideoPreview({ storageKey, content: fallback });
+        if (preview) {
+            applyUrl(preview);
+        } else if (resourceIdFromStorageKey(storageKey)) {
             void cacheResourceObjectUrl(storageKey)
                 .then((cached) => {
                     if (cancelled) return;

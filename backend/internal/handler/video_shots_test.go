@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"image/jpeg"
+	"image/png"
 	"io"
 	"net/http/httptest"
 	"os"
@@ -13,8 +14,11 @@ import (
 	"reflect"
 	"runtime"
 	"testing"
+	"time"
 
+	"github.com/stretchr/testify/require"
 	"infinite-canvas/backend/internal/app"
+	"infinite-canvas/backend/internal/editing"
 	"infinite-canvas/backend/internal/mediatools"
 )
 
@@ -33,7 +37,7 @@ func TestDesktopVideoShots(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "original.mp4")
-	cmd := exec.Command(bin, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=320x180:d=1[r];color=c=blue:s=320x180:d=1[b];color=c=green:s=320x180:d=1[g];[r][b][g]concat=n=3:v=1:a=0", "-f", "lavfi", "-i", "sine=duration=3", "-c:v", "libx264", "-c:a", "aac", path)
+	cmd := exec.Command(bin, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=320x180:d=1[r];color=c=blue:s=320x180:d=1[b];color=c=green:s=320x180:d=1[g];[r][b][g]concat=n=3:v=1:a=0,drawbox=x=240:y=0:w=80:h=180:c=white:t=fill", "-f", "lavfi", "-i", "sine=duration=3", "-c:v", "libx264", "-c:a", "aac", path)
 	mediatools.HideConsole(cmd)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("fixture: %v %s", err, output)
@@ -117,6 +121,117 @@ func TestDesktopVideoShots(t *testing.T) {
 			}
 		}
 	}
+	edit := func(id string, spec editing.VideoEdit, status int) []app.VideoOutput {
+		t.Helper()
+		data, err := json.Marshal(app.VideoEditRequest{ResourceID: id, VideoEdit: spec})
+		require.NoError(t, err)
+		w := httptest.NewRecorder()
+		env.router.ServeHTTP(w, httptest.NewRequest("POST", "/api/video-edits", bytes.NewReader(data)))
+		require.Equal(t, status, w.Code, w.Body.String())
+		require.NotContains(t, w.Body.String(), env.service.DataDir())
+		var envelope struct {
+			Data struct {
+				Outputs []app.VideoOutput `json:"outputs"`
+			} `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &envelope))
+		return envelope.Data.Outputs
+	}
+	pixel := func(frame app.VideoOutput) [3]uint32 {
+		t.Helper()
+		require.Equal(t, "image/png", frame.MimeType)
+		img, err := png.Decode(bytes.NewReader(read(frame.ID)))
+		require.NoError(t, err)
+		r, g, b, _ := img.At(10, 10).RGBA()
+		return [3]uint32{r, g, b}
+	}
+	frames := edit(source.ID, editing.VideoEdit{Operation: "frames", TimesMs: []int64{2999, 999, 1000, 0, 1000}}, 200)
+	require.Len(t, frames, 4)
+	require.Equal(t, int64(999), frames[1].TimeMs)
+	require.Greater(t, pixel(frames[0])[0], uint32(50000))
+	require.Greater(t, pixel(frames[1])[0], uint32(50000))
+	require.Greater(t, pixel(frames[2])[2], uint32(50000))
+	require.Greater(t, pixel(frames[3])[1], uint32(20000))
+	crop := edit(source.ID, editing.VideoEdit{Operation: "crop", Crop: &editing.VideoCrop{X: 240, Y: 20, Width: 80, Height: 100}}, 200)
+	require.Len(t, crop, 1)
+	require.Equal(t, 80, crop[0].Width)
+	require.Equal(t, 100, crop[0].Height)
+	require.True(t, crop[0].HasAudio)
+	for _, value := range pixel(edit(crop[0].ID, editing.VideoEdit{Operation: "frames", TimesMs: []int64{0}}, 200)[0]) {
+		require.Greater(t, value, uint32(50000), "crop must select the white strip")
+	}
+	trim := edit(source.ID, editing.VideoEdit{Operation: "trim", StartMs: 1200, EndMs: 1800}, 200)
+	require.Len(t, trim, 1)
+	require.True(t, trim[0].HasAudio)
+	require.InDelta(t, 600, trim[0].DurationMs, 45)
+	require.Greater(t, pixel(edit(trim[0].ID, editing.VideoEdit{Operation: "frames", TimesMs: []int64{0}}, 200)[0])[2], uint32(50000))
+	pair := edit(source.ID, editing.VideoEdit{Operation: "separate"}, 200)
+	require.Len(t, pair, 2)
+	require.False(t, pair[0].HasAudio)
+	packets := func(data []byte) []byte {
+		t.Helper()
+		cmd := exec.Command(bin, "-v", "error", "-i", "pipe:0", "-map", "0:v:0", "-c:v", "copy", "-f", "h264", "pipe:1")
+		mediatools.HideConsole(cmd)
+		cmd.Stdin = bytes.NewReader(data)
+		encoded, err := cmd.Output()
+		require.NoError(t, err)
+		require.NotEmpty(t, encoded)
+		return encoded
+	}
+	require.Equal(t, packets(original), packets(read(pair[0].ID)))
+	require.Equal(t, "audio", pair[1].Kind)
+	require.InDelta(t, 3000, pair[1].DurationMs, 50)
+	require.Equal(t, "RIFF", string(read(pair[1].ID)[:4]))
+	edit(pair[0].ID, editing.VideoEdit{Operation: "separate"}, 422)
+	edit(pair[1].ID, editing.VideoEdit{Operation: "separate"}, 404)
+	edit(path, editing.VideoEdit{Operation: "separate"}, 404)
+	for _, spec := range []editing.VideoEdit{
+		{Operation: "trim", StartMs: -1, EndMs: 1000}, {Operation: "trim", EndMs: 3001},
+		{Operation: "crop", Crop: &editing.VideoCrop{X: 242, Width: 80, Height: 40}},
+		{Operation: "crop", Crop: &editing.VideoCrop{X: 3, Width: 80, Height: 40}},
+		{Operation: "frames", TimesMs: []int64{1, 3000}}, {Operation: "frames", TimesMs: make([]int64, 31)},
+		{Operation: "frames", TimesMs: []int64{100}, EndMs: 200}, {Operation: "unknown"},
+	} {
+		edit(source.ID, spec, 422)
+	}
+	// Cancel after a real image has been written but before the rest of the
+	// batch can be published. No partial resources or staging directory survive.
+	before, err := env.service.Resources(owner.ID, 100)
+	require.NoError(t, err)
+	cancelled, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	times := make([]int64, 30)
+	for i := range times {
+		times[i] = int64(i * 100)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := env.service.EditLocalVideo(cancelled, owner.ID, app.VideoEditRequest{ResourceID: source.ID, VideoEdit: editing.VideoEdit{Operation: "frames", TimesMs: times}})
+		done <- err
+	}()
+	ticks := time.NewTicker(5 * time.Millisecond)
+	defer ticks.Stop()
+waitForFrame:
+	for {
+		select {
+		case err := <-done:
+			t.Fatalf("frame extraction ended before cancellation: %v", err)
+		case <-ticks.C:
+			paths, err := filepath.Glob(filepath.Join(env.service.DataDir(), ".video-edit-*", "frame-0.png"))
+			require.NoError(t, err)
+			if len(paths) > 0 {
+				cancel()
+				break waitForFrame
+			}
+		}
+	}
+	require.ErrorIs(t, <-done, context.Canceled)
+	after, err := env.service.Resources(owner.ID, 100)
+	require.NoError(t, err)
+	require.Len(t, after, len(before))
+	dirs, err := filepath.Glob(filepath.Join(env.service.DataDir(), ".video-edit-*"))
+	require.NoError(t, err)
+	require.Empty(t, dirs)
 	if !bytes.Equal(original, read(source.ID)) {
 		t.Fatal("source changed")
 	}

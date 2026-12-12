@@ -15,6 +15,7 @@ import { ART_CRITIQUE_NODE_TYPE } from "@/lib/art-critique/contracts";
 import { getNodeDefinition, getNodeMinSize, shouldKeepAspectRatio } from "@/lib/canvas/node-registry";
 import { CanvasNodeContent } from "./canvas-node-content";
 import { CanvasVideoCropEditor, type CanvasVideoCropRect } from "./canvas-video-crop-dialog";
+import { nativeVideoPreview } from "@/services/api/video-edits";
 import { CanvasImageCropEditor, type CanvasImageCropRect } from "./canvas-node-crop-dialog";
 import { CanvasImageAnnotationEditor } from "./canvas-node-annotation-dialog";
 import { CanvasImageMaskEditor, type CanvasImageMaskEditPayload } from "./canvas-node-mask-edit-dialog";
@@ -481,7 +482,7 @@ export const CanvasNode = React.memo(function CanvasNode({
                     ) : null}
                     {videoCropActive && hasVideoContent ? (
                         <CanvasVideoCropEditor
-                            videoUrl={data.metadata?.content || ""}
+                            videoUrl={nativeVideoPreview(data.metadata) || data.metadata?.content || ""}
                             videoDimensions={{
                                 width: Math.max(1, data.metadata?.naturalWidth || data.width),
                                 height: Math.max(1, data.metadata?.naturalHeight || data.height),

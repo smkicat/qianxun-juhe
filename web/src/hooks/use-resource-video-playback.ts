@@ -32,9 +32,9 @@ export function useResourceVideoPlayback(storageKey: string, fallback: string, a
             .then((resolved) => {
                 if (cancelled) return;
                 if (typeof resolved !== "string") {
-                    ownedUrl = URL.createObjectURL(resolved.blob);
+                    if ("blob" in resolved) ownedUrl = URL.createObjectURL(resolved.blob);
                     setCompatible(resolved.compatible);
-                    setUrl(ownedUrl);
+                    setUrl("url" in resolved ? resolved.url : ownedUrl);
                 } else setUrl(resolved);
             })
             .catch((error) => {

@@ -27,27 +27,45 @@ func RegisterUserDataRoutes(r *gin.RouterGroup, svc *app.Service) {
 func RegisterDesktopUserDataRoutes(r *gin.RouterGroup, svc *app.Service) {
 	registerUserDataRoutes(r, svc)
 	busy := make(chan struct{}, 1)
-	for _, action := range []string{"analyze", "extract"} {
-		r.POST("/video-shots/"+action, func(c *gin.Context) {
+	for _, path := range []string{"/video-shots/analyze", "/video-shots/extract", "/video-edits"} {
+		r.POST(path, func(c *gin.Context) {
 			user, err := currentUser(c, svc)
 			if err != nil {
 				failService(c, err)
 				return
 			}
 			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4<<10)
+			select {
+			case busy <- struct{}{}:
+				defer func() { <-busy }()
+			default:
+				fail(c, http.StatusConflict, errors.New("本机正在处理视频，请稍后再试"))
+				return
+			}
+			if path == "/video-edits" {
+				var req app.VideoEditRequest
+				if err := c.ShouldBindJSON(&req); err != nil {
+					fail(c, http.StatusBadRequest, errors.New("视频处理参数无效"))
+					return
+				}
+				outputs, err := svc.EditLocalVideo(c.Request.Context(), user.ID, req)
+				if err != nil {
+					if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+						fail(c, http.StatusRequestTimeout, errors.New("视频处理已取消或超时"))
+						return
+					}
+					failService(c, err)
+					return
+				}
+				ok(c, gin.H{"outputs": outputs})
+				return
+			}
 			var req app.VideoShotRequest
 			if err := c.ShouldBindJSON(&req); err != nil {
 				fail(c, http.StatusBadRequest, errors.New("拆镜参数无效"))
 				return
 			}
-			select {
-			case busy <- struct{}{}:
-				defer func() { <-busy }()
-			default:
-				fail(c, http.StatusConflict, errors.New("已有拆镜任务正在处理，请稍后再试"))
-				return
-			}
-			result, err := svc.ProcessVideoShots(c.Request.Context(), user.ID, req, action == "extract")
+			result, err := svc.ProcessVideoShots(c.Request.Context(), user.ID, req, path == "/video-shots/extract")
 			if err != nil {
 				failService(c, err)
 				return

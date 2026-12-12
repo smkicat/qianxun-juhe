@@ -13,6 +13,7 @@ import { canvasNodeVideoPreviewUrl } from "@/lib/canvas/canvas-media-preview";
 import { cacheResourceObjectUrl } from "@/services/resource-blob-cache";
 import { resourceIdFromStorageKey } from "@/services/api/resources";
 import { resolveMediaUrl } from "@/services/file-storage";
+import { nativeVideoPreview } from "@/services/api/video-edits";
 import type { CanvasNodeData, Position, ViewportTransform } from "@/types/canvas";
 
 type CanvasVideoInlineTrimProps = {
@@ -64,7 +65,7 @@ export function CanvasVideoInlineTrim({ node, busy, onCancel, onConfirm }: Canva
     const timelineRef = useRef<HTMLDivElement>(null);
     const durationRef = useRef<HTMLOutputElement>(null);
     const dragRef = useRef<DragSession | null>(null);
-    const [videoUrl, setVideoUrl] = useState(node.metadata?.content || "");
+    const [videoUrl, setVideoUrl] = useState(() => nativeVideoPreview(node.metadata) || node.metadata?.content || "");
     const [durationMs, setDurationMs] = useState(Math.max(0, node.metadata?.durationMs || 0));
     const [range, setRange] = useState<InlineVideoTrimRange>(() => ({ startMs: 0, endMs: Math.max(INLINE_VIDEO_TRIM_MIN_MS, node.metadata?.durationMs || INLINE_VIDEO_TRIM_MIN_MS) }));
     const [frames, setFrames] = useState<string[]>([]);
@@ -77,6 +78,11 @@ export function CanvasVideoInlineTrim({ node, busy, onCancel, onConfirm }: Canva
         const storageKey = node.metadata?.storageKey || "";
         const fallback = node.metadata?.content || "";
         const resolve = async () => {
+            const preview = nativeVideoPreview(node.metadata);
+            if (preview) {
+                setVideoUrl(preview);
+                return;
+            }
             const cached = resourceIdFromStorageKey(storageKey) ? await cacheResourceObjectUrl(storageKey) : null;
             const nextUrl = cached || await resolveMediaUrl(storageKey, fallback);
             if (!cancelled) setVideoUrl(nextUrl || fallback);

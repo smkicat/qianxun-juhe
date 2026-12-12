@@ -14,6 +14,7 @@ export type CanvasUploadStatus = {
     total: number;
     done?: boolean;
     error?: boolean;
+    cancel?: () => void;
 };
 
 type CanvasTheme = (typeof canvasThemes)[keyof typeof canvasThemes];
@@ -51,6 +52,10 @@ export function CanvasUploadStatusToast({ status, theme }: { status: CanvasUploa
                         {status.detail}
                     </span>
                 </span>
+                {status.cancel && status.step < status.total && !status.done && !status.error && (
+                    <button type="button" className="pointer-events-auto shrink-0 rounded px-1 py-1 text-xs hover:underline"
+                        onPointerDown={(event) => event.stopPropagation()} onClick={status.cancel}>取消处理</button>
+                )}
                 <span className="shrink-0 rounded-full border px-2 py-1 text-[var(--fs-tiny)] font-semibold tabular-nums" style={{ background: theme.spatial.surface, borderColor: theme.toolbar.border, color: theme.node.muted }}>
                     {status.step}/{status.total}
                 </span>

@@ -8,6 +8,7 @@ export async function acquireCanvasVideoSource(storageKey?: string, fallback = "
     const resolved = await resolveResourceVideoPlayback(storageKey || "", fallback, requestSignal);
     requestSignal.throwIfAborted();
     if (typeof resolved === "string") return { url: resolved, release: () => undefined };
+    if ("url" in resolved) return { url: resolved.url, release: () => undefined };
     const url = URL.createObjectURL(resolved.blob);
     return { url, release: () => URL.revokeObjectURL(url) };
 }

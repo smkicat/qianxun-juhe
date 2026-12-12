@@ -12,6 +12,7 @@ import { useConfigStore, type AiConfig } from "@/stores/use-config-store";
 import { resolveMediaUrl } from "@/services/file-storage";
 import { cacheResourceObjectUrl } from "@/services/resource-blob-cache";
 import { resourceIdFromStorageKey } from "@/services/api/resources";
+import { nativeVideoPreview } from "@/services/api/video-edits";
 import { parseSrt, serializeSrtEntries } from "@/lib/timeline/srt-parser";
 import { DEFAULT_MAX_CHARS_PER_ENTRY, MAX_CHARS_PER_ENTRY_LIMIT, MIN_CHARS_PER_ENTRY, resegmentSrtEntries, splitLongEntry } from "@/lib/timeline/srt-resegment";
 import { buildFallbackHighlights, remapHighlightsAfterResegment } from "@/lib/timeline/subtitle-highlights";
@@ -79,7 +80,10 @@ export function CanvasSubtitleDialog({ node, open, projectId, config, onClose, o
         const applyUrl = (url: string) => {
             if (!cancelled) setVideoUrl(url);
         };
-        if (resourceIdFromStorageKey(storageKey)) {
+        const preview = nativeVideoPreview(node.metadata);
+        if (preview) {
+            applyUrl(preview);
+        } else if (resourceIdFromStorageKey(storageKey)) {
             void cacheResourceObjectUrl(storageKey)
                 .then((cached) => {
                     if (cancelled) return;

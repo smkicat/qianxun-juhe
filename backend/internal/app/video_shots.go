@@ -40,11 +40,17 @@ type VideoShot struct {
 	HasAudio   bool   `json:"hasAudio"`
 }
 
-func (s *Service) ProcessVideoShots(ctx context.Context, userID string, req VideoShotRequest, render bool) (*VideoShotResult, error) {
-	if !s.IsLocalMode() || req.ResourceID == "" || len(req.ResourceID) > 128 {
+type ownedVideo struct {
+	file     *os.File
+	info     os.FileInfo
+	revision string
+}
+
+func (s *Service) openOwnedVideo(userID, id string) (*ownedVideo, error) {
+	if !s.IsLocalMode() || id == "" || len(id) > 128 {
 		return nil, NewAppError(http.StatusBadRequest, "请选择已保存的本地视频")
 	}
-	resource, err := s.Resource(userID, req.ResourceID)
+	resource, err := s.Resource(userID, id)
 	if err != nil || resource == nil || resource.Status != model.ResourceStatusReady || resource.Provider != "local" || resource.Kind != "video" {
 		return nil, NewAppError(http.StatusNotFound, "本地视频不可用，请重新导入")
 	}
@@ -52,18 +58,49 @@ func (s *Service) ProcessVideoShots(ctx context.Context, userID string, req Vide
 	if err != nil {
 		return nil, NewAppError(http.StatusNotFound, "找不到本地视频文件")
 	}
-	defer file.Close()
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() || info.Size() != resource.Size {
+		file.Close()
 		return nil, NewAppError(http.StatusConflict, "原片已变化，请重新导入")
 	}
 	revision := fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s:%s:%d:%d", resource.ID, resource.ETag, info.Size(), info.ModTime().UnixNano())))
+	return &ownedVideo{file, info, revision}, nil
+}
+
+func (v *ownedVideo) checkOriginal() error {
+	current, err := os.Stat(v.file.Name())
+	if err != nil || !os.SameFile(v.info, current) || current.Size() != v.info.Size() || !current.ModTime().Equal(v.info.ModTime()) {
+		return NewAppError(http.StatusConflict, "原片已变化，请重新打开视频")
+	}
+	return nil
+}
+
+func (s *Service) importEditedFile(userID string, output editing.EditedFile, identity ...string) (*model.Resource, error) {
+	f, err := os.Open(output.Path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	stat, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	return s.UploadLocalResourceFile(userID, stat.Name(), stat.Size(), output.Kind, output.Info.Width, output.Info.Height, output.Info.DurationMs, f, identity...)
+}
+
+func (s *Service) ProcessVideoShots(ctx context.Context, userID string, req VideoShotRequest, render bool) (*VideoShotResult, error) {
+	video, err := s.openOwnedVideo(userID, req.ResourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer video.file.Close()
+	revision := video.revision
 	if render && (req.Revision != revision || req.Cuts == nil) {
 		return nil, NewAppError(http.StatusConflict, "请先重新检测原片")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
-	src, err := editing.OpenShotSource(ctx, file.Name())
+	src, err := editing.OpenShotSource(ctx, video.file.Name())
 	if err != nil {
 		return nil, NewAppError(http.StatusUnprocessableEntity, err.Error())
 	}
@@ -84,9 +121,8 @@ func (s *Service) ProcessVideoShots(ctx context.Context, userID string, req Vide
 	if err != nil {
 		return nil, NewAppError(http.StatusUnprocessableEntity, err.Error())
 	}
-	current, err := os.Stat(file.Name())
-	if err != nil || !os.SameFile(info, current) || current.Size() != info.Size() || !current.ModTime().Equal(info.ModTime()) {
-		return nil, NewAppError(http.StatusConflict, "原片已变化，请重新检测")
+	if err := video.checkOriginal(); err != nil {
+		return nil, err
 	}
 	// Validate every output before importing any. A retry after an interrupted
 	// import reuses ready resources for the same source, time range and label.
@@ -95,23 +131,13 @@ func (s *Service) ProcessVideoShots(ctx context.Context, userID string, req Vide
 			return nil, err
 		}
 		key := fmt.Sprintf("shots-v1:%s:%d:%d:%s", revision, shot.StartMs, shot.EndMs, req.Label)
-		importFile := func(path, kind string, duration int64) (*model.Resource, error) {
-			f, err := os.Open(path)
-			if err != nil {
-				return nil, err
-			}
-			defer f.Close()
-			stat, err := f.Stat()
-			if err != nil {
-				return nil, err
-			}
-			return s.UploadLocalResourceFile(userID, stat.Name(), stat.Size(), kind, shot.Info.Width, shot.Info.Height, duration, f, key+":"+kind)
-		}
-		video, err := importFile(shot.Clip, "video", shot.Info.DurationMs)
+		video, err := s.importEditedFile(userID, editing.EditedFile{Path: shot.Clip, Kind: "video", Info: shot.Info}, key+":video")
 		if err != nil {
 			return nil, err
 		}
-		frame, err := importFile(shot.Frame, "image", 0)
+		frameInfo := shot.Info
+		frameInfo.DurationMs = 0
+		frame, err := s.importEditedFile(userID, editing.EditedFile{Path: shot.Frame, Kind: "image", Info: frameInfo}, key+":image")
 		if err != nil {
 			return nil, err
 		}
