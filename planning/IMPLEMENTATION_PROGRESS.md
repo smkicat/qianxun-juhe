@@ -6,6 +6,44 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.7 正式发布与验收
+
+[GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.7) 的标签、源码和安装包对应 `039b1c1bc6a65b9036396a4c56de2b4e7f6f8a86`。已通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49040912957)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49040912956)、[Windows 构建与新装](https://github.com/smkicat/qianxun-juhe/actions/runs/49040928463)、[预览核验](https://github.com/smkicat/qianxun-juhe/actions/runs/49042112523) 和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49042305937)。[发布与校验回执](../release/published-v0.3.7.json) 中的安装包 SHA256 为 `d3bbd58e921bb49da42f717a77ec6db8791aa285e4ba69059af149d949d93f65`。
+
+Windows Server 2022 实测空目录安装、86 个协议包和 CLI 握手。原生窗口测试从四个测试工程起步，验证重开后从首页重复点击创建，同一创意只增加一个项目，画风、原文和分镜均可见。也覆盖首页首次点击项目、浅深色、CPU 深度组件检测、拆镜、剪辑、裁切、截帧、分离音视频和大纲。本机下载未签名安装器核对 SHA256、文件清单、原图标、媒体组件、依赖声明、插件 CRC 和清单，以及 18 个助手文件。没有执行下载的安装器或替换仍在运行的 v0.3.1，没有使用真实账号、深度模型下载或付费生成。
+
+[下载中心](https://qianxunjuhe.com/downloads) 的 Windows 镜像及 GitHub 链接均指向 v0.3.7。安装包与源码均通过 HTTPS 全量 SHA256 和 Range 206 测试，目录清单 SHA256 为 `79962b3baee5804372b2607f763d6a55da406e96fb3b104ecfc2708dd7e9a408`。核对目录、引用、更新源和文件占用后，移除分发站 v0.3.6 两个文件共 238,747,149 字节，保留 v0.3.7 两个文件 238,776,017 字节、v0.2.4 七个文件 1,017,406,739 字节。分发根目录全部文件合计 2,693,436,243 字节。旧版签名更新源、GitHub latest 及两种 Mac 预览包维持 v0.2.4。官网下载页通用升级提示沿用旧版文案，MyGo 需安装到新空目录，不迁移数据。
+
+### 双宿主同机对照
+
+使用核验后的 v0.3.7 前端，执行 `python scripts/measure-desktop-navigation.py --ui <解包的 ui 目录> --runs 3 --reopen`。SSD 三组空工作区，单位为毫秒。列依次为到达首页、后端、文档可交互、开始导航到首页挂载、首次点项目和后续切换。阶段可能重叠，以内容挂载为准。重开后首次点击均为 24 毫秒。两个宿主的首页耗时比 v0.3.6 同机记录有所增加，非同时跑的两批样本不足以判断原因。
+
+```text
+wails fresh 1 2523 849 238 2136 22 11 15 9
+wails reopen 1 1518 347 109 1193 26 10 9 9
+mygo fresh 1 1800 810 558 1421 24 11 11 19
+mygo reopen 1 1478 432 213 1134 24 9 11 16
+mygo fresh 2 1824 785 573 1504 22 9 10 9
+mygo reopen 2 1558 424 206 1228 22 10 9 12
+wails fresh 2 1865 681 127 1487 23 9 9 10
+wails reopen 2 1494 353 111 1195 24 9 11 11
+wails fresh 3 1833 670 151 1472 26 13 11 10
+wails reopen 3 1522 346 96 1207 24 11 10 18
+mygo fresh 3 1805 801 504 1396 29 11 12 15
+mygo reopen 3 1496 431 201 1154 25 10 11 24
+wails fresh median_ms 1865 681 151 1487 23 10
+wails reopen median_ms 1518 347 109 1195 24 10
+mygo fresh median_ms 1805 801 558 1421 24 11
+mygo reopen median_ms 1496 431 206 1154 24 11
+```
+
+### 同一提交的专项补测
+
+- QTV-GEN-005。在 Chrome 临时挂载实际提示词优化面板，隔离模型目录和请求，用返回失败再成功的本地模拟服务。首次失败后原词“清晨的车站”保持不变。第二次成功也未提前替换，编辑结果再点「采用」才收到回填。未调用线上优化或反推。
+- QTV-IMAGE-002。使用 320×200 合成几何图在 Chrome 浅深色模式分别挂载现有角度和打光面板。角度选俯拍、广角，确认得到水平 0°、俯仰 60°，重置恢复水平 45° 和标准视角。打光测试智能描述、手动轮廓光、亮度 51 和颜色 #ccaabb，重置恢复亮度 50，关闭回调生效。两类面板均只截取确认参数，没有提交生成。另在 web 运行 `bun test test/canvas-emotion-edit-plan.test.ts test/canvas-angle-dialog.test.ts test/prompt-optimizer-drawer.test.ts`，6 项通过。
+- QTV-TIMELINE-005。在 backend 执行 `go test -count=1 -v ./internal/assistantturns ./internal/operations -run '^Test(TimelineReceiptReconstructionAndRealUndo|TimelineChangeCannotAuthorizeOtherDocumentDifferences|MultiwriteTimelineUndoChecksAllDocumentFields|ForeignOwnerCannotUndoOrReadScope|TimelineUpdatePreservesOtherFieldsAndRejectsUnauthorizedSources)$'`，5 项通过。隔离 SQLite 夹具验证助手回执重建、正常撤销、保护后续手工编辑、拒绝无关字段和其他用户操作。模拟存储验证非法素材引用不产生提交。未将此作为自然语言审批、真实模型剪辑或插件交付验收。
+- 本次补测后 80 项中 62 项局部验证、5 项历史记录、4 项待核实、9 项仍有缺口。
+
 ## 2026-12-13 · v0.3.7 首页创意和结构化分镜
 
 对应 QTV-SHELL-001、GEN-001、SKILL-003。首页保留空画布入口，新增从原文或模板创建画布项目。复用短剧画布的画风、原文、分镜、连线，生成可编辑的分镜提示词和助手引用草稿。未触发真实模型调用。五个模板给出拍摄和剪辑建议，没有执行原片分析、自动剪辑或成片导出。

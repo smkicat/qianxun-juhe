@@ -11,15 +11,16 @@
 
 ## MyGo 新架构与 v0.2.4 的区别
 
-**Windows v0.3.6 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.6/QianxunJuhe-v0.3.6-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.6/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.6)
+**Windows v0.3.7 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.7/QianxunJuhe-v0.3.7-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.7/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.7)
 
-| 使用场景 | v0.2.4 | v0.3.6 Windows |
+| 使用场景 | v0.2.4 | v0.3.7 Windows |
 | --- | --- | --- |
 | 桌面架构 | Wails v2 | MyGo 独立入口，复用 React 创作界面与本机 Go 服务 |
 | 启动 | 在 Wails 启动回调中加载工作区 | 窗口与工作区并行启动，标题栏显示进度，失败时弹出原生提示 |
 | 协议插件 | 初始化时在工作区保存随包副本 | 复用已校验的 86 个随包归档，自装插件继续单独保存 |
 | 剪辑插件 | 由整个编辑器刷新各面板 | 只更新发生变化的面板，单个插件渲染出错时其他面板可继续编辑 |
 | 首次打开 | 使用原用户工作区 | 从空项目库开始，工程在安装目录的 `data/workspace`，浏览器配置在 `data/webview` |
+| 首页创作 | 新建空画布 | 输入原文或从五个示例开始，自选风格并创建可编辑分镜和助手草稿 |
 | 登录 | 支持浏览器授权与复制链接 | 账户入口持续显示打开登录页、等待浏览器授权和完成登录的进度 |
 | 侧栏 | 设置分区分别维护选中状态 | 首次打开首页可直接点击项目，问号按钮打开新手引导，浅深色和折叠状态均有选中高亮 |
 | 画布查找 | 快捷搜索 | 可常驻的节点大纲，支持分组与类型筛选、多选、展开定位和拖入助手草稿 |
@@ -101,6 +102,8 @@
 
 | 前端与位置 | 宿主 | 首次至首页 | 重开至首页 | 重开后首次点项目 | 再次切换 |
 | --- | --- | ---: | ---: | ---: | ---: |
+| v0.3.7 · SSD | Wails | 1.865 秒 | 1.518 秒 | 24 毫秒 | 10 毫秒 |
+| v0.3.7 · SSD | MyGo | 1.805 秒 | 1.496 秒 | 24 毫秒 | 11 毫秒 |
 | v0.3.6 · SSD | Wails | 1.632 秒 | 1.397 秒 | 27 毫秒 | 11 毫秒 |
 | v0.3.6 · SSD | MyGo | 1.651 秒 | 1.354 秒 | 31 毫秒 | 11 毫秒 |
 | v0.3.5 · SSD | Wails | 1.633 秒 | 1.397 秒 | 34 毫秒 | 11 毫秒 |
@@ -114,13 +117,13 @@
 
 每种宿主各运行 3 轮。同一版本的两种宿主共享 Go 业务服务和同一份安装包前端，跨版本数据来自不同批次。原始采样、机械硬盘对照、原生服务分段计时和复测命令见[实施记录](planning/IMPLEMENTATION_PROGRESS.md)。
 
-本次 v0.3.6 测试里，Wails 和 MyGo 重开后首次点击「项目」的中位耗时分别为 27 和 31 毫秒，后续切换均为 11 毫秒。每个宿主仅测 3 个空工作区，不能由此推断所有工程的速度。
+本次 v0.3.7 重开后首次点击「项目」均为 24 毫秒，之后 Wails 和 MyGo 切换的中位数分别为 10 和 11 毫秒。两个宿主到达首页的耗时均高于上一轮记录。每个宿主每轮只测 3 个空工作区，无法据此确定差异原因。
 
 ## 下载与安装
 
 | 平台 | 分发方式 | 当前状态 |
 | --- | --- | --- |
-| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.6 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.6)，已验证新装、启动、主题与组件检测 |
+| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.7 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.7)，已验证新装、启动、主题与组件检测 |
 | macOS Apple Silicon / Intel | DMG 安装包；ZIP 用于应用内更新 | v0.2.4 预览版，两种架构均已构建，尚无真实 Mac 安装与交互验收 |
 
 优先从[官网发布中心](https://qianxunjuhe.com/downloads)下载，macOS 默认选择 Apple Silicon（ARM64），Intel 用户可在下拉框切换。网络不畅时，可使用页面中的 GitHub 备用下载，并核对对应文件的 SHA256。
