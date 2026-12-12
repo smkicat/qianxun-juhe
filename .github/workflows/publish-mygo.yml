@@ -64,7 +64,10 @@ jobs:
               with path.open("rb") as f:
                   hashes[name] = hashlib.file_digest(f, "sha256").hexdigest()
               assert asset["digest"] == "sha256:" + hashes[name]
-          assert (root/"assets/SHA256SUMS.txt").read_text().splitlines() == [f"{hashes[name]}  {name}" for name in (setup,source)]
+          # Git for Windows marks binary files with '*' after the digest separator.
+          lines = (root/"assets/SHA256SUMS.txt").read_text().splitlines()
+          for line, name in zip(lines, (setup, source), strict=True):
+              assert line in (f"{hashes[name]} *{name}", f"{hashes[name]}  {name}"), name
           with tarfile.open(root/"assets"/source) as archive:
               assert archive.pax_headers["comment"] == sha
               for name in ("LICENSE","NOTICE","THIRD_PARTY_NOTICES.md","backend/cmd/desktoplab/go.mod","scripts/build-mygo-windows.py"):
