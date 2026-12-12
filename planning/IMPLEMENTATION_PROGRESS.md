@@ -6,6 +6,47 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.4 正式发布与验收
+
+[正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.4) 对应 `1d287d1391412ed1f79f79a1512119b2a36cb57b`。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49022387230)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49022387161)、[Windows 新装与测试](https://github.com/smkicat/qianxun-juhe/actions/runs/49022485341)、[预览包核对](https://github.com/smkicat/qianxun-juhe/actions/runs/49023740424) 和 [正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49023971211) 已通过。[验收回执](../release/published-v0.3.4.json) 登记安装包、源码和校验值。
+
+Windows Server 2022 使用打包的 FFmpeg 执行真实拆镜测试，安装到空目录后验证 86 个插件与 CLI 的 MCP 握手。原生窗口测试覆盖创建、编辑、重开、损坏的工作区、侧栏点击、深度组件检查、拆镜和视频读取。本机下载并核对 SHA256，解包检查原图标、媒体、许可、86 个插件的 CRC 与清单，以及 18 个助手宿主文件。没有运行下载的安装器、替换用户正在使用的 v0.3.1、测试真实账号授权、下载模型或付费调用。
+
+下载中心与 GitHub 的 Windows 主、备下载均为 v0.3.4，实测安装包与源码 HTTPS 全量哈希、Range 206 和目录结构。下载中心移除 v0.3.3 两个分发文件（238,662,617 字节），保留 v0.3.4 两个文件（238,699,029 字节）与 v0.2.4 七个文件（1,017,406,739 字节），共两个版本。含独立组件的站点文件共 2,693,359,192 字节。三份旧签名更新清单、GitHub latest 和 Mac 预览均保留 v0.2.4。网站通用升级提示仍按旧版描述，MyGo 以专属说明为准，必须新装，旧工作区不会自动带入。
+
+### 菜单与启动
+
+使用解包校验后的 UI，在本机 SSD 上执行 `python scripts/measure-desktop-navigation.py --ui <已校验的 UI 目录> --runs 3 --reopen`，两种宿主交替运行。每行从左至右为到达首页、后端、文档可交互、导航至首页、首次项目点击、后续三次点击，单位毫秒。中位数行最后一项是后续点击的汇总中位数。阶段有重叠，不能相加。统计到项目库挂载，不包含最终绘制。
+
+```text
+wails fresh 1 2221 692 168 1879 36 25 11 9
+wails reopen 1 1359 363 94 1013 26 15 31 11
+mygo fresh 1 1978 802 527 1584 35 16 9 11
+mygo reopen 1 1256 416 203 940 27 14 31 17
+mygo fresh 2 1637 801 536 1261 32 12 10 10
+mygo reopen 2 1346 466 288 1028 26 12 10 10
+wails fresh 2 1644 716 172 1309 28 17 14 10
+wails reopen 2 1391 337 86 1071 26 14 12 11
+wails fresh 3 1679 707 180 1344 29 15 9 9
+wails reopen 3 1388 350 105 1068 30 10 9 9
+mygo fresh 3 1714 843 569 1319 31 14 12 10
+mygo reopen 3 1337 453 236 1008 29 11 9 9
+wails fresh median_ms 1679 707 172 1344 29 11
+wails reopen median_ms 1388 350 94 1068 26 11
+mygo fresh median_ms 1714 802 536 1319 32 11
+mygo reopen median_ms 1337 453 236 1008 27 11
+```
+
+### 补充验证
+
+- 用临时 Go 测试覆盖层运行实际拆镜代码，验证中文「AI 生成」角标、变帧率、取消和拒绝伪装成本地 MP4 的播放列表。使用 `-display_rotation:v:0 90` 写入并通过 ffprobe 复核旋转信息，640×360 视频转出 360×640。旧的 rotate 标志在这版 FFmpeg 未生成旋转元数据，未用作通过依据。
+- 24 fps、320×180、30 分钟双色测试片在 1799 秒处识别切点，探测与分析约 2.90 秒，含生成共 10.09 秒。1080p、30 fps、9 秒有声 testsrc2 与色条拼接片在 6 秒处识别切点，探测与分析约 0.52 秒，含转码、角标、代表帧共 4.04 秒。不含素材入库和画布绘制，均为单次合成样本，不能据此估算真实长片速度。
+- QTV-CANVAS-003/004/007 在 Windows 单独执行 `bun test test/<名称>.test.ts`，名称为 `canvas-node-search`、`canvas-spatial-index`、`canvas-layout-categories`、`canvas-media-performance`、`canvas-appearance`、`canvas-theme-isolation`、`canvas-external-document-merge`、`canvas-external-revision`、`canvas-external-revision-store`，共 75 项通过。空间索引另用 100×100 规则网格和一个大容器，在 10%、25%、50%、100%、200% 各取 6 个 1920×1080 视口，未限量结果与逐项几何求交的内容、顺序均一致。未测实际绘制帧率、加载媒体后的内存峰值和远景渲染上限。
+- QTV-IMAGE-001/004 与 QTV-ASSET-004 执行 `bun test test/canvas-grid-split.test.ts test/canvas-image-annotation.test.ts test/canvas-generation-history-picker.test.ts test/canvas-generation-history-preview-resolve.test.ts test/local-external-asset-sources.test.ts`，21 项通过。Windows 执行 `go test ./internal/eagle -count=1` 时当前用户没有创建符号链接的系统权限。单独排除 `TestPathJailCanonicalizesLibrarySymlinkAndRejectsEscapingSymlinks` 后其余 16 项通过，Linux 全量后端检查通过。未修改系统权限或接入真实外部素材库。
+- 初次 Windows 接口回归未关闭测试数据库，临时目录遗留 24 个测试文件（81,459,984 字节）。仅修复测试资源释放顺序，未手动删除数据库。复跑整个 handler 包通过。
+
+本次补测后矩阵计数为 51 项局部、5 项历史、15 项待核实、9 项缺口，80 个 ID 完整。下方保留各阶段当时的记录。
+
 ## 2026-12-13 · QTV-MEDIA-003 自动拆镜
 
 新增本地视频切点检测、手工增删与调整、独立片段与代表帧、分镜表和右上角文字。输出均为派生资源，画布整组插入与撤销。撤销、更改工程或取消不会删除原视频。已保存到素材库的资源不会随撤销删除。切点最多 63 个，单段最短 250 毫秒，支持 30 分钟以内的原片。检测对硬切更敏感，尚未验证全部转场、长视频、旋转元数据和变帧率素材。角标仅支持 Windows。
