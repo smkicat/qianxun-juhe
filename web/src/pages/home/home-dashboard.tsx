@@ -3,13 +3,14 @@ import { Link, useNavigate } from "react-router";
 import type { CanvasLibrarySummary } from "@/services/api/workspace-data";
 import { ProjectPreview } from "@/components/canvas/canvas-project-card";
 import { beefTVCapabilityItems } from "./home-data";
+import { HomeStarter } from "./home-starter";
 function formatDate(value: string) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "刚刚更新";
     return new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date).replaceAll("/", "-");
 }
 
-export function HomeDashboard({ projects, loading, error, onRetry }: { projects: CanvasLibrarySummary[]; loading: boolean; error: boolean; onRetry: () => void }) {
+export function HomeDashboard({ projects, loading, error, onRetry, starterReady = false }: { projects: CanvasLibrarySummary[]; loading: boolean; error: boolean; onRetry: () => void; starterReady?: boolean }) {
     const navigate = useNavigate();
     return (
         <main className="beeftv-home" aria-label="千寻聚合 首页">
@@ -17,10 +18,13 @@ export function HomeDashboard({ projects, loading, error, onRetry }: { projects:
                 <span className="beeftv-home-dot-base" aria-hidden />
                 <span className="beeftv-home-dot-flow" aria-hidden />
                 <span className="beeftv-home-dot-flow beeftv-home-dot-flow-delay" aria-hidden />
-                <button type="button" className="beeftv-home-create" onClick={() => navigate("/canvas?mode=new")}>
-                    <span className="beeftv-home-create-icon"><Plus /></span>
-                    <span className="beeftv-home-create-title">新建画布创作</span>
-                </button>
+                <div className="beeftv-home-start">
+                    <button type="button" className="beeftv-home-create" onClick={() => navigate("/canvas?mode=new")}>
+                        <span className="beeftv-home-create-icon"><Plus /></span>
+                        <span className="beeftv-home-create-title">新建画布创作</span>
+                    </button>
+                    <HomeStarter ready={starterReady} />
+                </div>
             </section>
 
             <nav className="beeftv-capabilities" aria-label="创作能力">

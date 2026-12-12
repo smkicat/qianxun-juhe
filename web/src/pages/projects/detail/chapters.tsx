@@ -579,7 +579,10 @@ export default function ProjectChaptersView({ detail, refreshProject }: ProjectD
                     queuePendingStoryboardRecovery({
                         taskId: completedTask.id,
                         chapterId: taskChapterId,
-                        rows: chapterStoryboardFromGenerationTask(completedTask).rows,
+                        rows: chapterStoryboardFromGenerationTask(completedTask, {
+                            characters: chapterStoryboardCharacters(detail, taskChapterId),
+                            assets: chapterStoryboardAssets(detail),
+                        }).rows,
                     });
                     message.info("有已生成的分镜待核对后再写入");
                     recoveredTaskIdsRef.current.add(task.id);

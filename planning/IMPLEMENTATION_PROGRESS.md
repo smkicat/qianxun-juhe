@@ -6,6 +6,22 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · v0.3.7 首页创意和结构化分镜
+
+对应 QTV-SHELL-001、GEN-001、SKILL-003。首页保留空画布入口，新增从原文或模板创建画布项目。复用短剧画布的画风、原文、分镜、连线，生成可编辑的分镜提示词和助手引用草稿。未触发真实模型调用。五个模板给出拍摄和剪辑建议，没有执行原片分析、自动剪辑或成片导出。
+
+在 web 运行 `bun run typecheck`、`bun run lint` 及以下命令，16 个文件共 95 项测试通过。
+
+```sh
+bun test test/project-chapter-storyboard.test.ts test/project-chapter-skill-runtime.test.ts test/project-chapter-task-recovery.test.ts test/storyboard-submission.test.ts test/chapter-asset-breakdown.test.ts test/canvas-character-reference.test.ts test/canvas-task-bind-cutover.test.ts test/canvas-workflow-builder.test.ts test/canvas-storyboard-context.test.ts test/canvas-storyboard-panel.test.ts test/canvas-storyboard-rows-parse.test.ts test/canvas-storyboard-assets.test.ts test/canvas-storyboard-references.test.ts test/agent-product-entry-retired.test.tsx test/canvas-local-new-project-bootstrap.test.ts test/home-dark-palette.browser.test.ts
+```
+
+- 自由创意加五套示例与四种导演风格共 24 种组合，逐一验证工程内节点 ID、画风快照、引用展开、镜头时长及模板内容。章节 rows 和模板 shots 都转换为可编辑的镜头。失败任务、有问题的镜头、无效时长及未知素材不会替换旧分镜。同名角色只保留名字，不猜选资产版本。
+- 在 Chrome 以 1100、910、620 和 375 像素宽度检查首页输入和模板菜单。浅色与深色均已查看，未发生横向溢出。Windows 隔离测试使用本地媒体组件，原生窗口验证首次点项目、组件检测、视频加工、尾帧、大纲，并从首页连续两次提交同一创意。只创建一个项目，原文、画风、分镜均可见，两个引用均落盘。
+- 另用临时桌面测试夹具在首次写入前模拟中断，以及写入成功后模拟回执丢失。两次重试各自只留下一个项目。第二个项目使用商品短片和纪实跟拍示例，重开第一个项目恢复其独立草稿。手动缩放后分镜表宽度从 415 变成 383 像素，重开时宽度仍为 383，左上角坐标均为 (388, 315)。临时测试未替代标准桌面回归。
+
+真实线上模型出片、付费对话、两种 Mac 架构尚未验收。矩阵共 80 项，59 项有局部验证，5 项只有历史记录，7 项待核实，9 项存在缺口。
+
 ## 2026-12-13 · Windows v0.3.6 正式发布与验收
 
 [GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.6) 的标签、源码和安装包对应 `8817ff703d4f0d18f90ab1bb535841c465bc56fb`。已通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49034395444)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49034395473)、[Windows 构建与新装](https://github.com/smkicat/qianxun-juhe/actions/runs/49034410346)、[预览核验](https://github.com/smkicat/qianxun-juhe/actions/runs/49035623284) 和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49035836769)。[发布与校验回执](../release/published-v0.3.6.json) 中的安装包 SHA256 为 `bc2fa240e7fdf5101411017af75d8c8b238af6f7d36d1f34a4feb3e098e41418`。

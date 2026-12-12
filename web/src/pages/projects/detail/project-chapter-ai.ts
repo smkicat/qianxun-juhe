@@ -61,8 +61,8 @@ export function chapterAssetsFromGenerationTask(task: GenerationTask) {
     return parseChapterAssetBreakdown(result.text);
 }
 
-export function chapterStoryboardFromGenerationTask(task: GenerationTask) {
-    return storyboardRowsFromTask(task);
+export function chapterStoryboardFromGenerationTask(task: GenerationTask, context: Pick<ChapterStoryboardGenerationInput, "characters" | "assets">) {
+    return storyboardRowsFromTask(task, context);
 }
 
 export function chapterStoryboardApprovalSnapshot(inputJson?: string): ChapterStoryboardApprovalSnapshot | null {
@@ -157,7 +157,7 @@ export async function generateChapterStoryboard(input: ChapterStoryboardGenerati
     }, options?.expectedScope ? { expectedScope: options.expectedScope } : undefined);
     options?.onTaskUpdate?.(task);
     const completed = await waitForGenerationTask(task.id, { initialTask: task, useTextEvents: true, onTaskUpdate: options?.onTaskUpdate, expectedScope: options?.expectedScope });
-    return { ...storyboardRowsFromTask(completed), skillCount: skillExecution.selectedSkills.length, taskId: completed.id };
+    return { ...chapterStoryboardFromGenerationTask(completed, input), skillCount: skillExecution.selectedSkills.length, taskId: completed.id };
 }
 
 async function runProjectTextTask(input: ChapterAnalysisInput, operation: string, promptTemplateVariables: Record<string, string>, options?: ChapterTaskOptions) {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { useCanvasStore } from "@/stores/canvas/use-canvas-store";
@@ -6,11 +6,13 @@ import { useUserStore } from "@/stores/use-user-store";
 import { listWorkspaceCanvasProjectsPage, type CanvasLibrarySummary } from "@/services/api/workspace-data";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
 import { loadCanvasPage } from "@/lib/workspace-route-modules";
+import { getActiveUserScopeEpoch, subscribeUserScope } from "@/lib/user-scope";
 import { listCanvasWorkspaceProjectRoots, previewNodesForWorkspaceProject } from "@/lib/canvas/canvas-workspace-project";
 import { HomeDashboard } from "./home-dashboard";
 import "./home-dashboard.css";
 
 export default function HomePage() {
+    const epoch = useSyncExternalStore(subscribeUserScope, getActiveUserScopeEpoch, getActiveUserScopeEpoch);
     const userId = useUserStore((state) => state.user?.id);
     const storageMode = useUserStore((state) => state.storageMode);
     const sessionHydrated = useUserStore((state) => state.hydrated);
@@ -37,5 +39,7 @@ export default function HomePage() {
         })), [localProjects]);
     const projects = localMode ? localSummaries : query.data?.projects || [];
 
-    return <HomeDashboard projects={projects} loading={!sessionHydrated || !localHydrated || (!localMode && Boolean(userId) && query.isPending)} error={!localMode && query.isError} onRetry={() => void query.refetch()} />;
+    return <HomeDashboard key={epoch} starterReady={localHydrated && (localMode || (sessionHydrated && query.isSuccess))}
+        projects={projects} loading={!sessionHydrated || !localHydrated || (!localMode && Boolean(userId) && query.isPending)}
+        error={!localMode && query.isError} onRetry={() => void query.refetch()} />;
 }

@@ -16,6 +16,7 @@ import {
     createStoryboardRow,
     expandStoryboardTextMentions,
     storyboardRowsFromTask,
+    storyboardRowsOutputContract,
     storyboardPromptTemplateMetadata,
 } from "@/lib/canvas/canvas-project-domain";
 import { buildNodeMentionReferences } from "@/lib/canvas/canvas-resource-references";
@@ -172,18 +173,25 @@ export function useCanvasStoryboard({
             assertCurrent();
             setNodes((current) => current.map((node) => node.id === nodeId ? { ...node, metadata: { ...node.metadata, composerContent: prompt, status: NODE_STATUS_LOADING, taskStage: "正在创建任务", taskProgress: 0, errorDetails: undefined, ...skillExecution.metadata } } : node));
             assertCurrent();
+            const canvasAssets = buildStoryboardAssetCatalog(nodesRef.current);
+            const requirements = [
+                "输出可直接编辑并用于批量生成图片和视频的分镜表。",
+                requestedShotCount ? `共 ${requestedShotCount} 镜。` : "",
+                shotDurationSeconds ? `每镜 ${shotDurationSeconds} 秒。` : "",
+            ].join("");
+            const taskPrompt = [skillExecution.prompt, storyboardRowsOutputContract(requirements)].join("\n\n");
             const request = {
                 projectId,
                 type: "canvas_text",
                 operation: "storyboard",
-                prompt: skillExecution.prompt,
+                prompt: taskPrompt,
                 model: generationConfig.model,
                 ...(logicalModelIDForConfig(generationConfig) ? { logicalModelId: logicalModelIDForConfig(generationConfig) } : {}),
                 input: {
                     mode: "text",
-                    prompt: skillExecution.prompt,
-                    canvasAssets: buildStoryboardAssetCatalog(nodesRef.current),
-                    requirements: "输出可直接编辑并用于批量生成图片和视频的分镜表。",
+                    prompt: taskPrompt,
+                    canvasAssets,
+                    requirements,
                     projectStyle: storyboardContext.projectStyle,
                     characters: storyboardContext.characters,
                     shotDurationSeconds,
@@ -223,7 +231,10 @@ export function useCanvasStoryboard({
                 useTextEvents: true,
                 onTaskUpdate: (next) => { if (!signal.aborted && scope === getActiveUserScope()) setNodes((current) => current.map((node) => node.id === nodeId ? { ...node, metadata: { ...node.metadata, ...generationTaskMetadata(next), status: NODE_STATUS_LOADING } } : node)); },
             });
-            const result = storyboardRowsFromTask(completed);
+            const result = storyboardRowsFromTask(completed, {
+                characters: storyboardContext.characters, assets: canvasAssets,
+                count: requestedShotCount, duration: shotDurationSeconds,
+            });
             assertCurrent();
             replaceScriptRows(nodeId, result.rows);
             setNodes((current) => current.map((node) => node.id === nodeId ? {

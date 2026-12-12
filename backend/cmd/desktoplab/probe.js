@@ -375,6 +375,42 @@
                 input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" }));
                 stage = "outline-locate";
                 await waitFor(() => document.querySelector('[data-node-id="lab-note"] [data-node-selected="true"]'));
+
+                stage = "starter-idea";
+                location.hash = "#/";
+                await waitFor(() => document.querySelector(".beeftv-home-starter textarea"));
+                const starter = document.querySelector(".beeftv-home-starter");
+                const idea = starter.querySelector("textarea");
+                const create = starter.querySelector('button[type="submit"]');
+                const subject = "夜里开门的海边咖啡店";
+                Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(idea, subject);
+                idea.dispatchEvent(new Event("input", { bubbles: true }));
+                await waitFor(() => !create.disabled);
+                create.click();
+                starter.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+                stage = "starter-board";
+                await waitFor(() => location.hash.startsWith("#/canvas/") && !location.hash.includes("?")
+                    && document.querySelector(".canvas-assistant-composer")?.textContent.includes("创意原文"));
+                const createdId = location.hash.slice("#/canvas/".length);
+                const created = (await api("/canvas-projects/" + encodeURIComponent(createdId))).project;
+                const brief = created.nodes.find(node => node.metadata?.workflowKind === "story_input");
+                const style = created.nodes.find(node => node.metadata?.workflowKind === "styleboard");
+                const board = created.nodes.find(node => node.type === "script");
+                stage = "starter-brief";
+                check(created.title === subject && brief.metadata.content === subject);
+                check(style.metadata.stylePresetId && style.metadata.content);
+                stage = "starter-rows";
+                check(board.metadata.storyboard.rows.length === 3);
+                stage = "starter-link";
+                check(created.connections.some(edge => edge.fromNodeId === brief.id && edge.toNodeId === board.id));
+                check(created.connections.some(edge => edge.fromNodeId === style.id && edge.toNodeId === board.id));
+                stage = "starter-count";
+                check((await api("/canvas-projects")).projects.length === projects.length + 1);
+                stage = "starter-visible";
+                await waitFor(() => created.nodes.every(node => {
+                    const rect = document.querySelector('[data-node-id="' + node.id + '"]')?.getBoundingClientRect();
+                    return rect && rect.width > 0 && rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+                }));
             }
         }
         async function events(url) {
@@ -396,7 +432,7 @@
         check(loop === "split");
         stage = "protocol";
         const protocol = await events("/lab.events");
-        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved outline_locate=ok" : "source_export=ok";
+        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved outline_locate=ok starter=ok" : "source_export=ok";
         await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok projects=4 video=ended " + mediaCheck + " loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
     }
     const timer = setTimeout(() => probe.Report("FAIL timeout=" + stage + " status=" + lastStatus), 50000);

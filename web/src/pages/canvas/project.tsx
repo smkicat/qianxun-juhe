@@ -894,6 +894,17 @@ function InfiniteCanvasPage() {
         setToolbarNodeId,
     });
 
+    // A fresh starter can fill the editor only after its assistant dock has a size.
+    // A restored user viewport always takes precedence over this initial fit.
+    useEffect(() => {
+        if (!projectLoaded || readOnly || !size.width || !size.height) return;
+        if (nodes.length !== 3 || !nodes.some(node => node.metadata?.stylePresetId?.startsWith("starter-"))) return;
+        const initial = currentProject?.viewport;
+        if (!initial || initial.x !== 0 || initial.y !== 0 || initial.k !== 1) return;
+        const frame = requestAnimationFrame(() => fitCanvasContent());
+        return () => cancelAnimationFrame(frame);
+    }, [currentProject?.viewport, fitCanvasContent, nodes, projectLoaded, readOnly, size]);
+
     // Pan only the viewport (never the node) when a newly connected target
     // crosses the visible canvas safe area, including under the Agent dock.
     const keepConnectedNodeVisible = useCanvasConnectedNodeVisibility({

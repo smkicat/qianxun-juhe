@@ -102,8 +102,7 @@ export function cinematicStoryboardColumns(columns?: StoryboardColumn[]): Storyb
 }
 
 // 分镜文本任务的模型侧输出契约，字段与 storyboardRowsFromTask 的解析结构一一对应。
-// 后端只有带 metadata.promptTemplateOperation 的任务才会编译服务端分镜模板（含 JSON 契约），
-// 章节分镜走的是自定义 prompt，缺这段约束时模型会按自然语言习惯返回 Markdown 表格，解析阶段拿不到 rows。
+// 画布和章节的自定义提示词都需要声明格式，避免拿到自然语言或 Markdown 表格。
 export function storyboardRowsOutputContract(requirement: string) {
     return [
         "【受保护输出契约】",
@@ -116,51 +115,123 @@ export function storyboardRowsOutputContract(requirement: string) {
         "  audioEffects、camera、motion、timeBeats、imageGenerationPrompt（首帧画面提示词）、",
         "  videoMotionPrompt（运镜与结尾状态）、continuityOut、negativePrompt、",
         "  mustHave（数组，最多 3 项）、optionalDetails（数组）。",
-        "- 镜头数量以完整覆盖剧情因果、人物关系和关键台词为准，不要为压缩数量删减关键情节。",
+        "- 按指定镜头数量和时长拆分。未指定时，以完整覆盖剧情因果、人物关系和关键台词为准。",
     ].join("\n");
 }
 
-// 文本任务的 result_json 外层是 {mode, reasoning, text} 包装，分镜表在 text 字段的内层 JSON 字符串里；
-// 历史模板路径可能直接落 {title, rows}。两种结构都要能解析，内层再做代码块剥离与首尾大括号截取兜底，
-// 模型偶发违反契约（包 ```json 或混入解释文字）时仍能取出分镜表。
-function parseStoryboardRowsPayload(raw: string): { title?: string; rows?: Array<Partial<StoryboardRow>> } {
-    const parsed = JSON.parse(raw) as { title?: string; rows?: Array<Partial<StoryboardRow>>; text?: unknown };
-    if (Array.isArray(parsed.rows)) return parsed;
-    if (typeof parsed.text === "string" && parsed.text.trim()) {
-        const inner = parsed.text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
-        const start = inner.indexOf("{");
-        const end = inner.lastIndexOf("}");
+type StoryboardResultContext = {
+    characters: readonly { name: string; assetId?: string; versionId?: string }[];
+    assets: readonly { id: string }[];
+    count?: number;
+    duration?: number;
+};
+
+type StoryboardResult = { title?: unknown; rows?: unknown; shots?: unknown; text?: unknown };
+
+// 文本任务把模型正文包在 text 中，提示模板直接返回 shots，章节任务返回 rows。
+function parseStoryboardRowsPayload(raw: string): StoryboardResult {
+    let value: StoryboardResult;
+    try {
+        value = JSON.parse(raw);
+    } catch {
+        throw new Error("分镜任务返回的 JSON 无法解析");
+    }
+    if (value?.rows !== undefined || value?.shots !== undefined) return value;
+    if (typeof value?.text === "string") {
+        const start = value.text.indexOf("{");
+        const end = value.text.lastIndexOf("}");
         if (start >= 0 && end > start) {
             try {
-                const innerParsed = JSON.parse(inner.slice(start, end + 1)) as { title?: string; rows?: Array<Partial<StoryboardRow>> };
-                if (Array.isArray(innerParsed.rows)) return innerParsed;
+                return JSON.parse(value.text.slice(start, end + 1));
             } catch {
-                // 内层不是合法 JSON 时落到外层结构，由调用方的缺行校验统一报错。
+                throw new Error("分镜任务返回的 JSON 无法解析");
             }
         }
     }
-    return parsed;
+    return {};
 }
 
-export function storyboardRowsFromTask(task: GenerationTask) {
+function storyboardCharacters(value: unknown, context: StoryboardResultContext, shot: number): StoryboardRow["characters"] {
+    if (value === undefined) return [];
+    if (!Array.isArray(value)) throw new Error(`第 ${shot} 镜角色列表格式无效`);
+    return value.map(item => {
+        const supplied = typeof item === "string" ? item : item?.characterName;
+        if (typeof supplied !== "string" || !supplied.trim()) throw new Error(`第 ${shot} 镜缺少角色名`);
+        const name = supplied.trim();
+        const byId = context.characters.find(character => character.assetId === (item?.characterAssetId || name));
+        const byName = context.characters.filter(character => character.name.trim() === name);
+        const match = byId || (byName.length === 1 ? byName[0] : undefined);
+        if ((item?.characterAssetId && (!byId || byId.name.trim() !== name)) || (item?.characterVersionId && item.characterVersionId !== match?.versionId)) {
+            throw new Error(`第 ${shot} 镜引用了当前工程之外的角色或版本`);
+        }
+        if (!match?.assetId || !match.versionId) return { characterName: name };
+        return { characterName: match.name, characterAssetId: match.assetId, characterVersionId: match.versionId };
+    });
+}
+
+const storyboardTextFields = [
+    "dialogue", "narrativeIntent", "viewerPOV", "performanceBlocking", "shotSize", "emotion",
+    "lightingAndAtmosphere", "audioEffects", "camera", "motion", "timeBeats", "continuityOut", "negativePrompt",
+    "imageGenerationPrompt", "videoMotionPrompt",
+] as const;
+
+export function storyboardRowsFromTask(task: GenerationTask, context: StoryboardResultContext = { characters: [], assets: [] }) {
+    if (task.status !== "succeeded") throw new Error("分镜任务尚未成功，保留原有镜头");
     const result = parseStoryboardRowsPayload(task.resultJson || "{}");
-    if (!Array.isArray(result.rows) || !result.rows.length) throw new Error("分镜任务没有返回镜头行");
-    return {
-        title: result.title?.trim(),
-        rows: result.rows.map((row, index) => {
-            const next = createStoryboardRow(index + 1, {
-                ...row,
-                id: `shot-${Date.now()}-${index + 1}-${Math.random().toString(36).slice(2, 6)}`,
-                shotNumber: index + 1,
-                status: "idle",
-                assetBindings: normalizeStoryboardAssetBindings(row.assetBindings),
-            });
-            next.characters = Array.isArray(row.characters) ? row.characters : [];
-            next.mustHave = Array.isArray(row.mustHave) ? row.mustHave : [];
-            next.optionalDetails = Array.isArray(row.optionalDetails) ? row.optionalDetails : [];
-            return next;
-        }),
-    };
+    const shots = result.rows === undefined;
+    const rawRows = shots ? result.shots : result.rows;
+    if (!Array.isArray(rawRows) || !rawRows.length) throw new Error("分镜任务没有返回镜头行");
+    if (result.title !== undefined && typeof result.title !== "string") throw new Error("分镜标题格式无效");
+    if (context.count && rawRows.length !== context.count) throw new Error(`分镜数量与指定的 ${context.count} 镜不符`);
+    const assets = new Set(context.assets.map(asset => asset.id));
+    const rows = rawRows.map((value: unknown, index) => {
+        const shot = index + 1;
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`第 ${shot} 镜格式无效`);
+        const raw = value as Record<string, unknown>;
+        const description = shots ? raw.description : raw.plotDescription;
+        if (typeof description !== "string" || !description.trim()) throw new Error(`第 ${shot} 镜缺少画面描述`);
+        if (!shots && raw.shotNumber !== shot) throw new Error(`第 ${shot} 镜序号缺失或不连续`);
+        const duration = raw.durationSeconds;
+        if (typeof duration !== "number" || !Number.isInteger(duration) || duration < 1 || duration > 60 ||
+            (context.duration && duration !== context.duration)) throw new Error(`第 ${shot} 镜时长缺失或不符合要求`);
+
+        // Only copy content fields. Task results cannot assign node IDs, status or generated media.
+        const row = createStoryboardRow(shot, { plotDescription: description.trim(), durationSeconds: duration });
+        for (const key of storyboardTextFields) {
+            const input = shots && key === "imageGenerationPrompt" ? raw.visualPrompt
+                : shots && key === "videoMotionPrompt" ? raw.videoPrompt : raw[key];
+            if (input === undefined) continue;
+            if (typeof input !== "string") throw new Error(`第 ${shot} 镜的 ${key} 必须是文本`);
+            row[key] = input;
+        }
+        for (const key of ["mustHave", "optionalDetails"] as const) {
+            const items = raw[key];
+            if (items === undefined) continue;
+            if (!Array.isArray(items) || items.some(item => typeof item !== "string") || (key === "mustHave" && items.length > 3)) {
+                throw new Error(`第 ${shot} 镜的 ${key} 列表格式无效`);
+            }
+            row[key] = items;
+        }
+        for (const key of ["imagePromptTemplateVariables", "videoPromptTemplateVariables"] as const) {
+            const params = raw[key];
+            if (params === undefined) continue;
+            if (!params || typeof params !== "object" || Array.isArray(params) || Object.values(params).some(item => typeof item !== "string")) {
+                throw new Error(`第 ${shot} 镜提示词变量格式无效`);
+            }
+            row[key] = params as Record<string, string>;
+        }
+        row.characters = storyboardCharacters(shots ? raw.characterIds : raw.characters, context, shot);
+        const bindings = shots ? raw.assetRefs : raw.assetBindings;
+        if (bindings !== undefined) {
+            if (!Array.isArray(bindings) || bindings.length > 6 || bindings.some(item => !assets.has(item?.nodeId) || !Number.isFinite(item.priority))) {
+                throw new Error(`第 ${shot} 镜含有无效的素材引用`);
+            }
+            row.assetBindings = normalizeStoryboardAssetBindings(bindings);
+            if (row.assetBindings.length !== bindings.length) throw new Error(`第 ${shot} 镜素材角色无效或重复`);
+        }
+        return row;
+    });
+    return { title: result.title?.trim(), rows };
 }
 
 

@@ -3,9 +3,63 @@ import { describe, expect, it } from "bun:test";
 import { buildCanvasWorkflowOps, looksLikeWorkflowRequest } from "@/lib/canvas/canvas-workflow-builder";
 import { applyCanvasOperations, canvasOperationPostconditionMessage, verifyCanvasOperations, type CanvasSnapshot } from "@/lib/canvas/canvas-operation-contract";
 import { CanvasNodeType } from "@/types/canvas";
+import { canvasStarters, directingStyles } from "@/lib/canvas/canvas-starters";
+import { resolveStoryboardGenerationContext } from "@/lib/canvas/canvas-storyboard-context";
+import { parseStyleProfile } from "@/lib/canvas/style-profile";
+import { buildNodeMentionReferences, canvasNodeMentionToken, getContextResourceNodes } from "@/lib/canvas/canvas-resource-references";
+import { expandStoryboardTextMentions } from "@/lib/canvas/canvas-project-domain";
+import { buildStarterCanvas } from "@/services/canvas-starter";
 
 const config = { imageModel: "image-model", videoModel: "video-model", audioModel: "audio-model" } as never;
 const snapshot: CanvasSnapshot = { projectId: "p", title: "空画布", nodes: [], connections: [], selectedNodeIds: [], viewport: { x: 0, y: 0, k: 1 } };
+
+describe("home starter projects", () => {
+    it("keeps the original idea, creates editable shots and links the assistant to this project only", () => {
+        const idea = "凌晨的渡口\n最后一班船靠岸";
+        const ids = new Set<string>();
+        for (const template of canvasStarters) {
+            for (const style of directingStyles) {
+                const { content: { nodes, connections }, draft } = buildStarterCanvas({
+                    idea, template: template.value, style: style.value,
+                });
+                const [styleNode, brief, board] = nodes;
+                const { projectStyle } = resolveStoryboardGenerationContext(nodes);
+                expect(projectStyle.title).toBe(style.label);
+                expect(parseStyleProfile(projectStyle.profileJson)?.prompt).toBe(projectStyle.prompt);
+                expect(brief.metadata?.content).toBe(idea);
+                expect(board.type).toBe(CanvasNodeType.Script);
+                expect(getContextResourceNodes(board.id, nodes, connections)).toEqual([styleNode, brief]);
+                expect(board.metadata?.storyboard?.referenceNodeIds).toEqual([styleNode.id, brief.id]);
+                const prompt = expandStoryboardTextMentions(board.metadata!.composerContent!, buildNodeMentionReferences(board, nodes, connections));
+                expect(prompt).toContain(idea);
+                expect(prompt).toContain(projectStyle.prompt);
+                expect(prompt).not.toContain("@[node:");
+                expect(board.position.x).toBeGreaterThan(brief.position.x + brief.width);
+                for (const node of nodes) {
+                    expect(ids.has(node.id)).toBe(false);
+                    ids.add(node.id);
+                    expect(draft).toContain(canvasNodeMentionToken(node.id));
+                }
+                const rows = board.metadata!.storyboard!.rows;
+                expect(rows.map(row => row.durationSeconds)).toEqual(template.shots.map(shot => shot[0]));
+                expect(new Set(rows.map(row => row.id)).size).toBe(rows.length);
+                for (const row of rows) {
+                    expect(row.videoMotionPrompt).toContain(row.plotDescription);
+                    if (style.direction) expect(row.videoMotionPrompt).toContain(style.direction);
+                }
+            }
+        }
+    });
+
+    it("uses an explicit example only for named templates and rejects invalid input", () => {
+        for (const plan of canvasStarters) {
+            const build = () => buildStarterCanvas({ idea: "  ", template: plan.value, style: "auto" });
+            if (plan.example) expect(build().content.nodes[1].metadata?.content).toBe(plan.example);
+            else expect(build).toThrow();
+        }
+        expect(() => buildStarterCanvas({ idea: "a".repeat(4001), template: "idea", style: "auto" })).toThrow();
+    });
+});
 
 describe("canvas workflow builder", () => {
     it("creates semantic media nodes, non-overlapping layout and real edges", () => {
