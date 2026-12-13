@@ -1,9 +1,10 @@
 import { CollectionToolbar } from "@/components/layout/collection-toolbar";
+import { ProjectActivityIndicators } from "@/components/canvas/library-card-shell";
 import { CachedResourceImage } from "@/components/cached-resource-image";
 import { MediaPlaceholder } from "@/components/ui/product/media-placeholder";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, Dropdown, Form, Input, Modal, Select } from "antd";
+import { Alert, App, Button, Dropdown, Form, Input, Modal, Select } from "antd";
 import { ArrowRight, Archive, BookOpenText, FileText, FolderKanban, Images, LayoutGrid, MoreHorizontal, Palette, Pencil, Plus, Search, Sparkles } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
@@ -14,6 +15,7 @@ import { resourceFileUrl } from "@/services/api/resources";
 import { ModelPicker } from "@/components/model-picker";
 import { createStyleProfileSnapshot, parseStyleProfile, serializeStyleProfile } from "@/lib/canvas/style-profile";
 import { projectSummaryCompletion, projectSummaryStage } from "@/lib/project-workbench";
+import { captureUserScope, userScopeMatches, type CapturedUserScope } from "@/lib/user-scope-guard";
 import { settingsPath } from "@/lib/settings-navigation";
 import { PromptTemplateOperation, parseGeneratedStory, promptTemplateTaskPlaceholder, shortDramaOutlineVariables } from "@/lib/prompts";
 import { runBackendGenerationTask } from "@/services/api/generation-task";
@@ -23,6 +25,7 @@ import { modelDisplayName, useEffectiveConfig } from "@/stores/use-config-store"
 import { sourceTypeLabel } from "./detail/shared";
 
 type ProjectForm = { name: string; aspectRatio: string; sourceType: string };
+type ArchiveAction = { project: ProjectSummary["project"]; scope: CapturedUserScope };
 
 export default function ProjectsPage() {
     const navigate = useNavigate();
@@ -32,7 +35,7 @@ export default function ProjectsPage() {
     const [createForm] = Form.useForm<ProjectForm>();
     const [searchParams, setSearchParams] = useSearchParams();
     const [keyword, setKeyword] = useState("");
-    const [status, setStatus] = useState<"all" | "active" | "archived">("all");
+    const [status, setStatus] = useState<"all" | "active" | "archived" | "running" | "pending">("all");
     const [sort, setSort] = useState<"updated" | "progress" | "name">("updated");
     const [storyDraft, setStoryDraft] = useState("");
     const [createSource, setCreateSource] = useState<"blank" | "novel" | "text">("blank");
@@ -50,6 +53,7 @@ export default function ProjectsPage() {
     const [generationStatus, setGenerationStatus] = useState("");
     const [generationPreview, setGenerationPreview] = useState("");
     const [renamingProject, setRenamingProject] = useState<ProjectSummary["project"] | null>(null);
+    const [archiveUndo, setArchiveUndo] = useState<ArchiveAction | null>(null);
     const [renameValue, setRenameValue] = useState("");
     const foldersQuery = useQuery({ queryKey: ["project-folders"], queryFn: listProjectFolders });
     const createOpen = searchParams.get("create") === "1";
@@ -134,10 +138,16 @@ export default function ProjectsPage() {
         }
     };
     const loadMoreRef = useRef<HTMLDivElement>(null);
+    const filterAllPages = status !== "all" || Boolean(keyword.trim()) || sort !== "updated";
     const query = useInfiniteQuery({
         // 分页查询和画布页的全量项目查询不能共用缓存形状，否则两个页面会互相覆盖缓存数据。
-        queryKey: ["projects", "paged"],
-        queryFn: ({ pageParam }) => listProjects({ page: pageParam, pageSize: 50 }),
+        queryKey: ["projects", "paged", filterAllPages],
+        queryFn: async ({ pageParam }) => {
+            if (!filterAllPages) return listProjects({ page: pageParam, pageSize: 50 });
+            const { projects } = await listProjects();
+            return { projects, page: 1, pageSize: projects.length, total: projects.length, hasMore: false };
+        },
+        refetchInterval: (state) => status === "running" || status === "pending" || state.state.data?.pages.some((page) => page.projects.some((row) => row.activeTaskCount > 0)) ? 15_000 : false,
         initialPageParam: 1,
         getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
     });
@@ -159,12 +169,25 @@ export default function ProjectsPage() {
         onError: (error) => message.error(error instanceof Error ? error.message : "项目删除失败"),
     });
     const archiveMutation = useMutation({
-        mutationFn: ({ id, status }: { id: string; status: string }) => updateProject(id, { status }),
-        onSuccess: (_, variables) => {
+        mutationFn: ({ project, scope }: ArchiveAction) =>
+            updateProject(project.id, { status: project.status === "archived" ? "active" : "archived", expectedRevision: project.revision }, scope),
+        onSuccess: ({ project }, { scope }) => {
+            if (!userScopeMatches(scope)) return;
             void queryClient.invalidateQueries({ queryKey: ["projects"] });
-            message.success(variables.status === "archived" ? "项目已归档" : "项目已恢复");
+            void queryClient.invalidateQueries({ queryKey: ["project", project.id] });
+            if (project.status === "archived") {
+                setArchiveUndo({ project, scope });
+                return;
+            }
+            setArchiveUndo((last) => last?.project.id === project.id ? null : last);
+            message.success("项目已恢复");
         },
-        onError: (error) => message.error(error instanceof Error ? error.message : "项目状态更新失败"),
+        onError: (error, { scope, project }) => {
+            if (!userScopeMatches(scope)) return;
+            setArchiveUndo((last) => last?.project.id === project.id ? null : last);
+            void queryClient.invalidateQueries({ queryKey: ["projects"] });
+            message.error(error instanceof Error ? error.message : "项目状态更新失败");
+        },
     });
     const renameMutation = useMutation({
         mutationFn: ({ id, name }: { id: string; name: string }) => updateProject(id, { name }),
@@ -179,7 +202,11 @@ export default function ProjectsPage() {
     const rows = useMemo(() => {
         const normalizedKeyword = keyword.trim().toLowerCase();
         return [...allProjects]
-            .filter(({ project }) => status === "all" || project.status === status)
+            .filter((row) => {
+                if (status === "running") return row.activeTaskCount > 0;
+                if (status === "pending") return row.pendingCandidateCount > 0;
+                return status === "all" || row.project.status === status;
+            })
             .filter(({ project }) => !normalizedKeyword || `${project.name} ${project.description} ${project.stylePresetId} ${parseStyleProfile(project.styleProfileJson)?.title || resolveCanvasStylePreset(project.stylePresetId)?.title || ""}`.toLowerCase().includes(normalizedKeyword))
             .sort((left, right) => {
                 if (sort === "name") return left.project.name.localeCompare(right.project.name, "zh-CN");
@@ -263,15 +290,27 @@ export default function ProjectsPage() {
             </details>
             <CollectionToolbar active={Boolean(keyword || status !== "all" || sort !== "updated")} onReset={() => { setKeyword(""); setStatus("all"); setSort("updated"); }}>
                 <Input allowClear className="app-list-search" prefix={<Search className="size-4 text-foreground/40" />} value={keyword} placeholder="搜索项目、简介或画风" onChange={(event) => setKeyword(event.target.value)} />
-                <Select className="w-32" value={status} onChange={setStatus} options={[{ label: "全部状态", value: "all" }, { label: "进行中", value: "active" }, { label: "已归档", value: "archived" }]} />
+                <Select aria-label="项目状态" className="w-36" value={status} onChange={setStatus} options={[{ label: "全部状态", value: "all" }, { label: "未归档", value: "active" }, { label: "任务进行中", value: "running" }, { label: "资产待确认", value: "pending" }, { label: "已归档", value: "archived" }]} />
                 <Select className="w-32" value={sort} onChange={setSort} options={[{ label: "最近更新", value: "updated" }, { label: "章节进度", value: "progress" }, { label: "项目名称", value: "name" }]} />
             </CollectionToolbar>
 
+            {archiveUndo && userScopeMatches(archiveUndo.scope) && (
+                <Alert
+                    key={archiveUndo.project.id + archiveUndo.project.revision}
+                    className="mb-3"
+                    type="success"
+                    showIcon
+                    title={`「${archiveUndo.project.name}」已归档，画布和素材已保留`}
+                    closable
+                    onClose={() => setArchiveUndo(null)}
+                    action={<Button size="small" loading={archiveMutation.isPending} onClick={() => archiveMutation.mutate(archiveUndo)}>撤销归档</Button>}
+                />
+            )}
             {hasInitialError ? <WorkspaceErrorState description={query.error instanceof Error ? query.error.message : "项目列表加载失败"} onRetry={() => void query.refetch()} /> : null}
             {query.isLoading ? <WorkspaceLoadingState label="正在整理项目" detail="读取章节、画布与资产进度" /> : null}
             {!query.isLoading && !hasInitialError && rows.length ? (
                 <CollectionGrid className="library-grid project-library-grid">
-                    {rows.map((row) => <ProjectRow key={row.project.id} row={row} folders={foldersQuery.data?.folders || []} onDelete={() => modal.confirm({ title: "删除项目？", content: `项目章节、画布关联和素材归属将一并移除「${row.project.name}」，独立画布与素材库原始素材会保留。此操作不可撤销。`, okText: "删除项目", cancelText: "取消", okButtonProps: { danger: true }, onOk: () => deleteMutation.mutateAsync(row.project.id) })} onRename={() => { setRenameValue(row.project.name); setRenamingProject(row.project); }} onArchive={() => archiveMutation.mutate({ id: row.project.id, status: row.project.status === "archived" ? "active" : "archived" })} onDuplicate={async () => { await duplicateProject(row.project.id); await queryClient.invalidateQueries({ queryKey: ["projects"] }); message.success("项目副本已创建"); }} onMove={async (folderId) => { await moveProjectToFolder(row.project.id, folderId); await queryClient.invalidateQueries({ queryKey: ["projects"] }); message.success(folderId ? "项目已移动" : "项目已移出文件夹"); }} />)}
+                    {rows.map((row) => <ProjectRow key={row.project.id} row={row} folders={foldersQuery.data?.folders || []} onDelete={() => modal.confirm({ title: "删除项目？", content: `项目章节、画布关联和素材归属将一并移除「${row.project.name}」，独立画布与素材库原始素材会保留。此操作不可撤销。`, okText: "删除项目", cancelText: "取消", okButtonProps: { danger: true }, onOk: () => deleteMutation.mutateAsync(row.project.id) })} onRename={() => { setRenameValue(row.project.name); setRenamingProject(row.project); }} onArchive={() => archiveMutation.mutate({ project: row.project, scope: captureUserScope() })} onDuplicate={async () => { await duplicateProject(row.project.id); await queryClient.invalidateQueries({ queryKey: ["projects"] }); message.success("项目副本已创建"); }} onMove={async (folderId) => { await moveProjectToFolder(row.project.id, folderId); await queryClient.invalidateQueries({ queryKey: ["projects"] }); message.success(folderId ? "项目已移动" : "项目已移出文件夹"); }} />)}
                 </CollectionGrid>
             ) : null}
             {!query.isLoading && !hasInitialError ? <div ref={loadMoreRef} className="library-load-more" aria-live="polite">
@@ -399,7 +438,11 @@ function ProjectRow({ row, folders, onDelete, onRename, onArchive, onDuplicate, 
             </span>
             <span className="project-library-body">
                 <span className="project-library-heading"><strong title={row.project.name}>{row.project.name}</strong>{row.project.status === "archived" ? <em>已归档</em> : null}<ArrowRight className="project-library-arrow size-4" /></span>
-                <span className="project-library-date">{row.project.updatedAt.slice(0, 10)}</span>
+                <span className="project-library-date">
+                    <span className="flex flex-wrap items-center gap-x-2">{row.project.updatedAt.slice(0, 10)}
+                        <ProjectActivityIndicators activity={{ running: row.activeTaskCount, pending: row.pendingCandidateCount }} />
+                    </span>
+                </span>
                 <span className="project-library-subtitle">{styleTitle} · {sourceTypeLabel(row.project.sourceType)}</span>
                 <span className="project-library-progress"><span><span>{row.completedUnitCount}/{row.unitCount} 章</span><span>{completion}%</span></span><i><b style={{ width: `${completion}%` }} /></i></span>
                 <span className="project-library-stats"><ProjectCount icon={<BookOpenText className="size-3.5" />} label="章节" value={row.unitCount} /><ProjectCount icon={<LayoutGrid className="size-3.5" />} label="画布" value={row.canvasCount} /><ProjectCount icon={<Images className="size-3.5" />} label="资产" value={row.assetCount} /></span>

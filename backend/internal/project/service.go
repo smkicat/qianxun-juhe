@@ -121,6 +121,15 @@ func (s *Service) EnsureTaskScopeActive(userID, canvasOrProjectID string) error 
 	return nil
 }
 
+type Activity = repository.ProjectActivity
+
+func (s *Service) ProjectActivity(userID string) (Activity, error) {
+	if strings.TrimSpace(userID) == "" {
+		return Activity{}, kernel.Unauthorized("本地工作区尚未初始化")
+	}
+	return s.repo.ProjectActivity(userID)
+}
+
 func (s *Service) ListProjects(userID string) ([]Summary, error) {
 	projects, err := s.repo.Projects(userID)
 	if err != nil {
@@ -142,34 +151,30 @@ func (s *Service) ListProjectsPage(userID string, page int, pageSize int) (ListP
 }
 
 func (s *Service) summarizeProjects(userID string, projects []model.Project) ([]Summary, error) {
+	ids := make([]string, len(projects))
+	for i := range projects {
+		ids[i] = projects[i].ID
+	}
+	counts, err := s.repo.ProjectLibraryCounts(userID, ids)
+	if err != nil {
+		return nil, err
+	}
 	result := make([]Summary, 0, len(projects))
 	for _, item := range projects {
 		summary := Summary{Project: item}
 		if err := requireDurableRevision(summary); err != nil {
 			return nil, err
 		}
-		units, unitsErr := s.repo.ProjectUnitSummaries(item.ID)
-		if unitsErr != nil {
-			return nil, unitsErr
+		row, ok := counts[item.ID]
+		if !ok {
+			continue
 		}
-		canvases, canvasesErr := s.repo.ProjectCanvasSummaries(userID, item.ID)
-		if canvasesErr != nil {
-			return nil, canvasesErr
-		}
-		assetCount, assetCountErr := s.repo.ProjectAssetCount(item.ID)
-		if assetCountErr != nil {
-			return nil, assetCountErr
-		}
-		completed := 0
-		for _, unit := range units {
-			if unit.Status == model.ProjectUnitStatusCompleted {
-				completed++
-			}
-		}
-		summary.CanvasCount = len(canvases)
-		summary.AssetCount = assetCount
-		summary.UnitCount = len(units)
-		summary.CompletedUnitCount = completed
+		summary.CanvasCount = row.CanvasCount
+		summary.AssetCount = row.AssetCount
+		summary.UnitCount = row.UnitCount
+		summary.CompletedUnitCount = row.CompletedUnitCount
+		summary.PendingCandidateCount = row.PendingCandidateCount
+		summary.ActiveTaskCount = row.ActiveTaskCount
 		result = append(result, summary)
 	}
 	return result, nil
@@ -296,6 +301,9 @@ func (s *Service) UpdateProject(userID string, id string, req UpdateProjectReque
 	item, err := s.Owned(userID, id)
 	if err != nil {
 		return model.Project{}, err
+	}
+	if req.ExpectedRevision != nil && item.Revision != *req.ExpectedRevision {
+		return model.Project{}, mapProjectWriteError(repository.ErrProjectRevisionConflict)
 	}
 	if name := strings.TrimSpace(req.Name); name != "" {
 		item.Name = name

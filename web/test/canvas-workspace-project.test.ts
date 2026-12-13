@@ -81,7 +81,7 @@ describe("canvas workspace project grouping", () => {
 
         expect(editor).toContain("listCanvasWorkspaceProjectCanvases(storedCanvasProjects, projectId)");
         expect(lifecycle).toContain("canvasWorkspaceProjectId(currentProject)");
-        expect(library).toContain("listCanvasWorkspaceProjectRoots(localProjects)");
+        expect(library).toContain("groupCanvasWorkspaceProjects(localProjects)");
         expect(library).toContain("canvasIdsForWorkspaceProjects(localProjects, selectedIds)");
     });
 

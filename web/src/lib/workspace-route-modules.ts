@@ -28,6 +28,10 @@ export const loadProjectsPage = workspaceRouteLoaders.projects;
 export function preloadWorkspaceRoute(pathnameOrSlug: string) {
     const segments = pathnameOrSlug.split(/[?#]/, 1)[0].split("/").filter(Boolean);
     const slug = segments[0] || "home";
+    if (slug === "canvas" && segments.length > 1) {
+        void loadCanvasProjectPage();
+        return;
+    }
     if (slug === "project" || (slug === "projects" && segments.length === 1)) {
         void loadCanvasPage();
         return;

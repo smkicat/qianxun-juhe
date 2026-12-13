@@ -242,6 +242,8 @@ export type ProjectSummary = {
     assetCount: number;
     unitCount: number;
     completedUnitCount: number;
+    pendingCandidateCount: number;
+    activeTaskCount: number;
 };
 
 export type ProjectListPage = {
@@ -335,6 +337,15 @@ export type ProjectAssetCandidatePage = {
     total: number;
     hasMore: boolean;
 };
+
+export type ProjectActivity = {
+    activeTasks: Record<string, number>;
+    pendingAssets: Record<string, number>;
+};
+
+export function getProjectActivity(signal?: AbortSignal) {
+    return http.get<ProjectActivity>("/project-activity", { signal });
+}
 
 export function listProjects(): Promise<{ projects: ProjectSummary[] }>;
 export function listProjects(params: { page: number; pageSize: number }): Promise<ProjectListPage>;
@@ -447,7 +458,7 @@ export function createProject(input: { name: string; type: string; aspectRatio: 
     return http.post<{ project: Project }>("/projects", input);
 }
 
-export function updateProject(projectId: string, input: Partial<Pick<Project, "name" | "type" | "aspectRatio" | "sourceType" | "description" | "coverResourceId" | "stylePresetId" | "styleProfileJson" | "defaultImageModel" | "defaultVideoModel" | "status">>, expectedScope?: CapturedUserScope) {
+export function updateProject(projectId: string, input: Partial<Pick<Project, "name" | "type" | "aspectRatio" | "sourceType" | "description" | "coverResourceId" | "stylePresetId" | "styleProfileJson" | "defaultImageModel" | "defaultVideoModel" | "status">> & { expectedRevision?: number }, expectedScope?: CapturedUserScope) {
     return http.patch<{ project: Project }>(`/projects/${encodeURIComponent(projectId)}`, input, { expectedScope });
 }
 

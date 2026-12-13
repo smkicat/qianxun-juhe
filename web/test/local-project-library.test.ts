@@ -23,7 +23,7 @@ test("local project library exposes the complete local workspace lifecycle", () 
     expect(libraryPage).toContain('createCanvasLibraryFolder("未命名文件夹")');
     expect(libraryPage).toContain('title="重命名文件夹"');
     expect(libraryPage).not.toContain('title={editingFolderId ? "重命名文件夹" : "新建文件夹"}');
-    expect(libraryPage).toContain('const visibleFolders = folderFilter === "all" ? folders : [];');
+    expect(libraryPage).toContain('const visibleFolders = folderFilter === "all" && activityFilter === "all" ? folders : [];');
     expect(libraryPage).not.toContain("window.prompt(\"文件夹名称\"");
     expect(card).toContain("重命名");
     expect(card).toContain("移动至文件夹");

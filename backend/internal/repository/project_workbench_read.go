@@ -1,10 +1,77 @@
 package repository
 
 import (
+	"slices"
 	"strings"
 
 	"infinite-canvas/backend/internal/model"
 )
+
+// Activity contains counts only. The project library must not fetch full tasks,
+// prompt text or media just to show that a project is busy.
+type ProjectActivity struct {
+	ActiveTasks   map[string]int64 `json:"activeTasks"`
+	PendingAssets map[string]int64 `json:"pendingAssets"`
+}
+
+func (r *Repository) ProjectActivity(userID string) (ProjectActivity, error) {
+	result := ProjectActivity{ActiveTasks: make(map[string]int64), PendingAssets: make(map[string]int64)}
+	var tasks, assets []ProjectAssetCountRow
+	const counts = "project_id AS key, COUNT(*) AS count"
+	if err := r.db.Model(&model.Task{}).Select(counts).
+		Where("user_id = ? AND project_id <> '' AND status IN ?", userID, []model.TaskStatus{model.TaskStatusQueued, model.TaskStatusRunning}).
+		Group("project_id").Scan(&tasks).Error; err != nil {
+		return ProjectActivity{}, err
+	}
+	owned := r.db.Model(&model.Project{}).Select("id").Where("user_id = ?", userID)
+	if err := r.db.Model(&model.ProjectAssetCandidate{}).Select(counts).
+		Where("project_id IN (?) AND status = ?", owned, "pending_confirmation").
+		Group("project_id").Scan(&assets).Error; err != nil {
+		return ProjectActivity{}, err
+	}
+	for _, row := range tasks {
+		result.ActiveTasks[row.Key] = row.Count
+	}
+	for _, row := range assets {
+		result.PendingAssets[row.Key] = row.Count
+	}
+	return result, nil
+}
+
+type ProjectLibraryCounts struct {
+	ID                                                 string
+	UnitCount, CompletedUnitCount, CanvasCount         int
+	AssetCount, PendingCandidateCount, ActiveTaskCount int64
+}
+
+// Tasks can belong directly to the production project or to one of its canvases.
+// Count on the library page without loading document bodies or task payloads.
+func (r *Repository) ProjectLibraryCounts(userID string, ids []string) (map[string]ProjectLibraryCounts, error) {
+	counts := make(map[string]ProjectLibraryCounts, len(ids))
+	for page := range slices.Chunk(ids, 500) {
+		var rows []ProjectLibraryCounts
+		err := r.db.Model(&model.Project{}).Where("user_id = ? AND id IN ?", userID, page).Select(`
+			projects.id,
+			(SELECT COUNT(*) FROM project_units WHERE project_id = projects.id) AS unit_count,
+			(SELECT COUNT(*) FROM project_units WHERE project_id = projects.id AND status = ?) AS completed_unit_count,
+			(SELECT COUNT(*) FROM canvas_projects WHERE user_id = projects.user_id AND project_id = projects.id) AS canvas_count,
+			(SELECT COUNT(*) FROM project_asset_links WHERE project_id = projects.id) AS asset_count,
+			(SELECT COUNT(*) FROM project_asset_candidates WHERE project_id = projects.id AND status = ?) AS pending_candidate_count,
+			(SELECT COUNT(*) FROM tasks WHERE user_id = projects.user_id AND status IN ? AND
+				(project_id = projects.id OR project_id IN (
+					SELECT id FROM canvas_projects WHERE user_id = projects.user_id AND project_id = projects.id
+				))) AS active_task_count`,
+			model.ProjectUnitStatusCompleted, "pending_confirmation", []model.TaskStatus{model.TaskStatusQueued, model.TaskStatusRunning},
+		).Scan(&rows).Error
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			counts[row.ID] = row
+		}
+	}
+	return counts, nil
+}
 
 type ProjectOverviewMetrics struct {
 	UnitCount                    int64 `gorm:"column:unit_count"`

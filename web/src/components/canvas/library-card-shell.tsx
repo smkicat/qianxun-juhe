@@ -2,12 +2,23 @@ import type { KeyboardEvent, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+export type LibraryActivity = { running: number; pending: number };
+
+export function ProjectActivityIndicators({ activity }: { activity?: LibraryActivity }) {
+    if (!activity) return null;
+    return <>
+        {activity.running > 0 && <span className="inline-flex items-center gap-1"><i aria-hidden className="size-1.5 rounded-full bg-sky-500" />{activity.running} 进行中</span>}
+        {activity.pending > 0 && <span className="inline-flex items-center gap-1"><i aria-hidden className="size-1.5 rounded-full bg-amber-500" />{activity.pending} 待确认</span>}
+    </>;
+}
+
 type LibraryCardShellProps = {
     ariaLabel: string;
     className?: string;
     cover: ReactNode;
     title: ReactNode;
     updatedAt: string;
+    activity?: LibraryActivity;
     actions?: ReactNode;
     onOpen: () => void;
     onPointerEnter?: () => void;
@@ -18,7 +29,7 @@ type LibraryCardShellProps = {
 };
 
 /** Shared visual shell for folder and project cards. Only cover and actions vary. */
-export function LibraryCardShell({ ariaLabel, className, cover, title, updatedAt, actions, onOpen, onPointerEnter, onPointerDown, onFocusCapture, openDisabled = false, onboardingProjectId }: LibraryCardShellProps) {
+export function LibraryCardShell({ ariaLabel, className, cover, title, updatedAt, activity, actions, onOpen, onPointerEnter, onPointerDown, onFocusCapture, openDisabled = false, onboardingProjectId }: LibraryCardShellProps) {
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.target !== event.currentTarget || openDisabled) return;
         if (event.key === "Enter" || event.key === " ") {
@@ -33,7 +44,10 @@ export function LibraryCardShell({ ariaLabel, className, cover, title, updatedAt
                 <div className="libtv-library-card-cover" aria-hidden="true">{cover}</div>
                 <div className="libtv-library-card-body">
                     <div className="libtv-library-card-title">{title}</div>
-                    <time className="libtv-library-card-date" dateTime={updatedAt}>{formatLibraryDate(updatedAt)}</time>
+                    <span className="libtv-library-card-date flex flex-wrap items-center gap-x-2">
+                        <time dateTime={updatedAt}>{formatLibraryDate(updatedAt)}</time>
+                        <ProjectActivityIndicators activity={activity} />
+                    </span>
                 </div>
             </div>
             {actions}

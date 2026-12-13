@@ -602,10 +602,21 @@ paths:
           $ref: "#/components/responses/Envelope"
         "401":
           $ref: "#/components/responses/Error"
+  /project-activity:
+    get:
+      tags: [projects]
+      summary: 当前工作区的进行中任务和待确认资产数量
+      description: activeTasks 按任务所属画布或短剧项目 ID 计数，pendingAssets 按短剧项目 ID 计数。只返回非零数量，不返回任务正文。
+      responses:
+        "200":
+          $ref: "#/components/responses/Envelope"
+        "401":
+          $ref: "#/components/responses/Error"
   /projects:
     get:
       tags: [projects]
       summary: 短剧项目列表
+      description: 每项的 activeTaskCount 包含项目和关联画布的排队、运行中任务，pendingCandidateCount 为待确认资产数量。
       responses:
         "200":
           $ref: "#/components/responses/Envelope"

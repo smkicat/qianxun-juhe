@@ -20,6 +20,7 @@ type CreateProjectRequest struct {
 }
 
 type UpdateProjectRequest struct {
+	ExpectedRevision  *int64  `json:"expectedRevision,omitempty"`
 	Name              string  `json:"name"`
 	Type              string  `json:"type"`
 	AspectRatio       string  `json:"aspectRatio"`
@@ -75,11 +76,13 @@ type WorkflowSeed struct {
 // Summary is the local list card. Collaborator counts stay numeric so the
 // composition root does not leak asset or task document types into this port.
 type Summary struct {
-	Project            model.Project `json:"project"`
-	CanvasCount        int           `json:"canvasCount"`
-	AssetCount         int64         `json:"assetCount"`
-	UnitCount          int           `json:"unitCount"`
-	CompletedUnitCount int           `json:"completedUnitCount"`
+	Project               model.Project `json:"project"`
+	CanvasCount           int           `json:"canvasCount"`
+	AssetCount            int64         `json:"assetCount"`
+	UnitCount             int           `json:"unitCount"`
+	CompletedUnitCount    int           `json:"completedUnitCount"`
+	PendingCandidateCount int64         `json:"pendingCandidateCount"`
+	ActiveTaskCount       int64         `json:"activeTaskCount"`
 }
 
 type ListPage struct {

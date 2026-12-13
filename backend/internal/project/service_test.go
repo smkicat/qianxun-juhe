@@ -11,6 +11,7 @@ import (
 	"infinite-canvas/backend/internal/model"
 	"infinite-canvas/backend/internal/repository"
 
+	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -324,6 +325,17 @@ func TestListProjectsIsolatesUsersAndCountsUnits(t *testing.T) {
 	if err := db.Create(&model.ProjectUnit{ID: "u2", ProjectID: mine.ID, Title: "二", Status: model.ProjectUnitStatusDraft}).Error; err != nil {
 		t.Fatal(err)
 	}
+	require.NoError(t, db.Create(&model.CanvasProject{ID: "linked", UserID: mine.UserID, ProjectID: mine.ID}).Error)
+	require.NoError(t, db.Create(&[]model.Task{
+		{ID: "queued", UserID: mine.UserID, ProjectID: mine.ID, Status: model.TaskStatusQueued},
+		{ID: "running", UserID: mine.UserID, ProjectID: "linked", Status: model.TaskStatusRunning},
+		{ID: "completed", UserID: mine.UserID, ProjectID: mine.ID, Status: model.TaskStatusSucceeded},
+		{ID: "foreign", UserID: "user-2", ProjectID: mine.ID, Status: model.TaskStatusRunning},
+	}).Error)
+	require.NoError(t, db.Create(&[]model.ProjectAssetCandidate{
+		{ID: "pending", ProjectID: mine.ID, Status: "pending_confirmation"},
+		{ID: "confirmed", ProjectID: mine.ID, Status: "confirmed"},
+	}).Error)
 	listed, err := svc.ListProjects("user-1")
 	if err != nil {
 		t.Fatal(err)
@@ -331,6 +343,28 @@ func TestListProjectsIsolatesUsersAndCountsUnits(t *testing.T) {
 	if len(listed) != 1 || listed[0].Project.ID != mine.ID || listed[0].UnitCount != 2 || listed[0].CompletedUnitCount != 1 {
 		t.Fatalf("listed = %+v", listed)
 	}
+	require.Equal(t, int64(2), listed[0].ActiveTaskCount)
+	require.Equal(t, int64(1), listed[0].PendingCandidateCount)
+	activity, err := svc.ProjectActivity(mine.UserID)
+	require.NoError(t, err)
+	require.Equal(t, map[string]int64{"mine": 1, "linked": 1}, activity.ActiveTasks)
+	require.Equal(t, map[string]int64{"mine": 1}, activity.PendingAssets)
+	other, err := svc.ProjectActivity("user-2")
+	require.NoError(t, err)
+	require.Empty(t, other.PendingAssets)
+	archived, err := svc.UpdateProject(mine.UserID, mine.ID, UpdateProjectRequest{Status: "archived", ExpectedRevision: &mine.Revision})
+	require.NoError(t, err)
+	_, err = svc.UpdateProject(mine.UserID, mine.ID, UpdateProjectRequest{Status: "active", ExpectedRevision: &mine.Revision})
+	require.True(t, IsConflict(err))
+	_, err = svc.UpdateProject(mine.UserID, mine.ID, UpdateProjectRequest{Status: "active", ExpectedRevision: &archived.Revision})
+	require.NoError(t, err)
+	page, err := svc.ListProjectsPage(mine.UserID, 1, 50)
+	require.NoError(t, err)
+	require.Len(t, page.Projects, 1)
+	require.Equal(t, model.ProjectStatusActive, page.Projects[0].Project.Status)
+	require.Equal(t, 1, page.Projects[0].CanvasCount)
+	require.Equal(t, listed[0].ActiveTaskCount, page.Projects[0].ActiveTaskCount)
+	require.Equal(t, listed[0].PendingCandidateCount, page.Projects[0].PendingCandidateCount)
 }
 
 func TestCanvasUnitLinkIntegrityAndDeleteBehavior(t *testing.T) {

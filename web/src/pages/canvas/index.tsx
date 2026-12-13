@@ -29,12 +29,13 @@ import { createWorkspaceCanvasProject } from "@/services/workspace-project-repos
 import { listWorkspaceCanvasProjectsPage, type CanvasLibrarySummary } from "@/services/api/workspace-data";
 import { useUserStore } from "@/stores/use-user-store";
 import { listProjects } from "@/services/api/projects";
+import { useProjectActivity } from "@/hooks/use-project-activity";
 import { loadCanvasProjectPage } from "@/lib/workspace-route-modules";
 import { useSyncProgressStore } from "@/stores/use-sync-progress-store";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { cn } from "@/lib/utils";
 import { captureUserScope, type CapturedUserScope } from "@/lib/user-scope-guard";
-import { canvasIdsForWorkspaceProjects, canvasWorkspaceProjectId, listCanvasWorkspaceProjectCanvases, listCanvasWorkspaceProjectRoots, previewNodesForWorkspaceProject } from "@/lib/canvas/canvas-workspace-project";
+import { canvasIdsForWorkspaceProjects, canvasWorkspaceProjectId, groupCanvasWorkspaceProjects, listCanvasWorkspaceProjectCanvases, previewNodesForWorkspaceProject } from "@/lib/canvas/canvas-workspace-project";
 
 const CanvasDeleteProjectsDialog = lazy(() => import("@/components/canvas/canvas-delete-projects-dialog").then((module) => ({ default: module.CanvasDeleteProjectsDialog })));
 
@@ -51,6 +52,7 @@ export default function CanvasPage() {
     const [sort, setSort] = useState<"updated" | "name" | "nodes">("updated");
     const [projectFilter, setProjectFilter] = useState("all");
     const [folderFilter, setFolderFilter] = useState("all");
+    const [activityFilter, setActivityFilter] = useState<"all" | "running" | "pending">("all");
     const [folderDialogOpen, setFolderDialogOpen] = useState(false);
     const [folderName, setFolderName] = useState("");
     const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
@@ -94,16 +96,16 @@ export default function CanvasPage() {
         getNextPageParam: (last) => last.hasMore ? last.page + 1 : undefined,
         enabled: remoteMode && sessionHydrated,
     });
+    const groups = useMemo(() => remoteMode ? [] : groupCanvasWorkspaceProjects(localProjects), [localProjects, remoteMode]);
     const projects = useMemo<CanvasLibrarySummary[]>(() => remoteMode
         ? libraryQuery.data?.pages.flatMap((page) => page.projects) || []
-        : listCanvasWorkspaceProjectRoots(localProjects).map((project) => ({ ...project, nodeCount: project.nodes.length, previewNodes: previewNodesForWorkspaceProject(localProjects, canvasWorkspaceProjectId(project)) })), [libraryQuery.data, localProjects, remoteMode]);
+        : groups.map(({ root, canvases }) => ({
+            ...root, nodeCount: root.nodes.length, previewNodes: previewNodesForWorkspaceProject(canvases, canvasWorkspaceProjectId(root)),
+        })), [groups, libraryQuery.data, remoteMode]);
     const totalProjects = remoteMode ? libraryQuery.data?.pages[0]?.total || 0 : projects.length;
-    const selectedIds = useCanvasUiStore((state) => state.selectedProjectIds);
+    const selection = useCanvasUiStore((state) => state.selectedProjectIds);
     const deleteDialogOpen = useCanvasUiStore((state) => state.deleteProjectIds.length > 0);
     const setDeleteIds = useCanvasUiStore((state) => state.setDeleteProjectIds);
-    const deleteSelectedProjects = () => {
-        setDeleteIds(selectedCanvasIds);
-    };
     const updateProject = useCanvasStore((state) => state.updateProject);
     const [historyOpen, setHistoryOpen] = useState(() => searchParams.get("history") === "all" || searchParams.get("history") === "deleted");
     const [associationOpen, setAssociationOpen] = useState(false);
@@ -112,6 +114,7 @@ export default function CanvasPage() {
     const projectQuery = useQuery({ queryKey: ["projects", userId], queryFn: () => listProjects(), enabled: remoteMode && sessionHydrated });
 
     const mode = searchParams.get("mode");
+    const { activityQuery, activityByRoot } = useProjectActivity(groups, !remoteMode && hydrated && !mode);
     const agentMode = mode === "new" || mode === "recent" || mode === "choose";
     const handoffMode = mode === "handoff";
     const forwardedQuery = agentMode || handoffMode || searchParams.get("agent") === "1" ? `?${searchParams.toString()}` : "";
@@ -171,20 +174,33 @@ export default function CanvasPage() {
         // The root library represents uncategorized work alongside folder tiles.
         // Categorized projects must disappear from the root after being moved and
         // only reappear when their folder is opened.
-        const scoped = projects.filter((project) => (projectFilter === "all" || (projectFilter === "independent" ? !project.projectId : project.projectId === projectFilter)) && (folderFilter === "all" ? !project.folderId : project.folderId === folderFilter));
+        const scoped = projects.filter((project) => {
+            if (projectFilter !== "all" && (projectFilter === "independent" ? project.projectId : project.projectId !== projectFilter)) return false;
+            if (folderFilter !== "all" && project.folderId !== folderFilter) return false;
+            if (activityFilter !== "all") return Boolean(activityByRoot.get(project.id)?.[activityFilter]);
+            return folderFilter !== "all" || !project.folderId;
+        });
         const values = query ? scoped.filter((project) => project.title.toLowerCase().includes(query)) : [...scoped];
         values.sort((a, b) => (sort === "name" ? a.title.localeCompare(b.title, "zh-CN") : sort === "nodes" ? b.nodeCount - a.nodeCount : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
         return values;
-    }, [folderFilter, keyword, projectFilter, projects, remoteMode, sort]);
+    }, [activityByRoot, activityFilter, folderFilter, keyword, projectFilter, projects, remoteMode, sort]);
     const projectNames = useMemo(() => new Map((projectQuery.data?.projects || []).map(({ project }) => [project.id, project.name])), [projectQuery.data]);
     const visibleProjects = remoteMode ? filteredProjects : filteredProjects.slice(0, loadedProjectCount);
+    // A running job may finish while its project is selected. Batch actions
+    // must only apply to cards still present in this view.
+    const selectedIds = useMemo(() => {
+        if (remoteMode || !selection.length) return selection;
+        const visible = new Set(visibleProjects.map(({ id }) => id));
+        return selection.filter((id) => visible.has(id));
+    }, [remoteMode, selection, visibleProjects]);
     const hasMore = remoteMode ? libraryQuery.hasNextPage : visibleProjects.length < filteredProjects.length;
     const selectedProjects = projects.filter((project) => selectedIds.includes(project.id));
     const selectedCanvasIds = remoteMode ? selectedIds : canvasIdsForWorkspaceProjects(localProjects, selectedIds);
+    const deleteSelectedProjects = () => setDeleteIds(selectedCanvasIds);
     // Folder tiles belong to the root library only. Once a folder is opened,
     // the grid represents that folder's contents; rendering the active folder
     // tile again makes an empty folder look like it contains itself.
-    const visibleFolders = folderFilter === "all" ? folders : [];
+    const visibleFolders = folderFilter === "all" && activityFilter === "all" ? folders : [];
     const activeFolder = folderFilter === "all" ? undefined : folders.find((folder) => folder.id === folderFilter);
     const projectFilterItems = useMemo(() => [{ key: "all", label: "全部画布" }, { key: "independent", label: "自由画布" }, ...(projectQuery.data?.projects || []).map(({ project }) => ({ key: project.id, label: project.name }))], [projectQuery.data]);
     const saveFolderRename = () => {
@@ -200,7 +216,7 @@ export default function CanvasPage() {
     };
     useEffect(() => {
         setLoadedProjectCount(50);
-    }, [folderFilter, keyword, projectFilter, sort]);
+    }, [activityFilter, folderFilter, keyword, projectFilter, sort]);
     useEffect(() => {
         const node = loadMoreRef.current;
         if (!node || !hasMore) return;
@@ -293,6 +309,10 @@ export default function CanvasPage() {
                 actions={(
                     <div className="libtv-project-actions">
                     <ExpandableSearch value={keyword} placeholder="搜索项目" onChange={setKeyword} />
+                    {!remoteMode && !mode && (
+                        <Select<"all" | "running" | "pending"> ariaLabel="项目状态" className="w-32" value={activityFilter} onChange={setActivityFilter}
+                            options={[{ label: "全部状态", value: "all" }, { label: "任务进行中", value: "running" }, { label: "资产待确认", value: "pending" }]} />
+                    )}
                     {shortDramaEnabled && <Button onClick={() => navigate("/projects/series")}>短剧工作台</Button>}
                     <Button icon={<Upload />} disabled={!hydrated} onClick={() => inputRef.current?.click()}>导入画布</Button>
                     <Button icon={<Trash2 />} onClick={() => setHistoryOpen(true)}>回收站</Button>
@@ -347,6 +367,12 @@ export default function CanvasPage() {
                     <div role="alert">画布列表读取失败<Button onClick={() => void libraryQuery.refetch()}>重试</Button></div>
                 ) : !hydrated || (remoteMode && libraryQuery.isPending) ? (
                     <WorkspaceLoadingState label="正在恢复画布" detail="读取本地缓存与账号同步状态" />
+                ) : activityFilter !== "all" && activityQuery.isError ? (
+                    <WorkspaceState icon="canvas" title="暂时无法读取项目状态" description="仍可切回全部状态打开项目。" action={<Button onClick={() => void activityQuery.refetch()}>重新读取</Button>} />
+                ) : activityFilter !== "all" && activityQuery.isFetching && !activityQuery.data ? (
+                    <WorkspaceLoadingState label="正在汇总项目状态" />
+                ) : activityFilter !== "all" && !visibleProjects.length ? (
+                    <WorkspaceState icon="canvas" title="没有匹配的项目" description={activityFilter === "running" ? "当前范围内没有排队或运行中的任务。" : "当前范围内没有待确认的短剧资产。"} action={<Button onClick={() => setActivityFilter("all")}>查看全部状态</Button>} />
                 ) : visibleProjects.length || (!keyword && projectFilter === "all") ? (
                     <CollectionGrid className="canvas-collection-grid">
                         <div className="libtv-create-project-entry">
@@ -367,6 +393,7 @@ export default function CanvasPage() {
                             <CanvasFolderCard
                                 key={project.id}
                                 project={project}
+                                activity={activityByRoot.get(project.id)}
                                 projectName={project.projectId ? projectNames.get(project.projectId) || "未同步项目" : undefined}
                                 folders={folders}
                                 onMoveToFolder={async (folderId) => {

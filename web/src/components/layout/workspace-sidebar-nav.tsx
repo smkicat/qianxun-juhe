@@ -13,6 +13,10 @@ import { preloadWorkspaceRoute } from "@/lib/workspace-route-modules";
 import { useUserStore, type FeatureAvailability } from "@/stores/use-user-store";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useThemeStore } from "@/stores/use-theme-store";
+import { useCanvasStore } from "@/stores/canvas/use-canvas-store";
+import { groupCanvasWorkspaceProjects } from "@/lib/canvas/canvas-workspace-project";
+import { useProjectActivity } from "@/hooks/use-project-activity";
+import { isLocalWorkspaceMode } from "@/services/workspace-mode";
 import { getDesktopAppBinding } from "@/services/desktop-runtime";
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { OnboardingEntry } from "@/components/onboarding/first-creation-guide";
@@ -174,7 +178,7 @@ function NavItem({
                     data-nav-id={item.id}
                     style={rowStyle}
                     aria-label={collapsed ? item.title : undefined}
-                    title={collapsed ? item.title : undefined}
+                    title={collapsed || item.id.startsWith("recent:") ? item.title : undefined}
                     onClick={handleClick}
                     onFocus={() => preloadWorkspaceRoute(linkTo)}
                     onPointerDown={() => preloadWorkspaceRoute(linkTo)}
@@ -241,6 +245,33 @@ function NavGroup({ group, activeId, onNavigate, onOpenSearch, collapsed }: { gr
     );
 }
 
+function RecentProjects({ onNavigate, onOpenSearch }: { onNavigate: () => void; onOpenSearch: () => void }) {
+    const canvases = useCanvasStore((state) => state.projects);
+    const hydrated = useCanvasStore((state) => state.hydrated);
+    const { pathname } = useLocation();
+    const recent = useMemo(() => {
+        if (!hydrated) return [];
+        return groupCanvasWorkspaceProjects(canvases)
+            .map((group) => ({
+                ...group,
+                latest: group.canvases.reduce((a, b) => a.updatedAt > b.updatedAt ? a : b),
+            }))
+            .sort((a, b) => b.latest.updatedAt.localeCompare(a.latest.updatedAt))
+            .slice(0, 5);
+    }, [canvases, hydrated]);
+    // The project library already refreshes the same cache while it is open.
+    const { activityByRoot } = useProjectActivity(recent, !["/canvas", "/project", "/projects"].includes(pathname));
+    if (!recent.length) return null;
+    const items = recent.map(({ root, latest }) => {
+        const activity = activityByRoot.get(root.id);
+        const badges = [];
+        if (activity?.running) badges.push(`${activity.running} 进行中`);
+        if (activity?.pending) badges.push(`${activity.pending} 待确认`);
+        return { id: "recent:" + root.id, title: root.title || "未命名项目", to: "/canvas/" + encodeURIComponent(latest.id), badge: badges.join(" · ") || undefined };
+    });
+    return <NavGroup group={{ heading: "最近项目", items }} activeId="" collapsed={false} onNavigate={onNavigate} onOpenSearch={onOpenSearch} />;
+}
+
 export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExpand, onCollapse }: { collapsed: boolean; onNavigate: () => void; onOpenSearch: () => void; onExpand: () => void; onCollapse: () => void }) {
     const theme = useThemeStore((state) => state.theme);
     const setTheme = useThemeStore((state) => state.setTheme);
@@ -281,6 +312,7 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
                 {groups.map((group, index) => (
                     <NavGroup key={index} group={group} activeId={activeId} onNavigate={onNavigate} onOpenSearch={onOpenSearch} collapsed={collapsed} />
                 ))}
+                {!collapsed && isLocalWorkspaceMode() && <RecentProjects onNavigate={onNavigate} onOpenSearch={onOpenSearch} />}
             </div>
 
             <div className="app-workspace-sidebar-footer shrink-0 px-3 py-3">

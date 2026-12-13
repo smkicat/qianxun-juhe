@@ -29,6 +29,10 @@ export function listCanvasWorkspaceProjectCanvases<T extends CanvasWorkspaceProj
 }
 
 export function listCanvasWorkspaceProjectRoots<T extends CanvasWorkspaceProjectRecord>(canvases: readonly T[]): T[] {
+    return groupCanvasWorkspaceProjects(canvases).map(({ root }) => root);
+}
+
+export function groupCanvasWorkspaceProjects<T extends CanvasWorkspaceProjectRecord>(canvases: readonly T[]) {
     const groups = new Map<string, T[]>();
     for (const canvas of canvases) {
         const workspaceProjectId = canvasWorkspaceProjectId(canvas);
@@ -36,10 +40,10 @@ export function listCanvasWorkspaceProjectRoots<T extends CanvasWorkspaceProject
         if (group) group.push(canvas);
         else groups.set(workspaceProjectId, [canvas]);
     }
-    return [...groups.entries()].map(([workspaceProjectId, group]) =>
-        group.find((canvas) => canvas.id === workspaceProjectId)
-        || group.slice().sort(compareCanvasCreationOrder)[0],
-    );
+    return [...groups.entries()].map(([workspaceProjectId, group]) => ({
+        root: group.find((canvas) => canvas.id === workspaceProjectId) || group.slice().sort(compareCanvasCreationOrder)[0],
+        canvases: group,
+    }));
 }
 
 /** Collect media across every canvas in the workspace, before choosing a cover. */

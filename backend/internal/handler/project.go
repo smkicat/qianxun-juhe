@@ -57,6 +57,19 @@ func RegisterProjectRoutes(r *gin.RouterGroup, svc *app.Service) {
 		}
 		ok(c, gin.H{"profiles": profiles})
 	})
+	r.GET("/project-activity", func(c *gin.Context) {
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		activity, err := svc.ProjectActivity(user.ID)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, activity)
+	})
 	r.GET("/projects", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
 		if err != nil {

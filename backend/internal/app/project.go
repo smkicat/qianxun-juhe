@@ -56,6 +56,10 @@ func (s *Service) DuplicateProject(userID, projectID string) (model.Project, err
 	return s.projectDomain().DuplicateProject(userID, projectID)
 }
 
+func (s *Service) ProjectActivity(userID string) (localproject.Activity, error) {
+	return s.projectDomain().ProjectActivity(userID)
+}
+
 func (s *Service) ListProjects(userID string) ([]ProjectSummary, error) {
 	return s.projectDomain().ListProjects(userID)
 }
