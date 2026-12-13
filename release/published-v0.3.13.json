@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "version": "v0.3.13",
+  "commit": "23f5fc2a394ec45336896541c6cd8fc9582e9eed",
+  "releaseId": 480113511,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.13-source.tar.gz",
+      "size": 77509191,
+      "sha256": "a9f8ce5fb9ffeb34e03edc54dde79ccfdb80c81e3885bd89227061a7504e494e",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.3.13/QianxunJuhe-v0.3.13-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.13/QianxunJuhe-v0.3.13-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.13-windows-amd64-setup.exe",
+      "size": 161382411,
+      "sha256": "06039c0d12e513e2ad5e79d77e855049c7b55d70d38afea66b5aed4a2e8be538",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.3.13/QianxunJuhe-v0.3.13-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.13/QianxunJuhe-v0.3.13-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installationEnvironment": "GitHub Actions windows-2022, clean NSIS /S install",
+    "localCheck": "Verified downloaded SHA256, package CRCs, notices, bundled media, icon and CLI without running the installer locally",
+    "archivedMainSHA256": "fef3c6172d30c0471fa91b3920aa55e992c475ecada4338a4016aef5028be003",
+    "archivedCLISHA256": "75ce47ffbc894c38d9e5aab9434667dae900e7a3e6d7701ccd097a89e98f7943",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "mediaRuntimeFilesVerified": true,
+    "mygoAndImageNoticesVerified": true,
+    "webView2NativeTest": "TestFreshDesktop using packaged UI in the Windows build job",
+    "verifiedQualityRun": 49069841021,
+    "verifiedDirectorRun": 49069840992,
+    "verifiedNativeBuildRun": 49069851413,
+    "verifiedPreviewRun": 49070929911,
+    "productionLoginVerified": false,
+    "newPaidModelCalls": 0,
+    "characterSpeechInputSeparated": true,
+    "dualAudioStreamExtraction": true,
+    "onlineSkillDistribution": false,
+    "onlinePluginMarket": false
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}
