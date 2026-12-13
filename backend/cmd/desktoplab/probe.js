@@ -223,7 +223,8 @@
                 id: "lab-shot",
                 type: "video",
                 title: "测试镜头",
-                position: { x: 420, y: 170 },
+                // Keep the video low enough to exercise toolbar placement in short windows.
+                position: { x: 420, y: 365 },
                 width: 320,
                 height: 180,
                 metadata: { assetId: "lab-asset", storageKey, content: "/api/resources/" + resource.id + "/file", durationMs: 6000 },
@@ -408,7 +409,7 @@
                 await waitFor(areaTool);
                 areaTool().click();
                 stage = "region-preview";
-                const areaButton = label => find("[data-video-crop-inline] button", label);
+                const areaButton = label => find("[data-video-area-controls] button, [data-video-crop-inline] button", label);
                 await waitFor(() => areaButton("实心遮挡"));
                 areaButton("实心遮挡").click();
                 await waitFor(() => areaButton("确认实心遮挡")?.disabled === false);
@@ -417,8 +418,11 @@
                 stage = "region-submit";
                 const confirm = areaButton("确认实心遮挡");
                 const rect = confirm.getBoundingClientRect();
-                check(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest("button") === confirm);
-                confirm.click();
+                const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+                stage = "region-hit-" + [innerWidth, innerHeight, rect.x, rect.y, rect.width, rect.height].map(Math.round).join(",") + "-" + (hit?.tagName || "offscreen");
+                check(hit?.closest("button") === confirm);
+                hit.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+                hit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
                 stage = "region-save";
                 let covered;
                 for (let i = 0; i < 80 && !covered; i++) {

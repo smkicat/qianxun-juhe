@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { ArrowUp, LoaderCircle, X } from "lucide-react";
 
 import { moveVideoCrop, resizeVideoCrop, videoAreaLabels, type VideoAreaSelection, type VideoCropHandle, type VideoCropRect } from "@/lib/canvas/video-crop-geometry";
+import { subscribeCanvasViewportPreview } from "@/lib/canvas/canvas-live-viewport";
 
 const cropHandles: VideoCropHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 
@@ -148,7 +150,7 @@ export function CanvasVideoCropEditor({ videoUrl, videoDimensions, allowRegions 
                 </div>
             </div>
 
-            <div data-canvas-no-zoom className="absolute left-1/2 w-max space-y-1.5 rounded-2xl border border-white/12 bg-[#202020]/95 p-1.5 text-xs text-white shadow-xl backdrop-blur-xl" style={{ top: "calc(100% + 12px * var(--canvas-live-inverse-scale, 1))", transform: `translateX(-50%) ${screenScale}`, transformOrigin: "center top" }}>
+            <VideoAreaToolbar frameRef={frameRef} floating={allowRegions}>
                 {allowRegions && <div className="flex gap-1" role="group" aria-label="画面处理方式">
                     {(["crop", "cover", "mosaic", "repair"] as const).map(mode => (
                         <button key={mode} type="button" aria-pressed={mode === operation}
@@ -185,8 +187,72 @@ export function CanvasVideoCropEditor({ videoUrl, videoDimensions, allowRegions 
                     </>}
                     <button type="button" aria-label={confirmLabel} title={confirmLabel} disabled={isSubmitting || Boolean(warning)} onClick={() => void confirmCrop()} className="grid size-8 place-items-center rounded-xl bg-white text-black transition hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50">{isSubmitting ? <LoaderCircle className="size-4 animate-spin" stroke="#111111" strokeWidth={2.25} /> : <ArrowUp className="size-4" stroke="#111111" strokeWidth={2.25} />}</button>
                 </div>
-            </div>
+            </VideoAreaToolbar>
         </div>
+    );
+}
+
+function VideoAreaToolbar({ frameRef, floating, children }: { frameRef: RefObject<HTMLDivElement | null>; floating: boolean; children: ReactNode }) {
+    const panelRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const frame = frameRef.current;
+        const panel = panelRef.current;
+        if (!panel || !frame) return;
+        const viewport = frame.closest<HTMLDivElement>("[data-canvas-viewport]");
+        const position = () => {
+            const box = frame.getBoundingClientRect();
+            const { width, height } = panel.getBoundingClientRect();
+            const canvas = viewport?.getBoundingClientRect();
+            const gap = 12;
+            const minX = Math.max(0, canvas?.left ?? 0) + gap;
+            const minY = Math.max(0, canvas?.top ?? 0) + gap;
+            const maxX = Math.min(innerWidth, canvas?.right ?? innerWidth) - width - gap;
+            const maxY = Math.min(innerHeight, canvas?.bottom ?? innerHeight) - height - gap;
+            let x = box.left + (box.width - width) / 2;
+            let y = box.bottom + gap;
+            if (y > maxY) {
+                y = box.top - height - gap;
+                if (y < minY) {
+                    // A zoomed node may have no room above or below it.
+                    x = box.right + gap <= maxX ? box.right + gap : box.left - width - gap;
+                    y = box.top + (box.height - height) / 2;
+                }
+            }
+            panel.style.left = Math.round(Math.max(gap, Math.min(maxX, Math.max(minX, x)))) + "px";
+            panel.style.top = Math.round(Math.max(gap, Math.min(maxY, Math.max(minY, y)))) + "px";
+        };
+        position();
+        const observer = new ResizeObserver(position);
+        observer.observe(panel);
+        observer.observe(frame);
+        if (viewport) observer.observe(viewport);
+        const unsubscribe = viewport && subscribeCanvasViewportPreview(viewport, position);
+        const world = frame.closest("[data-canvas-world-layer]");
+        const transformObserver = new MutationObserver(position);
+        if (world) transformObserver.observe(world, { attributes: true, attributeFilter: ["style"] });
+        window.addEventListener("resize", position);
+        return () => {
+            unsubscribe?.();
+            window.removeEventListener("resize", position);
+            observer.disconnect();
+            transformObserver.disconnect();
+        };
+    }, [frameRef, floating]);
+
+    const classes = "w-max space-y-1.5 rounded-2xl border border-white/12 bg-[#202020]/95 p-1.5 text-xs text-white shadow-xl backdrop-blur-xl";
+    if (!floating || typeof document === "undefined") {
+        return <div data-canvas-no-zoom className={`absolute left-1/2 ${classes}`}
+            style={{ top: "calc(100% + 12px * var(--canvas-live-inverse-scale, 1))", transform: "translateX(-50%) scale(var(--canvas-live-inverse-scale, 1))", transformOrigin: "center top" }}>
+            {children}
+        </div>;
+    }
+    return createPortal(
+        <div ref={panelRef} data-video-area-controls data-canvas-no-zoom
+            className={`fixed z-[var(--z-canvas-overlay-active)] max-w-[calc(100vw-24px)] ${classes}`}
+            onClick={event => event.stopPropagation()}>
+            {children}
+        </div>,
+        document.body,
     );
 }
 
