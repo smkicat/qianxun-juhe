@@ -11,9 +11,9 @@
 
 ## MyGo 新架构与 v0.2.4 的区别
 
-**Windows v0.3.11 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.11/QianxunJuhe-v0.3.11-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.11/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.11)
+**Windows v0.3.12 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.12/QianxunJuhe-v0.3.12-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.12/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.12)
 
-| 使用场景 | v0.2.4 | v0.3.11 Windows |
+| 使用场景 | v0.2.4 | v0.3.12 Windows |
 | --- | --- | --- |
 | 桌面架构 | Wails v2 | MyGo 独立入口，复用 React 创作界面与本机 Go 服务 |
 | 多项目操作 | 画布菜单请求浏览器弹窗 | 同时打开不同画布，重复打开回到原窗口，关闭独立窗口前先保存 |
@@ -126,6 +126,8 @@ Windows MyGo v0.3.11 起，在「项目」页点击画布卡片的 **更多操�
 
 | 前端与位置 | 宿主 | 首次至首页 | 重开至首页 | 重开后首次点项目 | 再次切换 |
 | --- | --- | ---: | ---: | ---: | ---: |
+| v0.3.12 · SSD | Wails | 1.839 秒 | 1.562 秒 | 28 毫秒 | 14 毫秒 |
+| v0.3.12 · SSD | MyGo | 1.804 秒 | 1.502 秒 | 29 毫秒 | 14 毫秒 |
 | v0.3.11 · SSD | Wails | 1.846 秒 | 1.567 秒 | 28 毫秒 | 13 毫秒 |
 | v0.3.11 · SSD | MyGo | 1.810 秒 | 1.479 秒 | 26 毫秒 | 14 毫秒 |
 | v0.3.10 · SSD | Wails | 1.938 秒 | 1.552 秒 | 31 毫秒 | 12 毫秒 |
@@ -149,13 +151,13 @@ Windows MyGo v0.3.11 起，在「项目」页点击画布卡片的 **更多操�
 
 每种宿主各运行 3 轮。同一版本的两种宿主共享 Go 业务服务和同一份安装包前端，跨版本数据来自不同批次。原始采样、机械硬盘对照、原生服务分段计时和复测命令见[实施记录](planning/IMPLEMENTATION_PROGRESS.md)。
 
-本次 v0.3.11 重开后首次点击「项目」，Wails 与 MyGo 的中位数分别为 28 和 26 毫秒，后续切换分别为 13 和 14 毫秒。每个宿主仅测三个空工作区，不能据此判断大型项目的表现。
+本次 v0.3.12 重开后首次点击「项目」，Wails 与 MyGo 的中位数分别为 28 和 29 毫秒，后续切换均为 14 毫秒。每个宿主仅测三个空工作区，不能据此判断大型项目的表现。
 
 ## 下载与安装
 
 | 平台 | 分发方式 | 当前状态 |
 | --- | --- | --- |
-| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.11 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.11)，已验证新装、启动、主题与组件检测 |
+| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.12 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.12)，已验证新装、启动、主题与组件检测 |
 | macOS Apple Silicon / Intel | DMG 安装包；ZIP 用于应用内更新 | v0.2.4 预览版，两种架构均已构建，尚无真实 Mac 安装与交互验收 |
 
 优先从[官网发布中心](https://qianxunjuhe.com/downloads)下载，macOS 默认选择 Apple Silicon（ARM64），Intel 用户可在下拉框切换。网络不畅时，可使用页面中的 GitHub 备用下载，并核对对应文件的 SHA256。

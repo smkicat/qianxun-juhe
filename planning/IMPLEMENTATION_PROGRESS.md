@@ -6,6 +6,35 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.12 正式发布与验收
+
+[GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.12) 与[发行记录](../release/published-v0.3.12.json) 对应源码 `34200ea18d5dc4e030c52147d79d1f7740eb7698`。Windows x64 安装包 SHA256 为 `7afe09c6c4fcdf9f90389b0d15f17f8f854228df5619ffffa9a37db4b27bbd84`。通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49064710360)、[导演台](https://github.com/smkicat/qianxun-juhe/actions/runs/49064710497)、[Windows 构建和安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49064727248)、[预发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49065723154)和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49065912103)。
+
+Windows 构建机通过空目录安装、86 个协议包与 CLI 握手。原生窗口 `windows=ok sibling=ok` 覆盖项目卡片和编辑器顶部两个入口，重开后两张画布的修改和子画布名字已保存。首页首次点击、主题、深度组件检测、短剧定稿、视频选区、MP4 导出及无效工作区检查也已通过。本机验证安装包 SHA256、18,040 条清单、原图标、媒体组件、依赖声明、插件 CRC 和 18 个助手文件。未运行下载的安装器，未替换正在使用的应用，未登录真实账号、下载深度模型或发起付费生成。
+
+[官网下载中心](https://qianxunjuhe.com/downloads) 两个 Windows 入口均已切换到 v0.3.12，安装包与源码镜像均经 HTTPS 全量 SHA256 和 Range 206 验证。目录清单 SHA256 为 `7a12d20d46b09be550b11787fa361bcd56adc37913a66484ef20e8b3688b0775`。检查清单、链接、更新源和文件占用后移除分发站 v0.3.10 两个文件 238,823,531 字节。保留 v0.3.12 两个文件 238,846,122 字节、v0.2.4 七个文件 1,017,406,739 字节，分发根目录全部文件共 2,693,506,391 字节。旧版签名更新源、GitHub latest 及两种 Mac 预览包仍为 v0.2.4。网站通用升级提示沿用旧版文案，MyGo 需新空目录和新数据。
+
+使用同一套安装包前端运行 `python scripts/measure-desktop-navigation.py --ui <解包的 ui 目录> --runs 3 --reopen`，每种宿主各三个 SSD 空工作区。列依次为到达首页、后端、文档可交互、导航到首页挂载、首次点项目和后续三次切换，单位毫秒，各阶段可能重叠。MyGo 新建、重开中位耗时分别少 35 和 60 毫秒，重开首次点击多 1 毫秒，后续切换均为 14 毫秒。计时截止到内容挂载，未测完整绘制和大型工作区。
+
+```text
+wails fresh 1 2321 738 224 1907 29 14 16 13
+wails reopen 1 1678 373 108 1369 27 11 15 14
+mygo fresh 1 1804 798 533 1428 30 13 12 18
+mygo reopen 1 1510 422 204 1172 29 13 15 14
+mygo fresh 2 1780 797 527 1395 28 11 16 14
+mygo reopen 2 1502 464 255 1146 27 13 14 16
+wails fresh 2 1761 730 164 1443 31 13 17 12
+wails reopen 2 1508 377 128 1186 29 14 16 15
+wails fresh 3 1839 731 197 1493 28 11 11 14
+wails reopen 3 1562 362 116 1265 28 10 13 37
+mygo fresh 3 1849 798 514 1462 26 14 14 11
+mygo reopen 3 1425 387 151 1085 32 13 15 13
+wails fresh median_ms 1839 731 197 1493 29 13
+wails reopen median_ms 1562 373 116 1265 28 14
+mygo fresh median_ms 1804 798 527 1428 28 14
+mygo reopen median_ms 1502 422 204 1146 29 14
+```
+
 ## 2026-12-13 · 两处新窗口入口与画布副本
 
 核对旧版画布菜单后，将顶部「切换画布 → 在新窗口打开」接到与项目卡片相同的 MyGo 接口。网页环境继续使用原有路径。原生标题栏优先显示画布名。修复同项目下重命名和创建副本只刷入页面缓存，另一个窗口无法及时读取的问题。
