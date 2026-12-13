@@ -11,9 +11,9 @@
 
 ## MyGo 新架构与 v0.2.4 的区别
 
-**Windows v0.3.8 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.8/QianxunJuhe-v0.3.8-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.8/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.8)
+**Windows v0.3.9 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.9/QianxunJuhe-v0.3.9-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.9/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.9)
 
-| 使用场景 | v0.2.4 | v0.3.8 Windows |
+| 使用场景 | v0.2.4 | v0.3.9 Windows |
 | --- | --- | --- |
 | 桌面架构 | Wails v2 | MyGo 独立入口，复用 React 创作界面与本机 Go 服务 |
 | 启动 | 在 Wails 启动回调中加载工作区 | 窗口与工作区并行启动，标题栏显示进度，失败时弹出原生提示 |
@@ -21,6 +21,7 @@
 | 剪辑插件 | 由整个编辑器刷新各面板 | 只更新发生变化的面板，单个插件渲染出错时其他面板可继续编辑 |
 | 首次打开 | 使用原用户工作区 | 从空项目库开始，工程在安装目录的 `data/workspace`，浏览器配置在 `data/webview` |
 | 首页创作 | 新建空画布 | 输入原文或从五个示例开始，自选风格并创建可编辑分镜和助手草稿 |
+| 短剧项目 | 原项目入口 | 支持定稿保护、旧版镜头定位及原版本图片和声音复用 |
 | 登录 | 支持浏览器授权与复制链接 | 账户入口持续显示打开登录页、等待浏览器授权和完成登录的进度 |
 | 侧栏 | 设置分区分别维护选中状态 | 首次打开首页可直接点击项目，问号按钮打开新手引导，浅深色和折叠状态均有选中高亮 |
 | 画布查找 | 快捷搜索 | 可常驻的节点大纲，支持分组与类型筛选、多选、展开定位和拖入助手草稿 |
@@ -109,10 +110,12 @@
 
 ### Wails 和 MyGo 的菜单响应
 
-同机对照使用相同的前端、插件和空工作区，以命中侧栏链接到项目库内容挂载为准。首次点击无反应曾由新手引导遮住菜单引起，现已改为手动打开。下表不含完整屏幕绘制时间或大型工程加载时间。
+同机对照使用相同的前端、插件和空工作区，以命中侧栏链接到项目库内容挂载为准。首次点击无反应曾由新手引导遮住菜单引起，现已改为手动打开。另一次遮挡发生在切换浅深色时，v0.3.9 的 MyGo 窗口直接应用主题，移除了拦截点击的全屏过渡动画。下表不含完整屏幕绘制时间或大型工程加载时间。
 
 | 前端与位置 | 宿主 | 首次至首页 | 重开至首页 | 重开后首次点项目 | 再次切换 |
 | --- | --- | ---: | ---: | ---: | ---: |
+| v0.3.9 · SSD | Wails | 1.856 秒 | 1.589 秒 | 31 毫秒 | 14 毫秒 |
+| v0.3.9 · SSD | MyGo | 1.926 秒 | 1.566 秒 | 28 毫秒 | 15 毫秒 |
 | v0.3.8 · SSD | Wails | 1.917 秒 | 1.590 秒 | 22 毫秒 | 10 毫秒 |
 | v0.3.8 · SSD | MyGo | 1.794 秒 | 1.461 秒 | 27 毫秒 | 12 毫秒 |
 | v0.3.7 · SSD | Wails | 1.865 秒 | 1.518 秒 | 24 毫秒 | 10 毫秒 |
@@ -130,13 +133,13 @@
 
 每种宿主各运行 3 轮。同一版本的两种宿主共享 Go 业务服务和同一份安装包前端，跨版本数据来自不同批次。原始采样、机械硬盘对照、原生服务分段计时和复测命令见[实施记录](planning/IMPLEMENTATION_PROGRESS.md)。
 
-本次 v0.3.8 重开到首页，MyGo 的中位耗时比 Wails 少 129 毫秒。首次点击「项目」，Wails 和 MyGo 分别为 22 和 27 毫秒，后续切换分别为 10 和 12 毫秒。每个宿主只测三个空工作区，无法据此推断大型项目的表现。
+本次 v0.3.9 重开后首次点击「项目」，Wails 与 MyGo 的中位数分别为 31 和 28 毫秒，后续切换分别为 14 和 15 毫秒。每个宿主仅测三个空工作区，不能据此判断大型项目的表现。
 
 ## 下载与安装
 
 | 平台 | 分发方式 | 当前状态 |
 | --- | --- | --- |
-| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.8 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.8)，已验证新装、启动、主题与组件检测 |
+| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.9 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.9)，已验证新装、启动、主题与组件检测 |
 | macOS Apple Silicon / Intel | DMG 安装包；ZIP 用于应用内更新 | v0.2.4 预览版，两种架构均已构建，尚无真实 Mac 安装与交互验收 |
 
 优先从[官网发布中心](https://qianxunjuhe.com/downloads)下载，macOS 默认选择 Apple Silicon（ARM64），Intel 用户可在下拉框切换。网络不畅时，可使用页面中的 GitHub 备用下载，并核对对应文件的 SHA256。

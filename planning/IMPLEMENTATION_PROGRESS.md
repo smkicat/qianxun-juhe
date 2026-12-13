@@ -6,6 +6,41 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.9 正式发布与验收
+
+[GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.9) 和[发行记录](../release/published-v0.3.9.json) 对应源码 `40c0e8949489dfc575c9dabe3295b14ea75f0075`。Windows x64 安装包 SHA256 为 `a2a1222d0594854d12a14954fd5680992bf8f3fc988d1fd732d9363365bad145`。通过 [质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49051698811)、[导演台](https://github.com/smkicat/qianxun-juhe/actions/runs/49051698741)、[Windows 构建和安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49051921086)、[预发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49053000787) 和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49053192043)。
+
+Windows 构建机通过空目录安装、86 个协议包与命令行握手检查，三轮原生窗口均有 `nav=ok versions=ok`，重开可导出 MP4。本机下载并核对安装包、18,040 条清单、原图标、媒体组件、Go 依赖声明、插件 CRC 及 18 个助手文件。未运行下载的安装器、替换正在使用的版本、登录真实账号、下载深度模型或调用付费模型。
+
+[官网](https://qianxunjuhe.com/downloads) 两个 Windows 下载入口均为 v0.3.9。镜像安装包与源码均经 HTTPS 全量 SHA256 及 Range 206 验证。目录清单 SHA256 为 `8c3a49c50a176394ad357c98b5b3279964250f8a3136b74f4acd3fab433f0315`。核对文件、更新源、引用和占用后移除分发站 v0.3.8 两个文件 238,780,669 字节，保留 v0.3.9 两个文件 238,808,354 字节、v0.2.4 七个文件 1,017,406,739 字节。分发根目录全部文件共 2,693,468,580 字节。Wails 更新源、GitHub latest 和两种 Mac 预览包仍为 v0.2.4。网站通用升级提示仍沿用旧版说明，MyGo 需新空目录和新数据。
+
+使用安装包中的同一前端，运行 `python scripts/measure-desktop-navigation.py --ui <解包的 ui 目录> --runs 3 --reopen`。每种宿主各三个新 SSD 工作区，单位为毫秒，列依次为到达首页、后端、文档可交互、开始导航到首页挂载、首次点项目及后续三次切换。前几个阶段可能重叠，最后四列以内容挂载为准。与 Wails 相比，MyGo 新建工作区中位耗时多 70 毫秒，重开少 23 毫秒，重开后首次点击少 3 毫秒。小样本不能推断大型工程的显示耗时。
+
+```text
+wails fresh 1 2558 725 173 2184 28 16 17 19
+wails reopen 1 1556 429 136 1216 31 11 15 15
+mygo fresh 1 1926 891 542 1445 35 14 14 17
+mygo reopen 1 1636 496 298 1285 28 12 16 27
+mygo fresh 2 1930 856 555 1521 31 16 15 32
+mygo reopen 2 1566 531 268 1165 30 14 15 23
+wails fresh 2 1856 740 157 1481 33 14 13 26
+wails reopen 2 1617 412 130 1287 30 13 14 28
+wails fresh 3 1852 734 160 1466 29 11 17 27
+wails reopen 3 1589 415 139 1290 31 11 14 11
+mygo fresh 3 1859 830 509 1411 29 14 17 23
+mygo reopen 3 1532 484 227 1163 27 14 14 29
+wails fresh median_ms 1856 734 160 1481 29 17
+wails reopen median_ms 1589 415 136 1287 31 14
+mygo fresh median_ms 1926 856 542 1445 31 16
+mygo reopen median_ms 1566 496 268 1165 28 15
+```
+
+## 2026-12-13 · 模板版本与搜索范围
+
+- QTV-WORKFLOW-002 使用临时 Go 测试覆盖层和内存 SQLite，调用 `CreateUnitWorkflow` 创建 v2 实例，再以同一模板键保存不同定义的 v3。通过 `ProjectWorkflows` 重读，仍为同一实例、版本和修订号，六个步骤的 ID、顺序、输入、输出和状态保持不变。尚未验收用户确认升级、旧回执清理和撤销。
+- QTV-AGENT-007 在 `agent-host` 运行 `bun test operation-bridge-search.test.mjs operation-policy.test.mjs`，2 项通过。Go 的无权限拒绝、受限工具发现、拒绝跨画布写入和只授权已核实引用 4 项通过。现有工作区与项目搜索读本机内容，未找到从助手发起受控网页检索并附可查来源的完整路径，保留为缺口。
+- 原矩阵和迁移计划对齐 20 个模块、80 项。65 项有局部验证，5 项仅有历史证据，10 项存在明确缺口。以上按证据分类，不能换算为功能完成率。
+
 ## 2026-12-13 · 本机短剧工作台与主题切换验收
 
 从「项目」打开短剧工作台，使用同一套角色和素材定稿操作。共享素材的定稿状态跨项目生效，旧版镜头列表按当前用户和项目过滤。旧镜头保留引用时的图片、角色设定与声音，当前角色卡仍展示最新设定。素材版本和更新时间有变化时拒绝过期的定稿或解锁请求。外部调用不能操作定稿。未增设数据表或迁移旧数据。
