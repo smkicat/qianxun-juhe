@@ -7,12 +7,15 @@ let browser: Browser;
 let server: ReturnType<typeof Bun.serve>;
 beforeAll(async () => {
     const stubs: Record<string, string> = {
-        "@/hooks/use-desktop-update": `export const useDesktopUpdate=()=>{ const state={status:'error',phase:'extracting',currentVersion:'v1.7.20',latestVersion:'v1.7.23',downloadedBytes:181718947,totalBytes:181718947,completedFiles:37,totalFiles:15558,error:'解压更新包超时，当前版本未被替换。请重试；再次失败时请导出诊断包。'}; return {state,runtime:'desktop',snapshot:{state,runtime:'desktop'},persistBusy:false,actionBusy:false,canForceInstall:false}; };`,
+        "@/hooks/use-desktop-update": `import { useDesktopUpdate as useRelease } from "./__nativeHook";
+            const useFailure=()=>{ const state={status:'error',phase:'extracting',currentVersion:'v1.7.20',latestVersion:'v1.7.23',downloadedBytes:181718947,totalBytes:181718947,completedFiles:37,totalFiles:15558,error:'解压更新包超时，当前版本未被替换。请重试；再次失败时请导出诊断包。'}; return {state,runtime:'desktop',snapshot:{state,runtime:'desktop'},persistBusy:false,actionBusy:false,canForceInstall:false}; };
+            export const useDesktopUpdate = location.search.includes("release") ? useRelease : useFailure;`,
         "@/components/layout/app-changelog-modal": `export const APP_VERSION='v1.7.20'; export const AppChangelogButton=()=> <span>v1.7.20</span>;`,
         "@/services/diagnostics/diagnostics-api": `export const previewDiagnosticBundle=async()=>({taskCount:0,apiCallCount:0,updateLog:{status:'available',lines:4,truncated:false}}); export const exportDiagnosticBundle=async()=>({bundleId:'DIAG_FIXTURE'}); export const downloadDiagnosticBundle=async()=>{window.exported++;return 'saved'};`,
         "@/services/diagnostics/client-diagnostics": `export const getClientDiagnosticEvents=()=>[]; export const getDiagnosticRuntime=()=>({});`,
     };
     const build = await Bun.build({ entrypoints: [import.meta.dir+"/fixtures/update-diagnostics-harness.tsx"], target: "browser", define: { "import.meta.env": "{}", "process.env.NODE_ENV": '"production"', "__APP_VERSION__": '"v1.7.20"' }, plugins: [{ name: "aliases", setup(builder) {
+        builder.onResolve({ filter: /__nativeHook$/ }, () => ({path: Bun.resolveSync("../src/hooks/use-desktop-update", import.meta.dir)}));
         builder.onResolve({ filter: /^@\// }, args => args.path in stubs ? { path: args.path, namespace: "stub" } : { path: Bun.resolveSync("../src/"+args.path.slice(2), import.meta.dir) });
         builder.onLoad({ filter: /.*/, namespace: "stub" }, args => ({ contents: stubs[args.path], loader: "tsx", resolveDir: import.meta.dir }));
     } }] });
@@ -27,6 +30,29 @@ beforeAll(async () => {
     mkdirSync(import.meta.dir+"/../../output/update-diagnostics",{recursive:true});
 },60000);
 afterAll(async()=>{await browser?.close();server?.stop(true);});
+
+for (const query of ["?release", "?release&dark&collapsed"]) test("manual update feedback and explicit download " + query, async () => {
+    const page = await browser.newPage();
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    try {
+        await page.goto(server.url + query);
+        await button("检查更新").click();
+        await page.getByText("正在检查更新…", {exact:true}).waitFor();
+        await page.evaluate(() => (window as any).finishCheck());
+        await page.getByText("已是最新版本").waitFor();
+        await button("知道了").click();
+        await button("检查更新").click();
+        await page.getByText("无法获取更新信息，请检查网络后重试。").waitFor();
+        await button("重新检查").click();
+        await page.getByText("发现新版本 v0.3.15").waitFor();
+        await page.getByText(/改进字幕/).waitFor();
+        await button("稍后再说").click();
+        await button("查看新版本 v0.3.15").click();
+        expect(await page.evaluate(() => (window as any).openedRelease)).toBeUndefined();
+        await button("下载新版").click();
+        expect(await page.evaluate(() => (window as any).openedRelease)).toEqual({version:"v0.3.15",download:true});
+    } finally { await page.close(); }
+}, 30000);
 
 for (const width of [390,1440]) for (const dark of [false,true]) test(`update failure diagnosis ${width} dark=${dark}`,async()=>{
     const page=await browser.newPage({viewport:{width,height:850}});

@@ -36,6 +36,8 @@ describe("desktop update UI contract", () => {
         expect(update).toContain("仍然更新");
         expect(update).toContain("尚未保存的修改可能丢失");
         expect(update).toContain("updater.check()");
+        expect(update).toContain("已是最新版本");
+        expect(update).toContain("稍后再说");
         expect(update).toContain('aria-live="polite"');
         expect(update).toContain("desktopUpdateDetailLabel");
         expect(update).toContain("hasResumableDesktopUpdate");

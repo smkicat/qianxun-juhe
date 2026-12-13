@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -28,6 +29,37 @@ import (
 
 //go:embed probe.js
 var probe string
+
+func TestWindowsReleaseSelection(t *testing.T) {
+	var releases []windowsRelease
+	err := json.Unmarshal([]byte(`[
+		{"tag_name":"v0.3.22","prerelease":true},
+		{"tag_name":"v0.3.21","draft":true},
+		{"tag_name":"v0.3.12-rc1"},
+		{"tag_name":"media-v9.0.1"},
+		{"tag_name":"v0.3.10","body":"## v0.3.10\n改进剪辑","assets":[{"name":"QianxunJuhe-v0.3.10-windows-amd64-setup.exe","size":524288,"state":"uploaded","digest":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}]},
+		{"tag_name":"v0.3.9"},
+		{"tag_name":"v0.2.4"}
+	]`), &releases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := selectRelease("v0.3.9", releases)
+	if got.Status != "available" || got.LatestVersion != "v0.3.10" || got.ReleaseNotes != "改进剪辑" || got.TotalBytes != 524288 {
+		t.Fatalf("wrong offer %+v", got)
+	}
+	if got := selectRelease("v0.3.10", releases); got.Status != "idle" || got.LatestVersion != "" {
+		t.Fatalf("current %+v", got)
+	}
+	releases[4].Assets[0].Digest = ""
+	if got := selectRelease("v0.3.9", releases); got.Status != "error" {
+		t.Fatalf("incomplete %+v", got)
+	}
+	host := &workspace{offeredVersion: "v0.3.10"}
+	if err := host.OpenRelease("v0.3.11", true); err == nil {
+		t.Fatal("accepted unreviewed version")
+	}
+}
 
 func TestFreshDesktop(t *testing.T) {
 	if os.Getenv("QIANXUN_NATIVE_LAB") != "1" {

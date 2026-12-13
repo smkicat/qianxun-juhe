@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Popover } from "antd";
+import { App, Button, Popover } from "antd";
 import { useReducedMotion } from "motion/react";
 import { Download, LoaderCircle, RotateCcw } from "lucide-react";
 import { AppModal } from "@/components/ui/product/app-modal";
@@ -12,6 +12,7 @@ import {
     desktopUpdateProgressLabel,
     desktopUpdateProgressPercent,
     formatDesktopVersionLabel,
+    formatDesktopUpdateBytes,
     hasResumableDesktopUpdate,
     shouldShowDesktopUpdaterControls,
     userFacingDesktopUpdateError,
@@ -48,6 +49,9 @@ export function WorkspaceSidebarUpdate({ collapsed }: { collapsed: boolean }) {
     const reducedMotion = useReducedMotion();
     const updater = useDesktopUpdate();
     const { state, persistBusy, actionBusy, runtime } = updater;
+    const { message } = App.useApp();
+    const [reviewOpen, setReviewOpen] = useState(false);
+    const external = updater.snapshot.externalRelease;
     const [saveWarningOpen, setSaveWarningOpen] = useState(false);
 	const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
     useEffect(() => {
@@ -60,9 +64,12 @@ export function WorkspaceSidebarUpdate({ collapsed }: { collapsed: boolean }) {
     const percent = desktopUpdateProgressPercent(state);
     const resumable = hasResumableDesktopUpdate(state);
     const enabled = runtime === "desktop" && state.status !== "disabled";
-    const actionLabel = !enabled ? (state.error || "当前环境不支持自动更新") : persistBusy ? "正在保存" : state.status === "available" ? "下载并安装更新" : showControls ? desktopUpdateActionLabel(state.status) : state.status === "checking" ? "正在检查更新" : state.status === "error" ? "重试检查更新" : "检查更新";
+    const checking = state.status === "checking";
+    const failed = state.status === "error";
+    const current = state.status === "idle";
+    const actionLabel = persistBusy ? "正在保存" : state.status === "available" ? "查看新版本" : checking ? "正在检查更新" : desktopUpdateActionLabel(state.status);
     const errorText = state.status === "error" ? userFacingDesktopUpdateError(state.error) : "";
-    const updateLabel = updater.canForceInstall ? "保存未完成，点击查看处理方式" : state.status === "error" ? `${errorText.replace(/[。！，]$/, "")}，${resumable ? "点击继续下载" : "点击重试"}` : latest ? `${actionLabel} ${latest}` : actionLabel;
+    const updateLabel = updater.canForceInstall ? "保存未完成，点击查看处理方式" : failed ? "查看更新失败原因" : latest && showControls ? `${actionLabel} ${latest}` : actionLabel;
     const line = showControls ? statusLine(state, persistBusy, latest, percent) : null;
     const elapsed = usePhaseElapsed(busy, persistBusy ? "saving" : `${state.status}:${state.phase ?? ""}`);
     const slow = elapsed >= 30 && (persistBusy || state.status === "installing" || state.phase === "verifying");
@@ -75,9 +82,28 @@ export function WorkspaceSidebarUpdate({ collapsed }: { collapsed: boolean }) {
             setSaveWarningOpen(true);
             return;
         }
-        if (state.status === "error") return showControls ? updater.downloadAndInstall() : updater.retry();
-        return showControls ? updater.downloadAndInstall() : updater.check();
+        setReviewOpen(true);
+        if (current) void updater.check();
     };
+    const openRelease = async (download: boolean) => {
+        try {
+            await updater.openRelease(download);
+            if (download) {
+                setReviewOpen(false);
+                void message.success("已交给系统浏览器下载，请在浏览器中查看进度。");
+            }
+        } catch {
+            void message.error("未能打开浏览器，请重新检查更新后再试。");
+        }
+    };
+    const confirmUpdate = () => {
+        if (failed && !showControls) return updater.check();
+        if (external) return openRelease(true);
+        setReviewOpen(false);
+        return updater.downloadAndInstall();
+    };
+    const reviewTitle = checking ? "正在检查更新…" : failed ? "更新未完成" : current ? "已是最新版本" : state.status === "ready" ? "更新已下载" : `发现新版本 ${latest}`;
+    const confirmLabel = failed ? (resumable ? "继续下载并安装" : showControls ? "重试更新" : "重新检查") : external ? "下载新版" : state.status === "ready" ? "安装并重启" : "下载并安装";
     const statusContent = line ? <div className={cn("app-workspace-update-status", line.tone === "paused" && "is-paused")} role="status" aria-live="polite">
         <span className="app-workspace-update-status-title">{line.title}</span>
         <span className="app-workspace-update-status-detail">{line.detail}</span>
@@ -89,16 +115,41 @@ export function WorkspaceSidebarUpdate({ collapsed }: { collapsed: boolean }) {
     return (
         <div className={cn("app-workspace-update", collapsed && "is-collapsed")} data-desktop-update-status={state.status} data-desktop-update-runtime={runtime}>
             <AppChangelogButton className="app-workspace-update-version" showIcon={collapsed} showVersion={!collapsed} version={installed} versionClassName="tabular-nums" ariaLabel={installed ? `当前版本 ${installed}，查看更新日志` : "查看更新日志"} />
-                {enabled ? <Popover open={collapsed && Boolean(line)} content={collapsed ? statusContent : null} placement="rightBottom" arrow={false} rootClassName="app-workspace-update-popover">
+                {enabled ? <Popover open={collapsed && Boolean(line) && !reviewOpen} content={collapsed ? statusContent : null} placement="rightBottom" arrow={false} rootClassName="app-workspace-update-popover">
                 <div className="app-workspace-update-progress" role="status" aria-live="polite">
                     {!line ? <span className="sr-only">{updateLabel}</span> : null}
-                    <button type="button" className={cn("app-workspace-update-action", showControls && "has-update", busy && "is-busy")} disabled={!enabled || busy} onClick={() => void handleUpdate()} aria-label={updateLabel} title={tooltip}>
+                    <button type="button" className={cn("app-workspace-update-action", showControls && "has-update", busy && "is-busy")} disabled={!enabled || (busy && !checking)} onClick={handleUpdate} aria-label={updateLabel} title={tooltip}>
                         {busy ? <LoaderCircle className="size-4 animate-spin" strokeWidth={1.8} aria-hidden="true" /> : state.status === "error" ? <RotateCcw className="size-4" strokeWidth={1.8} aria-hidden="true" /> : <Download className="size-4" strokeWidth={1.8} aria-hidden="true" />}
                     </button>
                 </div>
                 </Popover> : null}
                 {!collapsed ? statusContent : null}
 			<DiagnosticsPanel open={diagnosticsOpen} onClose={() => setDiagnosticsOpen(false)} />
+            <AppModal
+                open={reviewOpen && enabled}
+                title={<span role="status" aria-live="polite">{reviewTitle}</span>}
+                onCancel={() => setReviewOpen(false)}
+                width={480}
+                footer={[
+                    external && (failed || showControls) ? <Button key="page" type="link" onClick={() => void openRelease(false)}>查看发布页</Button> : null,
+                    <Button key="close" type={current ? "primary" : "default"} onClick={() => setReviewOpen(false)}>{current ? "知道了" : checking || failed ? "关闭" : "稍后再说"}</Button>,
+                    !checking && (failed || showControls) ? <Button key="confirm" type="primary" disabled={busy} onClick={() => void confirmUpdate()}>{confirmLabel}</Button> : null,
+                ]}
+            >
+                <div className="flex items-center gap-2 text-muted-foreground">
+                    {checking ? <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" /> : null}
+                    当前版本 {installed}{showControls && state.totalBytes > 0 ? ` · ${formatDesktopUpdateBytes(state.totalBytes)}` : ""}
+                </div>
+                {failed ? <p role="alert" className="mt-3">{errorText}</p> : null}
+                {showControls && state.releaseNotes ? (
+                    <div className="mt-3 max-h-[35vh] overflow-y-auto whitespace-pre-line break-words rounded-lg bg-muted p-3 text-sm leading-relaxed" tabIndex={0}>
+                        {state.releaseNotes.replace(/^#{1,6}\s+/gm, "").replace(/^- /gm, "• ")}
+                    </div>
+                ) : null}
+                {showControls ? <p className="mt-3 text-sm">{external
+                    ? "将用系统浏览器下载安装包。请在发布页核对 SHA256，退出托盘后选择新空目录安装。新版使用独立工作区，请保留旧目录和项目。"
+                    : "安装前会保存工作区，然后关闭并重启应用。请先完成正在进行的工作。"}</p> : null}
+            </AppModal>
             <AppModal
                 open={saveWarningOpen && updater.canForceInstall}
                 title="保存未完成，是否仍然更新？"

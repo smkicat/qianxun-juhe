@@ -11,9 +11,9 @@
 
 ## MyGo 新架构与 v0.2.4 的区别
 
-**Windows v0.3.13 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.13/QianxunJuhe-v0.3.13-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.13/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.13)
+**Windows v0.3.14 正式版使用全新的 MyGo 桌面架构。** [下载安装包](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.14/QianxunJuhe-v0.3.14-windows-amd64-setup.exe) · [核对 SHA256](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.14/SHA256SUMS.txt) · [更新日志与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.14)
 
-| 使用场景 | v0.2.4 | v0.3.13 Windows |
+| 使用场景 | v0.2.4 | v0.3.14 Windows |
 | --- | --- | --- |
 | 桌面架构 | Wails v2 | MyGo 独立入口，复用 React 创作界面与本机 Go 服务 |
 | 多项目操作 | 画布菜单请求浏览器弹窗 | 同时打开不同画布，重复打开回到原窗口，关闭独立窗口前先保存 |
@@ -68,9 +68,9 @@ Windows MyGo v0.3.11 起，在「项目」页点击画布卡片的 **更多操�
 - **角色配音**在短剧项目的角色卡中设置。点击声音旁的「选择」或「调整」，选定配音音色并保存新版本。将角色卡连接到音频节点，输入台词，选择与音色兼容的语音模型。13 种 OpenAI 兼容音色与 14 种 MiniMax Speech 音色分别标注所属模型系列。表演指令仅在支持的模型上生效。
 - **视频声音样本**可选取并试听有权使用的音频，仅对支持音频参考的视频模型生效。绑定样本不会克隆音色。原片如果有多条独立音轨，桌面端可以逐轨提取。单条混音仍会得到一条音轨。
 
-## 开发分支新增工具
+## v0.3.14 新增工具
 
-以下功能尚未包含在 v0.3.13 安装包中。
+- 点击侧栏版本号旁的按钮检查更新。发现新版可先看说明，再选择稍后处理或通过系统浏览器下载。安装前先核对 SHA256，保留原目录并选择新的空目录。
 
 - 在时间线按住 Ctrl 或 ⌘ 点选多个片段，按住 Shift 选择同轨范围。批量删除后可在「编辑」中一次撤销。锁定的轨道不会被选中。选择单个音频或视频片段可以调整音量和淡入淡出时间。轨道左侧可以静音或隐藏字幕。分割、裁剪后的字幕编辑仅作用于本次剪辑，保留原片字幕。
 
@@ -194,7 +194,7 @@ Windows MyGo v0.3.11 起，在「项目」页点击画布卡片的 **更多操�
 
 | 平台 | 分发方式 | 当前状态 |
 | --- | --- | --- |
-| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.13 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.13)，已验证新装、启动、主题与组件检测 |
+| Windows x64 | EXE 安装包，选择新的空目录 | [v0.3.14 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.14)，已验证新装、启动、主题与组件检测 |
 | macOS Apple Silicon / Intel | DMG 安装包；ZIP 用于应用内更新 | v0.2.4 预览版，两种架构均已构建，尚无真实 Mac 安装与交互验收 |
 
 优先从[官网发布中心](https://qianxunjuhe.com/downloads)下载，macOS 默认选择 Apple Silicon（ARM64），Intel 用户可在下拉框切换。网络不畅时，可使用页面中的 GitHub 备用下载，并核对对应文件的 SHA256。

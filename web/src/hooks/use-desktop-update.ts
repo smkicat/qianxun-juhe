@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getDesktopAppBinding } from "@/services/desktop-runtime";
 
 import { DESKTOP_UPDATE_CHECK_INTERVAL_MS, getSharedDesktopUpdateController, type DesktopUpdateController, type DesktopUpdateSnapshot } from "@/services/desktop-update";
 
@@ -27,6 +28,11 @@ export function useDesktopUpdate(controller: DesktopUpdateController = getShared
         canForceInstall: snapshot.canForceInstall,
         runtime: snapshot.runtime,
         check: controller.check,
+        openRelease: async (download: boolean) => {
+            const open = getDesktopAppBinding()?.OpenRelease;
+            if (!open) throw new Error("当前版本不支持打开发布页");
+            await open(snapshot.state.latestVersion, download);
+        },
         download: controller.download,
         install: controller.install,
         forceInstall: controller.forceInstall,

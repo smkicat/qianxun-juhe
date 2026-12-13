@@ -5,6 +5,7 @@
     for (const name of [
         "RuntimeConfig", "StorageSettings", "SaveOwnedMedia", "SaveOwnedArtifact", "SaveTimelinePackage", "SaveTimelineSubtitles",
         "OpenCanvasWindow", "SetCanvasTitle",
+        "CheckForUpdate", "OpenRelease",
         "BeginCanvasRemoval", "EndCanvasRemoval",
         "DepthComponentStatus", "DownloadDepthComponents", "PauseDepthComponentDownload",
         "ReferenceStorageSettings", "SaveReferenceStorage", "TestReferenceStorage", "UploadReferenceMedia",

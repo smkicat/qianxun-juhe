@@ -102,18 +102,20 @@ func runDesktop() error {
 }
 
 type workspace struct {
-	windows      map[*mygo.Window]*canvasWindow
-	main         *mygo.Window
-	tray         *mygo.Tray
-	hidden       bool
-	quitting     bool
-	checkingQuit bool
-	referenceMu  sync.RWMutex
-	ready        chan struct{}
-	openErr      error
-	rt           *bootstrap.Runtime
-	dir          string
-	saveDialog   func(mygo.SaveDialogOptions) (string, error)
+	releaseMu      sync.Mutex
+	offeredVersion string
+	windows        map[*mygo.Window]*canvasWindow
+	main           *mygo.Window
+	tray           *mygo.Tray
+	hidden         bool
+	quitting       bool
+	checkingQuit   bool
+	referenceMu    sync.RWMutex
+	ready          chan struct{}
+	openErr        error
+	rt             *bootstrap.Runtime
+	dir            string
+	saveDialog     func(mygo.SaveDialogOptions) (string, error)
 }
 
 // Initialize SQLite and the WebView2 profile concurrently after the instance

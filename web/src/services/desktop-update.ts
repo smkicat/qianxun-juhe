@@ -11,6 +11,7 @@ const POLLED_STATUSES = new Set<DesktopUpdateStatus>(["checking", "downloading",
 export type DesktopUpdateRuntimeKind = "desktop" | "browser";
 
 export type DesktopUpdateSnapshot = {
+    externalRelease?: boolean;
     state: DesktopUpdateState;
     persistBusy: boolean;
     actionBusy: boolean;
@@ -114,9 +115,13 @@ export function hasDesktopUpdateBinding(binding: DesktopRuntimeBinding | undefin
     return typeof binding?.UpdateStatus === "function" && typeof binding?.CheckForUpdate === "function" && typeof binding?.DownloadUpdate === "function" && typeof binding?.InstallUpdate === "function";
 }
 
+function hasReleaseBrowser(binding: DesktopRuntimeBinding | undefined): binding is DesktopRuntimeBinding & Required<Pick<DesktopRuntimeBinding, "CheckForUpdate" | "OpenRelease">> {
+    return typeof binding?.CheckForUpdate === "function" && typeof binding.OpenRelease === "function";
+}
+
 export function isDesktopUpdateRuntime(binding = getDesktopAppBinding()): boolean {
     if (typeof window === "undefined") return false;
-    return window.location?.protocol === "wails:" || hasDesktopUpdateBinding(binding);
+    return window.location?.protocol === "wails:" || hasDesktopUpdateBinding(binding) || hasReleaseBrowser(binding);
 }
 
 export function shouldPollDesktopUpdate(status: DesktopUpdateStatus): boolean {
@@ -300,9 +305,10 @@ export function createDesktopUpdateController(options: DesktopUpdateControllerOp
     let disposed = false;
     const listeners = new Set<(snapshot: DesktopUpdateSnapshot) => void>();
 
-    const runtimeKind = (): DesktopUpdateRuntimeKind => (isDesktopRuntime() && hasDesktopUpdateBinding(getBinding()) ? "desktop" : "browser");
+    const runtimeKind = (): DesktopUpdateRuntimeKind => (isDesktopRuntime() && (hasDesktopUpdateBinding(getBinding()) || hasReleaseBrowser(getBinding())) ? "desktop" : "browser");
 
     const getSnapshot = (): DesktopUpdateSnapshot => ({
+        externalRelease: isDesktopRuntime() && hasReleaseBrowser(getBinding()),
         state: { ...state },
         persistBusy,
         actionBusy,
@@ -331,7 +337,7 @@ export function createDesktopUpdateController(options: DesktopUpdateControllerOp
     };
 
     const syncPoll = () => {
-        const shouldPoll = !disposed && listeners.size > 0 && shouldPollDesktopUpdate(state.status) && runtimeKind() === "desktop";
+        const shouldPoll = !disposed && listeners.size > 0 && shouldPollDesktopUpdate(state.status) && runtimeKind() === "desktop" && hasDesktopUpdateBinding(getBinding());
         if (!shouldPoll) {
             stopPoll?.();
             stopPoll = null;
@@ -370,6 +376,18 @@ export function createDesktopUpdateController(options: DesktopUpdateControllerOp
             return;
         }
         const binding = getBinding();
+        if (hasReleaseBrowser(binding)) {
+            lastAction = "check";
+            const checking = { ...emptyDesktopUpdateState(fallbackVersion), status: "checking" as const };
+            apply(checking);
+            try {
+                const result = await binding.CheckForUpdate();
+                if (!disposed) apply(parseDesktopUpdateState(result, fallbackVersion));
+            } catch {
+                if (!disposed) apply({ ...checking, status: "error", error: "无法获取更新信息，请检查网络后重试。" });
+            }
+            return;
+        }
         if (!hasDesktopUpdateBinding(binding)) {
             apply({ ...emptyDesktopUpdateState(fallbackVersion), status: "disabled" });
             return;

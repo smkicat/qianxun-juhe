@@ -53,6 +53,7 @@ export type DesktopRuntimeBinding = {
     UpdateStatus?: () => Promise<DesktopUpdateState>;
 	OpenUpdateLogDirectory?: () => Promise<void>;
     CheckForUpdate?: () => Promise<DesktopUpdateState>;
+    OpenRelease?: (version: string, download: boolean) => Promise<void>;
     DownloadUpdate?: () => Promise<DesktopUpdateState>;
     InstallUpdate?: () => Promise<void>;
     ConfirmUpdateStartup?: () => Promise<void>;
