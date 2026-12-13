@@ -427,7 +427,7 @@ test("upload hook threads owner scope through persist, file, image, chapter and 
     expect(chapter).toContain("getProjectUnit(chapter.projectId, chapter.id, guard.expectedScope, guard.signal)");
     expect(chapter).toContain("if (!guard.alive()) return");
 
-    const timeline = hook.slice(hook.indexOf("const uploadTimelineMedia"), hook.indexOf("const createVideoNodeFromBlob"));
+    const timeline = hook.slice(hook.indexOf("const uploadTimelineMedia"), hook.indexOf("const createAssembledVideoNode"));
     expect(timeline).toContain("uploadMediaFile(file, \"audio\", undefined, guard.expectedScope)");
     expect(timeline).toContain("persistTimelineMedia(media, guard.expectedScope, guard.signal)");
     expect(timeline).toContain("if (guard.suppress(error)) return []");

@@ -24,12 +24,19 @@ func TestImageSizePresetsValidationAndRoundTrip(t *testing.T) {
 		t.Fatalf("presets did not survive JSON round trip: %v", err)
 	}
 
+	restored.Size.Values = append(restored.Size.Values, "7680x4320")
+	restored.Size.Presets = append(restored.Size.Presets, ImageSizePreset{Tier: "8k", Ratio: "16:9", Size: "7680x4320", Width: 7680, Height: 4320})
+	if err := validateImageCapabilityConfig(&restored); err != nil {
+		t.Fatalf("declared 8k preset rejected: %v", err)
+	}
+
 	for _, tc := range []struct {
 		name string
 		edit func(*ImageCapabilityConfig)
 		want string
 	}{
-		{"invalid tier", func(p *ImageCapabilityConfig) { p.Size.Presets[0].Tier = "8k" }, "档位"},
+		{"invalid tier", func(p *ImageCapabilityConfig) { p.Size.Presets[0].Tier = "16k" }, "档位"},
+		{"undersized 8k", func(p *ImageCapabilityConfig) { p.Size.Presets[0].Tier = "8k" }, "像素"},
 		{"zero ratio", func(p *ImageCapabilityConfig) { p.Size.Presets[0].Ratio = "0:9" }, "比例"},
 		{"mismatched ratio", func(p *ImageCapabilityConfig) { p.Size.Presets[0].Ratio = "9:16" }, "不一致"},
 		{"tiny size", func(p *ImageCapabilityConfig) {

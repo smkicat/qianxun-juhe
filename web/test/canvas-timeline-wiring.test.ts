@@ -11,7 +11,9 @@ test("timeline media actions are required and wired back to the canvas", () => {
     expect(dialog).not.toContain("本地上传暂未接线");
     expect(dialog).not.toContain("保存回画布暂未接线");
     expect(project).toContain("onUploadLocalFiles: uploadTimelineMedia");
-    expect(project).toContain("onCreateAssembledNode: createVideoNodeFromBlob");
+    expect(project).toContain("onCreateAssembledNode: createAssembledVideoNode");
+    expect(project).toContain("onAttachRenderedVideo: createAssembledVideoNode");
+    expect(editorDialogs).toContain("onAttachRenderedVideo={timeline.onAttachRenderedVideo}");
     expect(editorDialogs).toContain("onUploadLocalFiles={timeline.onUploadLocalFiles}");
     expect(editorDialogs).toContain("onCreateAssembledNode={timeline.onCreateAssembledNode}");
 });
