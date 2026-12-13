@@ -20,6 +20,7 @@ import (
 	"infinite-canvas/backend/internal/app"
 	"infinite-canvas/backend/internal/editing"
 	"infinite-canvas/backend/internal/mediatools"
+	"infinite-canvas/backend/internal/transcription"
 )
 
 func TestDesktopVideoShots(t *testing.T) {
@@ -27,7 +28,8 @@ func TestDesktopVideoShots(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
-	if _, err := mediatools.ResolveFFprobe(); err != nil {
+	probe, err := mediatools.ResolveFFprobe()
+	if err != nil {
 		t.Skip(err)
 	}
 	env := newAssistantTestEnv(t, nil)
@@ -46,6 +48,23 @@ func TestDesktopVideoShots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("media_tools_without_system_path", func(t *testing.T) {
+		t.Setenv(mediatools.FFmpegPathEnv, bin)
+		t.Setenv(mediatools.FFprobePathEnv, probe)
+		t.Setenv("PATH", t.TempDir())
+		facts, err := editing.Probe(t.Context(), path)
+		require.NoError(t, err)
+		require.True(t, facts.HasVideo && facts.HasAudio)
+		require.InDelta(t, 3000, facts.DurationMs, 100)
+		wav, cleanup, err := transcription.PrepareWAV(t.Context(), bytes.NewReader(original), "video/mp4")
+		require.NoError(t, err)
+		t.Cleanup(cleanup)
+		converted, err := editing.Probe(t.Context(), wav)
+		require.NoError(t, err)
+		require.True(t, converted.HasAudio)
+		require.False(t, converted.HasVideo)
+		require.InDelta(t, facts.DurationMs, converted.DurationMs, 100)
+	})
 	source, err := env.service.UploadLocalResourceFile(owner.ID, "original.mp4", int64(len(original)), "video", 320, 180, 3000, bytes.NewReader(original))
 	if err != nil {
 		t.Fatal(err)

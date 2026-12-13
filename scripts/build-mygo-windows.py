@@ -87,8 +87,14 @@ def build(stage):
     # Place the test binary beside the real cli directory, outside the installer inputs.
     probe = stage / "desktoplab.test.exe"
     subprocess.run(["go", "test", "-c", "-ldflags", flags, "-o", str(probe), "."], cwd=LAB, env=env, check=True)
+    # The release host must resolve its own media runtime on a clean Windows PC.
+    native_env = dict(env, QIANXUN_LAB_CLI="required")
+    native_env.pop("CANVAS_FFMPEG_PATH", None)
+    native_env.pop("CANVAS_FFPROBE_PATH", None)
+    system_root = os.environ["SystemRoot"]
+    native_env["PATH"] = os.pathsep.join([str(Path(system_root) / "System32"), system_root])
     subprocess.run([str(probe), "-test.v", "-test.count=1", "-test.timeout=8m"], cwd=LAB,
-                   env=dict(env, QIANXUN_LAB_CLI="required"), check=True)
+                   env=native_env, check=True)
     icon = WEB / "public/qianxun-favicon.ico"
     rc = stage / "app.rc"
     rc.write_text(f'1 ICON "{icon.as_posix()}"\n', encoding="utf-8")

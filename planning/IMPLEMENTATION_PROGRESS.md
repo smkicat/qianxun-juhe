@@ -6,6 +6,16 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · v0.3.8 时间线导出与转写预处理
+
+v0.3.7 的原生剪辑与抽帧已经会查找安装包内的媒体工具，但时间线探测仍调用系统 ffprobe。在没有全局 ffprobe 时，合成片联测的本机渲染任务失败，提示“媒体探测依赖未安装”。转写前的音频转换也只查系统 FFmpeg。两处改用 mediatools 的统一解析和隐藏控制台入口。先前单独验证过的编码结果没有覆盖这条干净安装路径。
+
+- 在 backend 执行 `go test -count=1 -v ./internal/handler -run '^TestDesktopVideoShots$'`、`go test -count=1 ./internal/mediatools ./internal/transcription ./internal/editing`，均通过。新增子用例清空系统工具搜索路径，以明确指定的随包工具读取 3 秒有声音视频、抽取 WAV 后重新探测，检查音轨、画面轨和时长。
+- Windows 桌面程序及随包媒体工具放在同一临时安装布局中，移除媒体路径环境变量，PATH 只保留 Windows 系统目录。标准原生测试通过。新增时间线任务使用带字幕的 6 秒 H.264 样本，确认导出成功、输出来源不同、实际解码 640×360 且时长误差小于 150 毫秒。
+- 另用临时测试夹具从首页输入创意，创建三镜分镜和引用草稿。将 6 秒合成视频按 2 秒和 4 秒拆分。未登记素材库的媒体以及缺少直接媒体引用的时间线分别被拒绝。补齐素材登记并确认画布版本后，用本地操作接口关联三个片段，修改第二镜对白，附加字幕轨，导出 640×360、24 fps MP4。完整播放到结束，时长 6,000 毫秒。新进程打开同一项目，验证六个节点、五条连线、修改后的对白、三段视频与字幕、草稿引用和可编辑画布。没有使用付费模型，未评价自动生成质量、字幕视觉效果或实际语音识别结果。
+
+功能矩阵 80 项中 63 项局部验证、5 项历史记录、3 项待核实、9 项存在缺口。
+
 ## 2026-12-13 · Windows v0.3.7 正式发布与验收
 
 [GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.7) 的标签、源码和安装包对应 `039b1c1bc6a65b9036396a4c56de2b4e7f6f8a86`。已通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49040912957)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49040912956)、[Windows 构建与新装](https://github.com/smkicat/qianxun-juhe/actions/runs/49040928463)、[预览核验](https://github.com/smkicat/qianxun-juhe/actions/runs/49042112523) 和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49042305937)。[发布与校验回执](../release/published-v0.3.7.json) 中的安装包 SHA256 为 `d3bbd58e921bb49da42f717a77ec6db8791aa285e4ba69059af149d949d93f65`。

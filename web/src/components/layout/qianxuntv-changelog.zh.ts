@@ -1,6 +1,13 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.8",
+        changes: [
+            "MyGo 新架构修复未单独安装 FFmpeg 的电脑可能无法导出 MP4 的问题。",
+            "时间线媒体探测和转写前的音频转换使用随包工具。Windows 后台处理时隐藏命令行窗口。",
+        ],
+    },
+    {
         version: "v0.3.7",
         changes: [
             "全新 MyGo 桌面架构支持从首页输入创意，或选择起步模板和导演风格创建项目。",

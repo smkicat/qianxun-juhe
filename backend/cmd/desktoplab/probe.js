@@ -333,6 +333,38 @@
             stage = "canvas-theme";
             check(dark() && (await window.mygo.call("Probe.Theme")) === "dark");
             if (step === "reopen") {
+                stage = "timeline-render";
+                const media = project.nodes.find(node => node.id === "lab-shot").metadata;
+                const sourceClip = project.timeline.clips[0];
+                const render = await api("/timeline/renders", {
+                    projectId: project.id,
+                    clientOperationId: "desktop-lab-timeline",
+                    timeline: {
+                        ...project.timeline,
+                        tracks: [...project.timeline.tracks, { id: "s1", kind: "subtitle", label: "字幕", order: 1 }],
+                        clips: [
+                            { ...sourceClip, directMedia: { id: media.assetId, assetId: media.assetId, storageKey: media.storageKey, kind: "video", title: "测试镜头", durationMs: 6000 } },
+                            { id: "caption", kind: "subtitle", nodeId: sourceClip.nodeId, trackId: "s1", startMs: 1300, durationMs: 2000, text: "夜里的咖啡店", subtitleEntryIndex: -1 },
+                        ],
+                    },
+                    options: { width: 640, height: 360, fps: 24, burnSubtitles: true },
+                }, "POST");
+                let task = render;
+                while (task.status === "queued" || task.status === "running") {
+                    await new Promise(resolve => setTimeout(resolve, 200));
+                    task = await api("/tasks/" + encodeURIComponent(render.id));
+                }
+                check(task.status === "succeeded");
+                const output = JSON.parse(task.resultJson);
+                check(output.resourceId && "resource:" + output.resourceId !== media.storageKey);
+                stage = "timeline-decode";
+                const rendered = document.createElement("video");
+                rendered.muted = true;
+                rendered.src = "/api/resources/" + encodeURIComponent(output.resourceId) + "/file";
+                await waitFor(() => rendered.error || rendered.readyState >= 2);
+                check(!rendered.error && rendered.videoWidth === 640 && rendered.videoHeight === 360 && Math.abs(rendered.duration - 6) < 0.15);
+                rendered.removeAttribute("src");
+                rendered.load();
                 stage = "video-toolbar";
                 const source = document.querySelector('[data-node-id="lab-shot"] [data-node-selected]');
                 const bounds = source.getBoundingClientRect();
@@ -432,7 +464,7 @@
         check(loop === "split");
         stage = "protocol";
         const protocol = await events("/lab.events");
-        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved outline_locate=ok starter=ok" : "source_export=ok";
+        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved outline_locate=ok starter=ok export_mp4=ok" : "source_export=ok";
         await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok projects=4 video=ended " + mediaCheck + " loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
     }
     const timer = setTimeout(() => probe.Report("FAIL timeout=" + stage + " status=" + lastStatus), 50000);
