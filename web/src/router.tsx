@@ -3,7 +3,7 @@ import { Navigate, Outlet, useLocation, useParams } from "react-router";
 
 import { createWorkspaceRouter } from "@/lib/app-routing";
 import { FullScreenLoader, WorkspaceRouteLoader } from "@/components/ui/aceternity/full-screen-loader";
-import { loadAgentsPage, loadAssetsPage, loadCanvasPage, loadCanvasProjectPage, loadCreatePage, loadHomePage, loadProjectDetailPage, loadSettingsPage } from "@/lib/workspace-route-modules";
+import { loadAgentsPage, loadAssetsPage, loadCanvasPage, loadCanvasProjectPage, loadCreatePage, loadHomePage, loadPluginsPage, loadProjectDetailPage, loadSettingsPage, loadSkillsPage, loadTasksPage } from "@/lib/workspace-route-modules";
 import { CanvasRefreshShell } from "@/pages/canvas/canvas-refresh-shell";
 import RouteErrorPage from "@/pages/route-error";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
@@ -16,7 +16,9 @@ const CanvasPage = lazy(loadCanvasPage);
 const CanvasProjectPage = lazy(loadCanvasProjectPage);
 const CreatePage = lazy(loadCreatePage);
 const NotFound = lazy(() => import("@/pages/not-found"));
-const PluginsPage = lazy(() => import("@/pages/plugins"));
+const PluginsPage = lazy(loadPluginsPage);
+const TasksPage = lazy(loadTasksPage);
+const SkillsPage = lazy(loadSkillsPage);
 const EagleLibraryPage = lazy(() => import("@/pages/plugins/eagle"));
 const ProjectDetailPage = lazy(loadProjectDetailPage);
 const ShortDramaProjectsPage = lazy(() => import("@/pages/projects"));
@@ -105,13 +107,12 @@ export const router = createWorkspaceRouter([
             { path: "/create", element: deferred(<CreatePage />) },
             {
                 path: "/tasks",
-                // 任务页暂不开放，保留路由以避免旧链接进入半成品界面。
-                element: <Navigate to="/" replace />,
+                element: <RequireFeature feature="taskCenterEnabled">{deferred(<TasksPage />)}</RequireFeature>,
             },
             { path: "/assets", element: deferred(<AssetsPage />) },
-            { path: "/skills", element: <Navigate to="/" replace /> },
-            { path: "/skill", element: <Navigate to="/" replace /> },
-            { path: "/skills/reference", element: <Navigate to="/" replace /> },
+            { path: "/skills", element: deferred(<SkillsPage />) },
+            { path: "/skill", element: <Navigate to="/skills" replace /> },
+            { path: "/skills/reference", element: <Navigate to="/skills" replace /> },
             {
                 path: "/plugins",
                 element: <RequireFeature feature="pluginCenterEnabled">{deferred(<PluginsPage />)}</RequireFeature>,

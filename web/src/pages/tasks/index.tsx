@@ -183,7 +183,7 @@ export default function TasksPage() {
             effectiveConfig={effectiveConfig}
             actingId={actingId}
             onOpen={() => void openTaskDetail(task)}
-            onRetry={() => void runAction(task.id)}
+            onRetry={localMode ? undefined : () => void runAction(task.id)}
             onPreview={() => task.previewUrl && setMediaPreview({ url: task.previewUrl, kind: task.previewKind === "video" ? "video" : "image", title: task.prompt || formatTaskKind(task) })}
         />
     );
@@ -194,7 +194,7 @@ export default function TasksPage() {
             task={task}
             actingId={actingId}
             onOpen={() => void openTaskDetail(task)}
-            onRetry={() => void runAction(task.id)}
+            onRetry={localMode ? undefined : () => void runAction(task.id)}
         />
     );
 
@@ -443,7 +443,7 @@ export default function TasksPage() {
             <WorkspacePage grid className="library-page task-library-page">
                 <div className="studio-band">
                     <PageHeader
-                        title="创作历史"
+                        title="任务中心"
                         description="查看文本、图片和视频生成任务，跟踪进度并处理失败任务。"
                         meta={<span className="app-projects-header-meta">{taskStats.total} 个任务</span>}
                         actions={
@@ -500,7 +500,7 @@ export default function TasksPage() {
                                 <div className="task-group-list">
                                     {visibleTaskGroups.map((group) => (
                                         <section key={group.key} className="task-group">
-                                            <TaskGroupHeader group={group} retrying={retryingGroup === group.key} onRetryFailed={() => void retryGroupTasks(group.key, group.tasks)} />
+                                            <TaskGroupHeader group={group} retrying={retryingGroup === group.key} onRetryFailed={localMode ? undefined : () => void retryGroupTasks(group.key, group.tasks)} />
                                             <div className="task-record-list">
                                                 {group.tasks.map(renderTaskRow)}
                                             </div>
@@ -556,6 +556,9 @@ export default function TasksPage() {
                             {detailTask.providerCancelRequestedAt ? <InfoItem label="请求取消时间" value={formatDate(detailTask.providerCancelRequestedAt)} /> : null}
                         </div>
                         <div className="flex flex-wrap justify-end gap-2">
+                            {detailTask.projectId && canvasById.has(detailTask.projectId) ? (
+                                <Button onClick={() => navigate(`/canvas/${encodeURIComponent(detailTask.projectId!)}`)}>打开所属画布</Button>
+                            ) : null}
                             {canQueryProviderTask(detailTask) ? <Button icon={<RefreshCw className="size-4" />} loading={actingId === detailTask.id} onClick={() => void queryProviderTask(detailTask)}>取回结果</Button> : null}
                             {isTaskFailed(detailTask) ? <Button icon={<Bug className="size-4" />} onClick={() => navigate(`/settings?section=diagnostics&taskId=${encodeURIComponent(detailTask.id)}${detailTask.projectId ? `&projectId=${encodeURIComponent(detailTask.projectId)}` : ""}`)}>导出诊断包</Button> : null}
                         </div>

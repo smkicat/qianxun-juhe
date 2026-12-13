@@ -45,7 +45,7 @@ export async function fetchPluginRuntimeState() {
 export async function uploadPlugin(file: File) {
     const body = new FormData();
     body.append("file", file);
-    const result = await http.post<{ plugin: BackendPlugin }>("/plugins", body);
+    const result = await http.post<{ plugin: BackendPlugin }>("/plugins", body, { timeout: 60_000 });
     return result.plugin;
 }
 
@@ -56,4 +56,8 @@ export async function setUserPluginEnabled(id: string, enabled: boolean) {
 
 export async function uninstallPlugin(id: string) {
     await http.delete<{ deleted: boolean }>(`/plugins/${encodeURIComponent(id)}`);
+}
+
+export async function setInstalledPluginEnabled(id: string, enabled: boolean) {
+    await http.post(`/plugins/${encodeURIComponent(id)}/${enabled ? "enable" : "disable"}`, {});
 }

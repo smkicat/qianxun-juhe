@@ -1,4 +1,4 @@
-import { ApiError, http, apiBaseURL, compactApiParams, serializeApiParams, type ApiParams } from "@/services/api/request";
+import { ApiError, http, compactApiParams, serializeApiParams, type ApiParams } from "@/services/api/request";
 import { getActiveUserScope } from "@/lib/user-scope";
 
 
@@ -215,9 +215,16 @@ export function syncSkill(id: string) {
     return http.post<{ skill: Skill }>(`/skills/${encodeURIComponent(id)}/sync`).finally(invalidateAddedSkillsCache);
 }
 
-export function skillFileRawURL(id: string, path: string) {
-    const base = String(apiBaseURL).replace(/\/$/, "");
-    return `${base}/skills/${encodeURIComponent(id)}/file/raw?path=${encodeURIComponent(path)}`;
+export async function getSkillMedia(id: string, path: string, signal: AbortSignal) {
+    const response = await http.raw<Blob>({
+        method: "get",
+        url: `/skills/${encodeURIComponent(id)}/file/raw`,
+        params: { path },
+        responseType: "blob",
+        signal,
+        timeout: 0,
+    });
+    return response.data;
 }
 
 export function updateSkill(id: string, input: SkillMutationInput) {

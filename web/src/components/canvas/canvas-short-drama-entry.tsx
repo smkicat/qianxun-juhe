@@ -120,7 +120,7 @@ export function CanvasFreeformEmptyState({ commands, onOpenAssistant }: { comman
                 {onOpenAssistant ? (
                     <button
                         type="button"
-                        className="mt-1.5 rounded-md px-2.5 py-1 text-xs opacity-70 transition-opacity hover:opacity-100"
+                        className="pointer-events-auto mt-1.5 rounded-md px-2.5 py-1 text-xs opacity-70 transition-opacity hover:opacity-100"
                         style={{ color: theme.node.muted }}
                         onDoubleClick={(event) => event.stopPropagation()}
                         onClick={onOpenAssistant}

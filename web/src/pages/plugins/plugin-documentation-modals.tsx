@@ -43,7 +43,7 @@ export function UploadPluginModal({ open, onClose, onUpload }: UploadPluginModal
     return (
         <Modal
             className="workspace-modal workspace-modal-wide plugin-upload-modal"
-            title="上传插件"
+            title="安装本地插件"
             open={open}
             centered
             footer={null}
@@ -60,7 +60,7 @@ export function UploadPluginModal({ open, onClose, onUpload }: UploadPluginModal
                         <span className="plugin-upload-panel-icon"><CloudUpload className="size-5" /></span>
                         <div>
                             <h2>安装插件包</h2>
-                            <p>选择统一站点插件包，安装后会立即进入插件中心。</p>
+                            <p>选择本机插件包，确认后由桌面端校验并安装。</p>
                         </div>
                     </div>
                     <div
@@ -72,7 +72,7 @@ export function UploadPluginModal({ open, onClose, onUpload }: UploadPluginModal
                     >
                         <Upload.Dragger
                             className="plugin-upload-dropzone"
-                            accept=".beeftv-plugin,application/zip"
+                            accept=".beeftv-plugin"
                             maxCount={1}
                             showUploadList={false}
                             beforeUpload={(file) => {
@@ -81,13 +81,13 @@ export function UploadPluginModal({ open, onClose, onUpload }: UploadPluginModal
                             }}
                         >
                             <CloudUpload className="plugin-upload-dropzone-icon" />
-                            <p className="ant-upload-text">{isDraggingPlugin ? "释放文件以上传插件" : "点击选择插件文件，也可拖拽到此处"}</p>
+                            <p className="ant-upload-text">{isDraggingPlugin ? "释放文件以选择插件" : "点击选择插件文件，也可拖拽到此处"}</p>
                             <p className="ant-upload-hint">支持 .beeftv-plugin 包 · 大小不超过 48 MiB</p>
                         </Upload.Dragger>
                     </div>
                     <div className="plugin-upload-notice">
                         <ShieldCheck className="size-4" />
-                        <span>上传前请确认插件来源可信。Web 入口只能进入声明的隔离运行时，不会获得主页面权限；密钥也不会从清单读取。</span>
+                        <span>请仅安装来源可信的插件包。选择文件后仍需确认，安装不会将文件发送到云端。</span>
                     </div>
                 </aside>
             </div>

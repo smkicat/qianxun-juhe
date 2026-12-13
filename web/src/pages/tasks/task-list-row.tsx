@@ -27,7 +27,7 @@ export function TaskListRow({
     effectiveConfig: AiConfig;
     actingId: string;
     onOpen: () => void;
-    onRetry: () => void;
+    onRetry?: () => void;
     onPreview: () => void;
 }) {
     const context = getTaskCanvasContext(task, canvasById, projectNameById);
@@ -79,7 +79,7 @@ export function TaskListRow({
                 <Tooltip title="查看详情">
                     <IconButton size="sm" variant="ghost" icon={Eye} aria-label="查看详情" onClick={onOpen} />
                 </Tooltip>
-                {isFailed ? (
+                {isFailed && onRetry ? (
                     <Tooltip title={retryDisabled ? "请先查看原因，不要立即重新提交" : "重试任务"}>
                         <Button
                             type="text"

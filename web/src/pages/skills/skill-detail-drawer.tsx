@@ -1,17 +1,19 @@
-import { Button, Input, Skeleton, Tree } from "antd";
+import { App, Button, Input, Skeleton, Tree } from "antd";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { Tooltip } from "@/components/ui/base/tooltip";
 
 import { SegmentedControl } from "@/components/ui/base/segmented-control";
 import type { DataNode } from "antd/es/tree";
-import { Check, ChevronRight, Code2, ExternalLink, File, FileArchive, FileCode2, FileImage, FileText, Folder, FolderOpen, Heart, Pencil, Plus, RefreshCw, Users } from "lucide-react";
+import { Check, ChevronRight, Code2, Download, ExternalLink, File, FileArchive, FileCode2, FileImage, FileText, Folder, FolderOpen, Heart, Pencil, Plus, RefreshCw, Users } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { formatSkillCount, formatSkillDate, skillCategoryLabel } from "@/pages/skills/skill-catalog";
 import { isLocalRuntimeMode } from "@/lib/runtime-mode";
-import { getSkillFile, listSkillFiles, skillFileRawURL, type Skill, type SkillCategory, type SkillPackageFile, type SkillPackageFileContent } from "@/services/api/skills";
+import { createZip } from "@/lib/zip";
+import { saveOwnedOrBrowserBlob } from "@/services/desktop-media-save";
+import { getSkillBundle, getSkillFile, getSkillMedia, listSkillFiles, type Skill, type SkillCategory, type SkillPackageFile, type SkillPackageFileContent } from "@/services/api/skills";
 
 type PreviewMode = "preview" | "source";
 
@@ -26,6 +28,27 @@ export function SkillDetailModal({ skill, loading, mutating, categories, onClose
     const [previewMode, setPreviewMode] = useState<PreviewMode>("preview");
     const [pathFilter, setPathFilter] = useState("");
     const localRuntime = isLocalRuntimeMode();
+    const { message } = App.useApp();
+    const [exporting, setExporting] = useState(false);
+
+    const exportSkill = async () => {
+        if (!skill || exporting) return;
+        setExporting(true);
+        try {
+            const { bundle } = await getSkillBundle(skill.skillId);
+            if (bundle.versionId !== skill.versionId) throw new Error("技能版本已变化，请重新打开详情再导出");
+            const archive = await createZip(bundle.files.map((file) => ({
+                name: file.path,
+                data: Uint8Array.from(atob(file.contentBase64), (char) => char.charCodeAt(0)),
+            })));
+            const saved = await saveOwnedOrBrowserBlob(`${bundle.name}.zip`, archive);
+            if (saved === "saved") message.success("技能包已导出");
+        } catch (error) {
+            message.error(error instanceof Error ? error.message : "技能包导出失败");
+        } finally {
+            setExporting(false);
+        }
+    };
 
     useEffect(() => {
         if (!skill) {
@@ -109,7 +132,14 @@ export function SkillDetailModal({ skill, loading, mutating, categories, onClose
                         </div>
                         <div className="skill-package-actions">
                             {!localRuntime && skill.sourceType === "github" && skill.isOwner ? <Tooltip title={skill.syncError || "从 GitHub 检查并同步最新提交"}><Button loading={mutating} icon={<RefreshCw className="size-4" />} onClick={() => onSync(skill)}>同步</Button></Tooltip> : null}
-                            {skill.isOwner ? <Button icon={<Pencil className="size-4" />} onClick={() => onEdit(skill)}>编辑</Button> : null}
+                            <Tooltip title="导出当前版本的全部技能文件">
+                                <Button aria-label="导出技能包" loading={exporting} disabled={loading} icon={<Download className="size-4" />} onClick={() => void exportSkill()} />
+                            </Tooltip>
+                            {skill.isOwner || skill.sourceType === "builtin" ? (
+                                <Button disabled={loading} icon={<Pencil className="size-4" />} onClick={() => onEdit(skill)}>
+                                    {skill.isOwner ? "编辑" : "另存为我的技能"}
+                                </Button>
+                            ) : null}
                             <Button loading={mutating} icon={<Heart className={`size-4 ${skill.isLike ? "fill-current text-rose-500" : ""}`} />} onClick={() => onLike(skill)}>{skill.isLike ? "已收藏" : "收藏"}</Button>
                             <Button type={skill.isAdded ? "default" : "primary"} loading={mutating} disabled={skill.isOwner} icon={skill.isAdded ? <Check className="size-4" /> : <Plus className="size-4" />} onClick={() => onAdd(skill)}>{skill.isOwner ? "我的技能" : skill.isAdded ? "已加入" : "加入技能"}</Button>
                         </div>
@@ -139,7 +169,7 @@ export function SkillDetailModal({ skill, loading, mutating, categories, onClose
                             </div>
                             <div className="skill-package-sidebar-footer">
                                 <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{formatSkillCount(skill.addedCount)} 人加入</span>
-                                <span>{skill.isPrivate ? "仅自己可见" : "公开"}</span>
+                                <span>{localRuntime ? (skill.isPrivate ? "本机私有" : "内置技能") : skill.isPrivate ? "仅自己可见" : "公开"}</span>
                             </div>
                         </aside>
 
@@ -147,7 +177,6 @@ export function SkillDetailModal({ skill, loading, mutating, categories, onClose
                             <div className="skill-package-preview-toolbar">
                                 <div className="min-w-0 flex-1 truncate font-mono text-xs text-foreground/58">{activePath || "请选择文件"}</div>
 {canPreviewMarkdown ? <SegmentedControl size="sm" value={previewMode} onChange={(value) => setPreviewMode(value as PreviewMode)} options={[{ value: "preview", label: <span className="inline-flex items-center gap-1"><FileText className="size-3.5" />预览</span> }, { value: "source", label: <span className="inline-flex items-center gap-1"><Code2 className="size-3.5" />源码</span> }]} /> : null}
-                                {activePath ? <Tooltip title="打开原始文件"><a className="skill-package-raw-link" href={skillFileRawURL(skill.skillId, activePath)} target="_blank" rel="noreferrer" aria-label="打开原始文件"><ExternalLink className="size-4" /></a></Tooltip> : null}
                             </div>
                             <div className="skill-package-preview-body thin-scrollbar">
                                 {contentLoading ? <Skeleton active paragraph={{ rows: 18 }} /> : contentError ? <div className="skill-package-empty">{contentError}</div> : content && selectedFile ? (
@@ -163,17 +192,46 @@ export function SkillDetailModal({ skill, loading, mutating, categories, onClose
 }
 
 function SkillFilePreview({ skill, file, content, mode, filePaths, onNavigate }: { skill: Skill; file: SkillPackageFile; content: SkillPackageFileContent; mode: PreviewMode; filePaths: Set<string>; onNavigate: (path: string) => void }) {
-    const rawURL = skillFileRawURL(skill.skillId, file.path);
     if (content.binary) {
-        if (file.kind === "image") return <div className="skill-package-media-stage"><img src={rawURL} alt={file.path} /></div>;
-        if (file.kind === "video") return <div className="skill-package-media-stage"><video src={rawURL} controls playsInline preload="metadata" /></div>;
-        if (file.kind === "audio") return <div className="skill-package-media-stage"><audio src={rawURL} controls preload="metadata" /></div>;
-        return <div className="skill-package-empty"><FileArchive className="mb-3 size-9" /><div>该文件不支持在线预览</div><a className="mt-3 inline-flex items-center gap-1 text-foreground underline" href={rawURL} target="_blank" rel="noreferrer">打开原始文件<ExternalLink className="size-3.5" /></a></div>;
+        if (["image", "video", "audio"].includes(file.kind)) {
+            return <SkillMediaPreview key={`${skill.versionId}:${file.path}`} skillId={skill.skillId} file={file} />;
+        }
+        return <div className="skill-package-empty"><FileArchive className="mb-3 size-9" />该文件不支持预览，可导出技能包查看原件</div>;
     }
     if (file.kind === "markdown" && mode === "preview") {
         return <SkillMarkdown source={content.content} currentPath={file.path} filePaths={filePaths} onNavigate={onNavigate} />;
     }
     return <pre className="skill-package-source"><code>{content.content}</code></pre>;
+}
+
+function SkillMediaPreview({ skillId, file }: { skillId: string; file: SkillPackageFile }) {
+    const [url, setUrl] = useState<string>();
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        // Media elements cannot attach the desktop headers themselves.
+        const controller = new AbortController();
+        let objectURL: string | undefined;
+        getSkillMedia(skillId, file.path, controller.signal).then((blob) => {
+            if (controller.signal.aborted) return;
+            objectURL = URL.createObjectURL(blob);
+            setUrl(objectURL);
+        }).catch(() => {
+            if (!controller.signal.aborted) setFailed(true);
+        });
+        return () => {
+            controller.abort();
+            if (objectURL) URL.revokeObjectURL(objectURL);
+        };
+    }, [skillId, file.path]);
+    if (failed) return <div className="skill-package-empty">预览失败，可导出技能包查看原件</div>;
+    if (!url) return <Skeleton active />;
+    return (
+        <div className="skill-package-media-stage">
+            {file.kind === "image" && <img src={url} alt={file.path} onError={() => setFailed(true)} />}
+            {file.kind === "video" && <video src={url} controls playsInline preload="metadata" onError={() => setFailed(true)} />}
+            {file.kind === "audio" && <audio src={url} controls preload="metadata" onError={() => setFailed(true)} />}
+        </div>
+    );
 }
 
 function SkillMarkdown({ source, currentPath, filePaths, onNavigate }: { source: string; currentPath: string; filePaths: Set<string>; onNavigate: (path: string) => void }) {
@@ -191,7 +249,7 @@ function SkillMarkdown({ source, currentPath, filePaths, onNavigate }: { source:
                     a: ({ children, href }) => <a href={href} target={isExternalURL(href) ? "_blank" : undefined} rel={isExternalURL(href) ? "noreferrer" : undefined} onClick={(event) => navigate(event, href)}>{children}</a>,
                     table: ({ children }) => <div className="skill-package-table-wrap"><table>{children}</table></div>,
                     img: ({ src, alt }) => {
-                        if (isExternalURL(src)) return <img src={src} alt={alt || ""} loading="lazy" />;
+                        if (isExternalURL(src)) return <a href={src} target="_blank" rel="noreferrer">{alt || "查看外部图片"} <ExternalLink className="inline size-3.5" /></a>;
                         const target = resolveSkillPath(currentPath, src || "");
                         if (target && filePaths.has(target)) return <button type="button" className="skill-package-inline-file" onClick={() => onNavigate(target)}><FileImage className="size-4" />{alt || target}</button>;
                         return <span className="skill-package-inline-missing">{alt || src || "图片"}</span>;

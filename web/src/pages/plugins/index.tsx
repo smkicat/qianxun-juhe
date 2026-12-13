@@ -15,14 +15,14 @@ import { RUNNINGHUB_PLUGIN_ID } from "@/lib/plugins/builtin/workflows";
 import { isOfficialApplicationPluginId } from "@/lib/plugins/official-applications";
 import type { PluginManifest, PluginManifestV2, RegisteredPlugin } from "@/lib/plugins/plugin-types";
 import { getEagleLibrary, type EagleFolder } from "@/services/api/eagle";
-import { fetchPlugins, setUserPluginEnabled, type BackendPlugin, type PluginState } from "@/services/api/plugins";
+import { fetchPlugins, setInstalledPluginEnabled, setUserPluginEnabled, uninstallPlugin, uploadPlugin, type BackendPlugin, type PluginState } from "@/services/api/plugins";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { usePluginStore } from "@/stores/use-plugin-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { isLocalRuntimeMode } from "@/lib/runtime-mode";
 import { workspaceCapabilities } from "@/services/workspace-mode";
 
-import { PluginDetailsModal } from "./plugin-documentation-modals";
+import { PluginDetailsModal, UploadPluginModal } from "./plugin-documentation-modals";
 import "./plugins.css";
 
 const categoryLabels: Record<string, string> = {
@@ -67,7 +67,7 @@ const protocolSectionMeta = [
 ] as const;
 
 export default function PluginsPage() {
-    const { message } = App.useApp();
+    const { message, modal } = App.useApp();
     const navigate = useNavigate();
     const brandName = useAppearanceStore((state) => state.appearance.brandName);
     const user = useUserStore((state) => state.user);
@@ -84,6 +84,7 @@ export default function PluginsPage() {
     const builtinPlugins = useMemo(() => listRegisteredPlugins(), []);
     const [backendPlugins, setBackendPlugins] = useState<BackendPlugin[]>([]);
     const [backendPluginsLoading, setBackendPluginsLoading] = useState(false);
+    const [installOpen, setInstallOpen] = useState(false);
     const [settingsPluginId, setSettingsPluginId] = useState<string | null>(null);
     const [detailsPluginId, setDetailsPluginId] = useState<string | null>(null);
     const [detailsRestoreFocus, setDetailsRestoreFocus] = useState(false);
@@ -103,19 +104,20 @@ export default function PluginsPage() {
     }, [builtinPlugins, ensurePlugin]);
 
     const reloadBackendPlugins = async () => {
-        if (localRuntime) {
-            setBackendPlugins([]);
-            setPluginStates({});
-            return;
-        }
         setBackendPluginsLoading(true);
         try {
             const result = await fetchPlugins();
+            if (localRuntime) {
+                // Keep the existing local switch for apps without a saved user preference.
+                for (const plugin of builtinPlugins) {
+                    const state = result.states[plugin.manifest.id];
+                    if (state?.canToggle && !state.userConfigured) delete result.states[plugin.manifest.id];
+                }
+            }
             setBackendPlugins(result.plugins);
             setPluginStates(result.states);
         } catch (error) {
             message.error(error instanceof Error ? error.message : "读取插件中心失败");
-            setBackendPlugins([]);
         } finally {
             setBackendPluginsLoading(false);
         }
@@ -208,9 +210,62 @@ export default function PluginsPage() {
 
     const isPluginEnabled = (plugin: RegisteredPlugin, installation = installations.find((item) => item.manifest.id === plugin.manifest.id)) => pluginStates[plugin.manifest.id]?.effectiveEnabled ?? Boolean(installation?.enabled);
 
+    const confirmInstall = (file: File) => {
+        if (!file.name.toLowerCase().endsWith(".beeftv-plugin") || !file.size || file.size > 48 * 1024 * 1024) {
+            message.error("请选择不超过 48 MiB 的 .beeftv-plugin 插件包");
+            return;
+        }
+        modal.confirm({
+            title: "安装到本机工作区？",
+            content: `「${file.name}」首次安装后会直接启用。更新会替换同一 ID 的本地插件，保留启停状态。插件协议可能影响模型请求，请确认来源可信。`,
+            okText: "确认安装",
+            cancelText: "取消",
+            onOk: async () => {
+                try {
+                    const installed = await uploadPlugin(file);
+                    setInstallOpen(false);
+                    selectCategory("all");
+                    setStatusFilter("all");
+                    setTrustFilter("all");
+                    setSearch(installed.manifest.id);
+                    await reloadBackendPlugins();
+                    message.success(`已安装 ${installed.manifest.name} v${installed.manifest.version}`);
+                } catch (error) {
+                    message.error(error instanceof Error ? error.message : "插件安装失败");
+                }
+            },
+        });
+    };
+
+    const confirmUninstall = (plugin: BackendPlugin) => {
+        modal.confirm({
+            title: `卸载「${plugin.manifest.name}」？`,
+            content: "依赖此插件的渠道或工作流将无法继续使用它。",
+            okText: "卸载",
+            okButtonProps: { danger: true },
+            cancelText: "取消",
+            onOk: async () => {
+                try {
+                    await uninstallPlugin(plugin.manifest.id);
+                    usePluginStore.getState().removePlugin(plugin.manifest.id);
+                    setSearch("");
+                    await reloadBackendPlugins();
+                    message.success("已卸载插件");
+                } catch (error) {
+                    message.error(error instanceof Error ? error.message : "插件卸载失败");
+                }
+            },
+        });
+    };
+
     const togglePlugin = async (plugin: RegisteredPlugin, enabled: boolean) => {
         try {
-            if (localRuntime) {
+            if (localRuntime && plugin.source === "uploaded") {
+                await setInstalledPluginEnabled(plugin.manifest.id, enabled);
+                await reloadBackendPlugins();
+                return;
+            }
+            if (localRuntime && !pluginStates[plugin.manifest.id] && !isOfficialApplicationPluginId(plugin.manifest.id)) {
                 setEnabled(plugin.manifest.id, enabled);
                 message.success(`${plugin.manifest.name}${enabled ? "已启用" : "已停用"}`);
                 return;
@@ -296,6 +351,7 @@ export default function PluginsPage() {
                     </aside>
                     <div className="plugins-page-content">
                         <CollectionToolbar label="插件筛选" trailing={<div className="plugins-toolbar-actions">
+                                {localRuntime && <Button type="primary" icon={<FolderOpen className="size-4" />} onClick={() => setInstallOpen(true)}>安装本地插件</Button>}
                                 <Button icon={<RefreshCw className="size-4" />} loading={backendPluginsLoading} onClick={() => void reloadBackendPlugins()}>
                                     刷新插件
                                 </Button>
@@ -362,7 +418,8 @@ export default function PluginsPage() {
                                                         const state = pluginStates[plugin.manifest.id];
                                                         const sourceLabel = pluginSourceLabel(plugin, state);
                                                         const canConfigure = canConfigurePlugin(plugin);
-                                                        const canToggle = localRuntime ? true : Boolean(state?.canToggle);
+                                                        const localPackage = localRuntime && remote?.source === "uploaded";
+                                                        const canToggle = localPackage || (localRuntime && !state && (!remote || remote.management.activationScope === "user")) || Boolean(state?.canToggle);
                                                         return (
                                                             <section key={plugin.manifest.id} className={`product-collection-card plugin-card library-card-surface${trusted ? " is-trusted" : ""}`}>
                                                                 <button
@@ -430,16 +487,17 @@ export default function PluginsPage() {
                                                                 <div className="plugin-card-actions">
                                                                     <span role="status" className={`settings-channel-status ${enabled ? "is-ready" : ""}`}>
                                                                         <i aria-hidden="true" />
-                                                                        {!state?.platformAvailable && state?.blockedReason ? state.blockedReason : enabled ? "已启用" : "已停用"}
+                                                                        {!localPackage && !state?.platformAvailable && state?.blockedReason ? state.blockedReason : enabled ? "已启用" : "已停用"}
                                                                     </span>
                                                                     <Switch
                                                                         className="plugin-state-switch"
-                                                                        disabled={!canToggle}
+                                                                        disabled={backendPluginsLoading || !canToggle}
                                                                         checked={enabled}
                                                                         aria-label={`${plugin.manifest.name}，当前${enabled ? "已启用，点击停用" : "已停用，点击启用"}`}
-                                                                        title={state?.blockedReason}
+                                                                        title={localPackage ? undefined : state?.blockedReason}
                                                                         onChange={(checked) => void togglePlugin(plugin, checked)}
                                                                     />
+                                                                    {localPackage && <Button danger size="small" onClick={() => confirmUninstall(remote)}>卸载</Button>}
                                                                     {canConfigure ? (
                                                                         <Button
                                                                             className="plugin-settings-button"
@@ -608,6 +666,7 @@ export default function PluginsPage() {
                                 </div>
                             ) : null}
                         </Modal>
+                        {localRuntime && <UploadPluginModal open={installOpen} onClose={() => setInstallOpen(false)} onUpload={confirmInstall} />}
                         <PluginDetailsModal plugin={detailsPlugin} restoreFocus={detailsRestoreFocus} onClose={() => setDetailsPluginId(null)} />
                     </div>
                 </div>
@@ -623,7 +682,7 @@ function formatPluginDate(value?: string) {
 }
 
 function toRegisteredPlugin(plugin: BackendPlugin): RegisteredPlugin {
-    return { manifest: plugin.manifest, source: plugin.source };
+    return { manifest: { ...plugin.manifest, permissions: plugin.manifest.permissions ?? [] }, source: plugin.source };
 }
 
 function pluginSourceLabel(plugin: RegisteredPlugin, state?: PluginState) {

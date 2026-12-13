@@ -6,6 +6,10 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · 恢复工作区工具（开发版）
+
+从现有 BeefTV 基座恢复任务、技能和插件页面及视频剪辑入口。全新 Windows MyGo 临时工作区中依次点击三个侧栏入口，确认页面和高亮切换、插件列表有数据、内置技能另存后能从「我创建的」读到私有副本。工具栏用例和前端类型检查通过。未调用付费模型。插件安装确认、技能 ZIP 往返与媒体预览未做端到端操作，未发布新安装包。
+
 ## 2026-12-13 · Windows v0.3.12 正式发布与验收
 
 [GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.12) 与[发行记录](../release/published-v0.3.12.json) 对应源码 `34200ea18d5dc4e030c52147d79d1f7740eb7698`。Windows x64 安装包 SHA256 为 `7afe09c6c4fcdf9f90389b0d15f17f8f854228df5619ffffa9a37db4b27bbd84`。通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49064710360)、[导演台](https://github.com/smkicat/qianxun-juhe/actions/runs/49064710497)、[Windows 构建和安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49064727248)、[预发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49065723154)和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49065912103)。

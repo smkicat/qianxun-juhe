@@ -73,7 +73,7 @@ describe("canvas node toolbar model", () => {
         expect([...groups].filter(([, group]) => group === "primary").map(([id]) => id)).toEqual(["trimRegenerate", "subtitles"]);
         expect([...groups].filter(([, group]) => group === "process").map(([id]) => id)).toEqual(["extractFrames", "extractAudio"]);
         expect(groups.get("download")).toBe("utility");
-        expect(groups.has("timeline")).toBe(false);
+        expect(groups.get("timeline")).toBe("workspace");
         expect(groups.get("uploadVideo")).toBe("more");
         expect(groups.get("delete")).toBe("more");
         expect(groups.get("node-lock")).toBe("more");
@@ -104,7 +104,7 @@ describe("canvas node toolbar model", () => {
         };
 
         expect(displayLabel("subtitles")).toBe("字幕");
-        expect(displayLabel("timeline")).toBeUndefined();
+        expect(displayLabel("timeline")).toBe("进入剪辑");
         expect(displayLabel("extractFrames")).toBe("关键帧截取");
         expect(displayLabel("extractAudio")).toBe("音视频分离");
     });

@@ -1,7 +1,6 @@
 import { App, Button, Form, Input } from "antd";
 import { AppDrawer } from "@/components/ui/product/app-drawer";
 import { Select } from "@/components/ui/base/select";
-import { Switch } from "@/components/ui/base/switch";
 import { Minus, Plus, Save, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -11,7 +10,7 @@ import { navigateToSettings } from "@/lib/settings-navigation";
 import { useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
 import { createSkill, updateSkill, type Skill, type SkillMutationInput, type SkillShowcaseMedia } from "@/services/api/skills";
 
-type SkillFormValues = Omit<SkillMutationInput, "isPrivate"> & { is_public: boolean };
+type SkillFormValues = Omit<SkillMutationInput, "isPrivate">;
 
 export function SkillEditorDrawer({ open, skill, onClose, onSaved }: { open: boolean; skill: Skill | null; onClose: () => void; onSaved: (skill: Skill) => void }) {
     const { message, modal } = App.useApp();
@@ -21,22 +20,23 @@ export function SkillEditorDrawer({ open, skill, onClose, onSaved }: { open: boo
     const [draftIdea, setDraftIdea] = useState("");
     const [drafting, setDrafting] = useState(false);
     const effectiveConfig = useEffectiveConfig();
+    const fork = Boolean(skill && !skill.isOwner);
     const isPackageSkill = Boolean(skill && skill.sourceType !== "markdown" && skill.sourceType !== "builtin" && skill.sourceType !== "");
 
     useEffect(() => {
         if (!open) return;
         form.setFieldsValue({
-            skillName: skill?.skillName || "",
+            skillName: fork && skill ? `${skill.skillName.slice(0, 75)} 副本` : skill?.skillName || "",
             description: skill?.description || "",
             instruction: skill?.instruction || "",
             tag: skill?.tag || "creative",
-            is_public: skill ? !skill.isPrivate : true,
-            markdownUrl: skill?.markdownUrl || skill?.sourceUrl || "",
-            showcaseMedia: skill?.showcaseMedia || [],
-            extraInfo: skill?.extraInfo || "",
+            markdownUrl: fork ? "" : skill?.markdownUrl || skill?.sourceUrl || "",
+            showcaseMedia: fork ? [] : skill?.showcaseMedia || [],
+            extraInfo: fork && skill ? `源自内置技能《${skill.skillName}》 v${skill.version || "1"}` : skill?.extraInfo || "",
         });
         setDirty(false);
-    }, [form, open, skill]);
+        setDraftIdea("");
+    }, [form, fork, open, skill]);
 
     const requestClose = () => {
         if (!dirty) {
@@ -54,14 +54,14 @@ export function SkillEditorDrawer({ open, skill, onClose, onSaved }: { open: boo
                 description: values.description,
                 instruction: values.instruction || "",
                 tag: values.tag,
-                isPrivate: !values.is_public,
+                isPrivate: true,
                 markdownUrl: values.markdownUrl || "",
                 showcaseMedia: (values.showcaseMedia || []).map((item) => ({ ...item, showcaseUri: item.showcaseUri || "" })),
                 extraInfo: values.extraInfo || "",
             };
-            const result = skill ? await updateSkill(skill.skillId, input) : await createSkill(input);
+            const result = skill && !fork ? await updateSkill(skill.skillId, input) : await createSkill(input);
             setDirty(false);
-            message.success(skill ? "技能已更新" : "技能已创建");
+            message.success(skill && !fork ? "技能已更新" : "技能已创建");
             onSaved(result.skill);
         } catch (error) {
             message.error(error instanceof Error ? error.message : "技能保存失败");
@@ -100,7 +100,7 @@ export function SkillEditorDrawer({ open, skill, onClose, onSaved }: { open: boo
     };
 
     return (
-        <AppDrawer className="library-drawer" open={open} size={720} mask={{ closable: !dirty }} title={skill ? "编辑技能" : "创建技能"} onClose={requestClose} extra={<Button type="primary" loading={saving} icon={<Save className="size-4" />} onClick={() => form.submit()}>保存技能</Button>}>
+        <AppDrawer className="library-drawer" open={open} size={720} mask={{ closable: !dirty }} title={fork ? "另存为我的技能" : skill ? "编辑技能" : "创建技能"} onClose={requestClose} extra={<Button type="primary" loading={saving} icon={<Save className="size-4" />} onClick={() => form.submit()}>保存技能</Button>}>
             {!isPackageSkill ? <div className="mb-4 rounded-xl border bg-foreground/[.02] p-3">
                 <div className="mb-2 flex items-center gap-1.5 text-sm font-medium">
                     <Wand2 className="size-4" />
@@ -120,7 +120,7 @@ export function SkillEditorDrawer({ open, skill, onClose, onSaved }: { open: boo
                     <span className="text-xs text-foreground/45">将使用你的文本模型生成一次草稿</span>
                     <Button type="primary" loading={drafting} disabled={!draftIdea.trim()} icon={<Wand2 className="size-4" />} onClick={() => void draftFromIdea()}>生成草稿</Button>
                 </div>
-            </div> : <div className="mb-4 rounded-xl border bg-foreground/[.02] p-3 text-sm leading-6 text-foreground/58">这是多文件技能包。这里仅编辑名称、简介、分类和展示信息；技能正文请更新 ZIP，或在 GitHub 仓库修改后执行同步。</div>}
+            </div> : <div className="mb-4 rounded-xl border bg-foreground/[.02] p-3 text-sm leading-6 text-foreground/58">此技能包含多个文件。这里可编辑名称、简介、分类和展示信息。修改正文后请重新导入技能包。</div>}
             <Form form={form} layout="vertical" requiredMark="optional" onFinish={submit} onValuesChange={() => setDirty(true)}>
                 <div className="grid gap-x-4 sm:grid-cols-2">
                     <Form.Item name="skillName" label="技能名称" rules={[{ required: true, message: "请填写技能名称" }, { max: 80, message: "最多 80 个字符" }]}>
@@ -143,9 +143,7 @@ export function SkillEditorDrawer({ open, skill, onClose, onSaved }: { open: boo
                     <Form.Item name="markdownUrl" label={isPackageSkill ? "来源地址" : "Markdown 地址"} rules={[{ type: "url", message: "请输入有效的 HTTP(S) 链接" }]}>
                         <Input type="url" inputMode="url" spellCheck={false} placeholder="https://example.com/SKILL.md" />
                     </Form.Item>
-                    <Form.Item name="is_public" label="公开状态" valuePropName="checked" extra="公开后其他用户可以加入使用。">
-                        <Switch checkedChildren="公开" unCheckedChildren="私有" />
-                    </Form.Item>
+                    <Form.Item label="保存位置"><span className="text-foreground/65">仅保存在本机</span></Form.Item>
                 </div>
 
                 <Form.List name="showcaseMedia">

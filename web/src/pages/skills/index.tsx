@@ -16,7 +16,7 @@ import { SkillInstallModal } from "@/pages/skills/skill-install-modal";
 import { addSkill, deleteSkill, getSkill, likeSkill, listSkills, removeSkill, syncSkill, unlikeSkill, type Skill, type SkillCategory, type SkillScope, type SkillSort } from "@/services/api/skills";
 
 const scopeOptions = [
-    { label: "技能广场", value: "public", icon: Sparkles },
+    { label: "内置技能", value: "public", icon: Sparkles },
     { label: "我的技能", value: "mine", icon: Library },
     { label: "我创建的", value: "created", icon: UserRound },
     { label: "我的收藏", value: "favorites", icon: Heart },
@@ -185,7 +185,7 @@ export default function SkillsPage() {
     const confirmDelete = (skill: Skill) => {
         modal.confirm({
             title: `删除“${skill.skillName}”？`,
-            content: "删除后，其他用户将无法继续使用该技能，已有加入和收藏关系也会一并移除。",
+            content: "将从本机删除此技能，同时移除已加入和收藏记录。",
             okText: "删除技能",
             okButtonProps: { danger: true },
             cancelText: "取消",
@@ -206,7 +206,7 @@ export default function SkillsPage() {
     return (
         <>
             <WorkspacePage className="library-page skills-library-page" grid>
-                <PageHeader title="技能库" description="把提示词、角色设定和创作方法，变成随时可用的能力。" actions={<Button type="primary" icon={<Plus className="size-4" />} onClick={() => setInstallOpen(true)}>安装技能</Button>} />
+                <PageHeader title="技能库" description="把创作方法保存到本机，加入后可在画布助手中使用。" actions={<div className="flex items-center gap-2"><Button onClick={() => setInstallOpen(true)}>导入技能</Button><Button type="primary" icon={<Plus className="size-4" />} onClick={() => void openEditor()}>创建技能</Button></div>} />
 
                 <div className="skills-browse-bar">
                 <div className="skills-navigation">
@@ -274,8 +274,8 @@ export default function SkillsPage() {
                         compact
                         className="min-h-[188px]"
                         icon="skills"
-                        title={filtersActive ? "没有找到匹配技能" : scope === "created" ? "还没有创建技能" : scope === "public" ? "技能广场还是空的" : "这里还没有技能"}
-                        description={filtersActive ? "换个关键词或分类试试。" : scope === "favorites" ? "收藏的公开技能会显示在这里。" : scope === "mine" ? "从技能广场加入后会显示在这里。" : "创建并公开第一个技能，其他用户就能直接加入使用。"}
+                        title={filtersActive ? "没有找到匹配技能" : scope === "created" ? "还没有创建技能" : scope === "public" ? "暂无内置技能" : "这里还没有技能"}
+                        description={filtersActive ? "换个关键词或分类试试。" : scope === "favorites" ? "收藏的技能会显示在这里。" : scope === "mine" ? "加入技能后，可在画布助手中选择。" : "可手动创建，也可从本机导入 Markdown 或 ZIP 技能包。"}
                         action={filtersActive
                             ? <Button onClick={() => { setSearch(""); setTag("all"); setSort("popular"); setPage(1); }}>清除筛选</Button>
                             : (scope === "created" || scope === "public")
@@ -288,8 +288,8 @@ export default function SkillsPage() {
             </WorkspacePage>
 
             <SkillDetailModal skill={activeSkill} loading={detailLoading} mutating={Boolean(activeSkill && mutatingID === activeSkill.skillId)} categories={categories} onClose={() => setActiveSkill(null)} onAdd={(skill) => void toggleAdded(skill)} onLike={(skill) => void toggleLiked(skill)} onEdit={(skill) => void openEditor(skill)} onSync={(skill) => void synchronizeSkill(skill)} />
-            <SkillInstallModal open={installOpen} onClose={() => setInstallOpen(false)} onInstalled={(skill) => { setInstallOpen(false); setActiveSkill(skill); reload(); }} onManualCreate={() => { setInstallOpen(false); void openEditor(); }} />
-            <SkillEditorDrawer open={editorOpen} skill={editingSkill} onClose={() => setEditorOpen(false)} onSaved={(skill) => { setEditorOpen(false); setEditingSkill(null); setActiveSkill(skill); reload(); }} />
+            <SkillInstallModal open={installOpen} onClose={() => setInstallOpen(false)} onInstalled={(skill) => { setInstallOpen(false); setScope("created"); resetFilters(); setActiveSkill(skill); reload(); }} onManualCreate={() => { setInstallOpen(false); void openEditor(); }} />
+            <SkillEditorDrawer open={editorOpen} skill={editingSkill} onClose={() => setEditorOpen(false)} onSaved={(skill) => { setEditorOpen(false); setEditingSkill(null); setScope("created"); resetFilters(); setActiveSkill(skill); reload(); }} />
         </>
     );
 }

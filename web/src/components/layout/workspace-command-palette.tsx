@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentType } from "react"
 import { useNavigate } from "react-router";
 
 import { navigationTools } from "@/constant/navigation-tools";
+import { useUserStore } from "@/stores/use-user-store";
 import { Kbd } from "@/components/ui/base/kbd";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +18,7 @@ type PaletteEntry = {
 /** 顶栏搜索 / ⌘K 命令面板：按功能开关过滤当前可用页面入口。 */
 export function WorkspaceCommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
     const navigate = useNavigate();
+    const features = useUserStore(state => state.features);
     const [query, setQuery] = useState("");
     const [highlight, setHighlight] = useState(0);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -28,13 +30,16 @@ export function WorkspaceCommandPalette({ open, onClose }: { open: boolean; onCl
         };
         return [
             { id: "home", title: "首页", icon: Home, to: "/" },
-            toolEntry("projects", "/project"),
+            { ...toolEntry("canvas", "/project"), id: "project", title: "项目" },
+            ...(features.shortDramaEnabled ? [{ ...toolEntry("projects", "/projects/series"), title: "短剧工作台" }] : []),
             toolEntry("canvas", "/canvas"),
             toolEntry("assets", "/assets"),
+            ...(features.taskCenterEnabled ? [{ ...toolEntry("tasks", "/tasks"), title: "任务中心" }] : []),
             toolEntry("skills", "/skills"),
+            ...(features.pluginCenterEnabled ? [toolEntry("plugins", "/plugins")] : []),
             toolEntry("settings", "/settings"),
         ];
-    }, []);
+    }, [features]);
 
     const filtered = useMemo(() => {
         const keyword = query.trim().toLowerCase();
