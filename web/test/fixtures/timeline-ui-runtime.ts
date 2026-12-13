@@ -47,3 +47,7 @@ export function waitForGenerationTask() {
     });
 }
 export function saveAs() { receipt.downloads++; }
+
+export async function cancelGenerationTask() {
+    throw new Error("浏览器导出不应取消原生渲染任务");
+}

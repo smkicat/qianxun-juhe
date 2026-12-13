@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Pause, Play } from "lucide-react";
 
 import { canvasThemes } from "@/lib/canvas-theme";
 import { resolveMediaUrl } from "@/services/file-storage";
-import { cacheResourceObjectUrl } from "@/services/resource-blob-cache";
-import { resourceIdFromStorageKey } from "@/services/api/resources";
-import { nativeVideoPreview } from "@/services/api/video-edits";
+import { desktopMediaPath } from "@/services/api/resources";
+import { nativeVideoResourceId } from "@/services/api/video-edits";
+import { useResourceVideoPlayback } from "@/hooks/use-resource-video-playback";
 import { formatTimelineTime } from "@/lib/timeline/timeline-view";
 import { createDefaultSubtitleStyle } from "@/types/timeline";
 import type { TimelineClip } from "@/types/timeline";
@@ -26,23 +26,62 @@ type CanvasTimelinePreviewProps = {
 
 const PREVIEW_WIDTH = 300;
 const PREVIEW_HEIGHT = 168;
-const AUTO_ADVANCE_GAP_MS = 500;
+// The browser only plays media streams. Native exports apply the same clip
+// offsets, mute state and envelope in FFmpeg, without a client-side mixdown.
+function useClipPlayback(ref: RefObject<HTMLMediaElement | null>, url: string, clip: TimelineClip | null, playheadMs: number, playing: boolean) {
+    useEffect(() => {
+        const player = ref.current;
+        if (!player || !url || !clip) return;
+        const offset = Math.max(0, playheadMs - clip.startMs);
+        const target = ((clip.sourceStartMs ?? 0) + offset) / 1000;
+        const fadeIn = clip.fadeInMs ? Math.min(1, offset / clip.fadeInMs) : 1;
+        const fadeOut = clip.fadeOutMs ? Math.min(1, (clip.durationMs - offset) / clip.fadeOutMs) : 1;
+        player.volume = Math.max(0, Math.min(1, (clip.volume ?? 1) * fadeIn * fadeOut));
+        const seek = () => {
+            if (Math.abs(player.currentTime - target) > (playing ? 0.15 : 0.01)) player.currentTime = target;
+        };
+        if (player.readyState >= 1) seek();
+        else player.addEventListener("loadedmetadata", seek, { once: true });
+        if (playing && player.paused && !player.ended) void player.play().catch(() => undefined);
+        if (!playing && !player.paused) player.pause();
+        return () => player.removeEventListener("loadedmetadata", seek);
+    }, [ref, url, clip, playheadMs, playing]);
+}
 
-/**
- * 时间线弹窗的所见即所得预览：显示播放头所在视频片段，并叠加当前字幕。
- * 播放时以视频时间为基准推进播放头；暂停时播放头（标尺跳转）驱动视频画面。
- */
+function AudioPreview({ clip, node, playheadMs, playing }: { clip: TimelineClip; node?: CanvasNodeData; playheadMs: number; playing: boolean }) {
+    const ref = useRef<HTMLAudioElement>(null);
+    const media = clip.directMedia ?? node?.metadata;
+    const key = media?.storageKey || "";
+    const fallback = clip.directMedia?.url || media?.content || clip.directMedia?.dataUrl || "";
+    const id = nativeVideoResourceId({ storageKey: key, content: fallback });
+    const [resolved, setResolved] = useState("");
+    useEffect(() => {
+        if (id) return;
+        let live = true;
+        setResolved("");
+        void resolveMediaUrl(key, fallback).then((url) => { if (live) setResolved(url); }).catch(() => undefined);
+        return () => { live = false; };
+    }, [id, key, fallback]);
+    const url = id ? desktopMediaPath(id) : resolved;
+    useClipPlayback(ref, url, clip, playheadMs, playing);
+    return url ? <audio ref={ref} preload="metadata" src={url} /> : null;
+}
+
+/** A shared playhead keeps gaps, audio-only sections and adjacent cuts in order. */
 export function CanvasTimelinePreview({ clips, nodes, playheadMs, playing, theme, onTogglePlay, onPlayheadChange }: CanvasTimelinePreviewProps) {
     const videoRef = useRef<HTMLVideoElement>(null);
-    const [videoUrl, setVideoUrl] = useState("");
     const [videoSize, setVideoSize] = useState<{ width: number; height: number } | null>(null);
-    // 源内定位目标（秒）；视频换源后 metadata 尚未加载时先记录，loadedmetadata 后再应用。
-    const targetSeekSecRef = useRef<number | null>(null);
-
-    const videoClips = useMemo(() => clips.filter((clip) => clip.kind === "video").sort((a, b) => a.startMs - b.startMs), [clips]);
-    const activeVideoClip = useMemo(() => videoClips.find((clip) => playheadMs >= clip.startMs && playheadMs < clip.startMs + clip.durationMs) || null, [playheadMs, videoClips]);
-    const activeSubtitleClip = useMemo(() => clips.find((clip) => clip.kind === "subtitle" && playheadMs >= clip.startMs && playheadMs < clip.startMs + clip.durationMs && Boolean(clip.text?.trim())) || null, [clips, playheadMs]);
-    const activeNode = useMemo(() => (activeVideoClip ? nodes.find((node) => node.id === activeVideoClip.nodeId) || null : null), [activeVideoClip, nodes]);
+    const endMs = useMemo(() => clips.reduce((end, clip) => Math.max(end, clip.startMs + clip.durationMs), 0), [clips]);
+    const active = useMemo(() => clips.filter((clip) => playheadMs >= clip.startMs && playheadMs < clip.startMs + clip.durationMs), [clips, playheadMs]);
+    const activeVideoClip = active.find((clip) => clip.kind === "video") ?? null;
+    const audioClips = active.filter((clip) => clip.kind === "audio" && clip.volume !== 0);
+    const activeSubtitleClip = active.find((clip) => clip.kind === "subtitle" && clip.text?.trim());
+    const byId = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+    const activeNode = activeVideoClip ? byId.get(activeVideoClip.nodeId) : undefined;
+    const media = activeVideoClip?.directMedia ?? activeNode?.metadata;
+    const playback = useResourceVideoPlayback(media?.storageKey || "", activeVideoClip?.directMedia?.url || media?.content || activeVideoClip?.directMedia?.dataUrl || "", Boolean(activeVideoClip));
+    const videoUrl = playback.url;
+    useClipPlayback(videoRef, videoUrl, activeVideoClip, playheadMs, playing);
     const subtitleStyle = activeNode?.metadata?.subtitleStyle || createDefaultSubtitleStyle();
     const activeHighlight = useMemo(() => {
         if (!activeSubtitleClip || activeSubtitleClip.subtitleEntryIndex === undefined || activeSubtitleClip.subtitleEntryIndex < 0 || !activeNode) return undefined;
@@ -50,89 +89,22 @@ export function CanvasTimelinePreview({ clips, nodes, playheadMs, playing, theme
         return (activeNode.metadata?.subtitleHighlights || []).find((item) => item.entryIndex === activeSubtitleClip.subtitleEntryIndex);
     }, [activeNode, activeSubtitleClip]);
 
-    // 解析当前片段视频地址（与字幕弹窗同一套缓存/回退策略）。
+    const time = useRef(playheadMs);
+    useEffect(() => { time.current = playheadMs; }, [playheadMs]);
+    const buffering = Boolean(activeVideoClip && playback.loading);
     useEffect(() => {
-        const node = activeNode;
-        const media = activeVideoClip?.directMedia;
-        setVideoUrl("");
-        setVideoSize(null);
-        if (!node && !media) return;
-        let cancelled = false;
-        // 直连媒体片段（directMedia，不落画布）与画布节点走同一套缓存/回退解析策略
-        const storageKey = node?.metadata?.storageKey || media?.storageKey || "";
-        const fallback = node?.metadata?.content || media?.url || "";
-        const applyUrl = (url: string) => {
-            if (!cancelled) setVideoUrl(url);
-        };
-        const preview = nativeVideoPreview({ storageKey, content: fallback });
-        if (preview) {
-            applyUrl(preview);
-        } else if (resourceIdFromStorageKey(storageKey)) {
-            void cacheResourceObjectUrl(storageKey)
-                .then((cached) => {
-                    if (cancelled) return;
-                    if (cached) {
-                        setVideoUrl(cached);
-                    } else {
-                        void resolveMediaUrl(storageKey, fallback).then(applyUrl);
-                    }
-                })
-                .catch(() => {
-                    if (!cancelled) void resolveMediaUrl(storageKey, fallback).then(applyUrl);
-                });
-        } else {
-            void resolveMediaUrl(storageKey, fallback).then(applyUrl);
-        }
-        return () => {
-            cancelled = true;
-        };
-    }, [activeNode, activeVideoClip]);
-
-    // 播放/暂停与外部跳转（标尺拖动）时同步视频位置；播放前先定位到片段源内起点，
-    // 避免裁剪后的片段从原始视频 0s 开始播放；播放期间视频时间反向驱动播放头，不做回跳。
-    useEffect(() => {
-        const video = videoRef.current;
-        if (!video || !activeVideoClip || !videoUrl) return;
-        const sourceStartSec = (activeVideoClip.sourceStartMs || 0) / 1000;
-        const sourceDurationSec = (activeVideoClip.sourceDurationMs || activeVideoClip.durationMs) / 1000;
-        const targetSec = sourceStartSec + Math.max(0, playheadMs - activeVideoClip.startMs) / 1000;
-        const clampedTargetSec = Math.min(targetSec, sourceStartSec + Math.max(0, sourceDurationSec - 0.05));
-        targetSeekSecRef.current = clampedTargetSec;
-        if (video.readyState >= 1 && Math.abs(video.currentTime - clampedTargetSec) > 0.05) {
-            video.currentTime = clampedTargetSec;
-        }
-        if (playing) {
-            void video.play().catch(() => undefined);
-        } else {
-            video.pause();
-        }
-    }, [activeVideoClip, playheadMs, playing, videoUrl]);
-
-    // 视频换源后元数据加载完成，应用之前记录的源内定位目标。
-    const handleVideoLoadedMetadata = (video: HTMLVideoElement) => {
-        if (video.videoWidth > 0 && video.videoHeight > 0) setVideoSize({ width: video.videoWidth, height: video.videoHeight });
-        if (targetSeekSecRef.current != null && video.readyState >= 1) {
-            const target = Math.min(targetSeekSecRef.current, Math.max(0, (video.duration || 0) - 0.05));
-            if (Math.abs(video.currentTime - target) > 0.05) video.currentTime = target;
-        }
-    };
-
-    const handleTimeUpdate = () => {
-        const video = videoRef.current;
-        if (!video || !activeVideoClip || !playing) return;
-        const sourceStartSec = (activeVideoClip.sourceStartMs || 0) / 1000;
-        const timelineMs = activeVideoClip.startMs + Math.round((video.currentTime - sourceStartSec) * 1000);
-        onPlayheadChange(Math.max(0, timelineMs));
-        const clipEndMs = activeVideoClip.startMs + activeVideoClip.durationMs;
-        if (timelineMs >= clipEndMs) {
-            const next = videoClips.find((clip) => clip.startMs >= clipEndMs - AUTO_ADVANCE_GAP_MS && clip.id !== activeVideoClip.id);
-            if (next) {
-                onPlayheadChange(next.startMs);
-            } else {
+        if (!playing || buffering) return;
+        const start = performance.now() - time.current;
+        const timer = window.setInterval(() => {
+            const next = Math.round(performance.now() - start);
+            onPlayheadChange(Math.min(next, endMs));
+            if (next >= endMs) {
+                window.clearInterval(timer);
                 onTogglePlay();
             }
-        }
-    };
+        }, 80);
+        return () => window.clearInterval(timer);
+    }, [playing, buffering, endMs, onPlayheadChange, onTogglePlay]);
 
     const previewDisplay = useMemo(() => {
         if (!videoSize || videoSize.height <= 0) return null;
@@ -149,29 +121,28 @@ export function CanvasTimelinePreview({ clips, nodes, playheadMs, playing, theme
     return (
         <div className="canvas-timeline-preview flex items-center gap-3 border-b px-4 py-2.5" style={{ borderColor: theme.toolbar.border, background: theme.toolbar.panel }}>
             <div className="relative grid shrink-0 place-items-center overflow-hidden rounded-lg bg-black" style={{ width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT }} data-canvas-no-zoom>
+                {audioClips.map((clip) => <AudioPreview key={clip.id} clip={clip} node={byId.get(clip.nodeId)} playheadMs={playheadMs} playing={playing} />)}
                 {videoUrl && activeVideoClip ? (
-                    <>
-                        <div className="relative" style={previewDisplay ? { width: previewDisplay.width, height: previewDisplay.height } : { width: "100%", height: "100%" }}>
-                            <video ref={videoRef} className="block h-full w-full" src={videoUrl} playsInline preload="metadata" onLoadedMetadata={(event) => handleVideoLoadedMetadata(event.currentTarget)} onTimeUpdate={handleTimeUpdate} />
-                            {activeSubtitleClip ? <CanvasSubtitleOverlay text={activeSubtitleClip.text || ""} highlight={activeHighlight} style={subtitleStyle} /> : null}
-                        </div>
-                        <button
-                            type="button"
-                            className="absolute inset-0 z-10 grid place-items-center"
-                            aria-label={playing ? "暂停预览" : "播放预览"}
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                onTogglePlay();
-                            }}
-                        >
-                            <span className="grid size-10 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:scale-105 hover:bg-black/60">
-                                {playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}
-                            </span>
-                        </button>
-                    </>
+                    <div className="relative" style={previewDisplay ? { width: previewDisplay.width, height: previewDisplay.height } : { width: "100%", height: "100%" }}>
+                        <video ref={videoRef} className="block h-full w-full" src={videoUrl} playsInline preload="metadata"
+                            onError={() => { if (!playback.requestCompatible() && playing) onTogglePlay(); }}
+                            onLoadedMetadata={({ currentTarget }) => setVideoSize({ width: currentTarget.videoWidth, height: currentTarget.videoHeight })} />
+                        {activeSubtitleClip && <CanvasSubtitleOverlay text={activeSubtitleClip.text || ""} highlight={activeHighlight} style={subtitleStyle} />}
+                    </div>
                 ) : (
-                    <div className="px-4 text-center text-xs opacity-55">该位置无视频片段</div>
+                    <div className="mb-20 px-4 text-center text-xs text-white/70">{buffering ? "准备预览…" : playback.error ? "视频暂时无法读取" : audioClips.length ? "音频预览" : "此处无视频"}</div>
                 )}
+                {endMs > 0 && <button type="button" className="absolute inset-0 z-10 grid place-items-center"
+                    aria-label={playing ? "暂停预览" : "播放预览"} onClick={(event) => {
+                        event.stopPropagation();
+                        if (!playing && playheadMs >= endMs) onPlayheadChange(0);
+                        if (playback.error) playback.retry();
+                        onTogglePlay();
+                    }}>
+                    <span className="grid size-10 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:scale-105 hover:bg-black/60">
+                        {playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}
+                    </span>
+                </button>}
             </div>
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-xs">

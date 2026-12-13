@@ -58,6 +58,25 @@ for (const theme of ["light", "dark"] as const) {
     }, 15_000);
 }
 
+test("canvas: multi-track delete is one undo step and excludes locked tracks", async () => {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
+    try {
+        await page.goto(`${server.url}?mode=canvas`);
+        await page.getByRole("button", { name: "锁定bgm", exact: true }).click();
+        const clip = (id: string) => page.locator(`[data-timeline-clip-id="${id}"]`);
+        await clip("voice").click();
+        await clip("video").click({ modifiers: ["Control"] });
+        await clip("bgm").click({ modifiers: ["Control"] });
+        await page.getByRole("button", { name: "删除 2 个片段" }).click();
+        expect(await page.locator("[data-timeline-clip-id]").count()).toBe(1);
+        expect(await clip("bgm").count()).toBe(1);
+        await page.getByRole("button", { name: /^编\s*辑$/ }).click();
+        await page.getByRole("menuitem", { name: "撤销", exact: true }).click();
+        await clip("video").waitFor();
+        expect(await page.locator("[data-timeline-clip-id]").count()).toBe(3);
+    } finally { await page.close(); }
+}, 15_000);
+
 for (const mode of ["editor", "canvas"] as const) {
     test(`${mode}: audio sources survive the UI entry, duplicate clicks submit once, subtitle failure never saves`, async () => {
         const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });

@@ -42,7 +42,7 @@ export function normalizeTimelineProject(timeline: Partial<TimelineProject> | nu
     });
     const baseTracks = createDefaultTracks().map((base) => {
         const existing = deduped.find((track) => track.id === base.id);
-        return existing?.locked ? { ...base, locked: true } : base;
+        return existing ? { ...base, ...existing, kind: base.kind } : base;
     });
     const tracks = [...baseTracks, ...deduped.filter((track) => !baseTracks.some((base) => base.id === track.id))];
     const clips = Array.isArray(timeline?.clips) ? timeline.clips : [];
@@ -52,6 +52,7 @@ export function normalizeTimelineProject(timeline: Partial<TimelineProject> | nu
         tracks,
         clips,
         durationMs,
+        ...(timeline?.subtitleSourceIds && { subtitleSourceIds: timeline.subtitleSourceIds }),
         updatedAt: timeline?.updatedAt,
     };
 }

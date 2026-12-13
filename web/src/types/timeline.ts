@@ -112,6 +112,8 @@ export type TimelineClip = {
 
 export type TimelineProject = {
     version: 2;
+    /** Includes sources whose captions were deliberately removed from this cut. */
+    subtitleSourceIds?: string[];
     tracks: TimelineTrack[];
     clips: TimelineClip[];
     /** 时间线总时长（毫秒），取所有片段末端最大值 */

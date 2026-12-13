@@ -31,8 +31,9 @@ export function CanvasTimelineRuler({ pxPerMs, durationMs, playheadMs, width, th
     const seekFromEvent = (clientX: number) => {
         const rect = barRef.current?.getBoundingClientRect();
         if (!rect) return;
-        const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
-        onSeek(Math.round(ratio * durationMs));
+        // Short edits have blank space to the right. Use the same scale as the ticks.
+        const x = (clientX - rect.left) * width / Math.max(1, rect.width);
+        onSeek(Math.max(0, Math.min(durationMs, Math.round(x / pxPerMs))));
     };
 
     return (
@@ -43,7 +44,7 @@ export function CanvasTimelineRuler({ pxPerMs, durationMs, playheadMs, width, th
             style={{ height: 32, borderColor: theme.toolbar.border, background: theme.toolbar.panel }}
             onPointerDown={(event) => {
                 draggingRef.current = true;
-                event.currentTarget.setPointerCapture(event.pointerId);
+                if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
                 seekFromEvent(event.clientX);
             }}
             onPointerMove={(event) => {
@@ -51,8 +52,10 @@ export function CanvasTimelineRuler({ pxPerMs, durationMs, playheadMs, width, th
             }}
             onPointerUp={(event) => {
                 draggingRef.current = false;
-                event.currentTarget.releasePointerCapture(event.pointerId);
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
             }}
+            onLostPointerCapture={() => { draggingRef.current = false; }}
+            onPointerCancel={() => { draggingRef.current = false; }}
         >
             {ticks.map((tick) => (
                 <div key={tick.ms} className="absolute top-0 h-full" style={{ left: tick.x }}>

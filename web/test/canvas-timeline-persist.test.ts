@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 
 import { runTimelineDialogSaveAttempt } from "@/components/canvas/canvas-timeline-dialog";
 import { createDefaultTracks, normalizeTimelineProject } from "@/lib/timeline/timeline-tracks";
+import { syncNodeSubtitlesToTimeline, syncTimelineSubtitleClips } from "@/lib/timeline/timeline-build";
+import { CanvasNodeType, type CanvasNodeData } from "@/types/canvas";
 import { useCanvasStore, withCanvasStorePersistenceSuppressed } from "@/stores/canvas/use-canvas-store";
 import type { TimelineProject } from "@/types/timeline";
 
@@ -34,6 +36,35 @@ function reloadedTimeline(project: unknown): TimelineProject {
 }
 
 describe("canvas timeline persistence", () => {
+    test("字幕按各段的原片入点裁切，重开保留人工编辑和删除", () => {
+        const entries = [{ index: 1, text: "过渡", startMs: 1500, endMs: 2500 }, { index: 2, text: "已剪掉", startMs: 3100, endMs: 3700 }];
+        const video: CanvasNodeData = { id: "v", type: CanvasNodeType.Video, title: "原片", position: { x: 0, y: 0 }, width: 320, height: 180, metadata: { subtitleEntries: entries } };
+        const cut = normalizeTimelineProject({ clips: [
+            { id: "first", nodeId: "v", kind: "video", trackId: "video-1", sourceStartMs: 1000, startMs: 0, durationMs: 1000 },
+            { id: "second", nodeId: "v", kind: "video", trackId: "video-1", sourceStartMs: 2000, startMs: 3000, durationMs: 1000 },
+        ] });
+        const projected = syncTimelineSubtitleClips(cut, [video]);
+        const captions = projected.clips.filter((c) => c.kind === "subtitle");
+        expect(captions.map((c) => [c.startMs, c.durationMs])).toEqual([[500, 500], [3000, 500]]);
+        expect(captions[0].id).not.toBe(captions[1].id);
+        captions[0].text = "人工修订";
+        const restored = syncTimelineSubtitleClips(reloadedTimeline({ timeline: projected }), [video]);
+        expect(restored.clips).toEqual(projected.clips);
+        const cleared = syncNodeSubtitlesToTimeline(restored, "v", []);
+        expect(syncTimelineSubtitleClips(normalizeTimelineProject(cleared), [video]).clips).toEqual(cut.clips);
+    });
+
+    test("默认轨道保留静音、隐藏与锁定，显式零音量不丢失", () => {
+        const source = sampleTimeline();
+        source.tracks[0].locked = true;
+        source.tracks[1].muted = true;
+        source.tracks[2].visible = false;
+        source.clips[0].volume = 0;
+        const loaded = normalizeTimelineProject(reloadedTimeline({ timeline: source }));
+        expect(loaded.tracks).toEqual(source.tracks);
+        expect(loaded.clips[0].volume).toBe(0);
+    });
+
     test("saved timeline clips, tracks and duration survive JSON save/load", () => {
         const previous = useCanvasStore.getState().projects;
         try {

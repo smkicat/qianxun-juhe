@@ -21,12 +21,12 @@ import { CanvasTimelineRuler } from "./canvas-timeline-ruler";
 import { CanvasTimelinePreview } from "./canvas-timeline-preview";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
-import { buildTimelineFromNodes, isNodeInTimeline, syncTimelineSubtitleClips } from "@/lib/timeline/timeline-build";
+import { buildTimelineFromNodes, isNodeInTimeline, subtitlesForVideoClip, syncTimelineSubtitleClips } from "@/lib/timeline/timeline-build";
 import { canPlaceAt, clampClipDurationByNeighbors, closeTimelineGaps, findNearestAvailablePlacement } from "@/lib/timeline/timeline-placement";
 import { canRedo, canUndo, createEditorHistory, pushEditorHistory, redoEditorHistory, undoEditorHistory, type EditorHistory } from "@/lib/timeline/editor-history";
 import { computeSnap } from "@/lib/timeline/timeline-snap";
 import { DEFAULT_AUDIO_TRACK_ID, DEFAULT_VIDEO_TRACK_ID, normalizeTimelineProject } from "@/lib/timeline/timeline-tracks";
-import { formatTimelineTime, getTimelineTrackWidth, getFitTimelineZoom, zoomIn, zoomOut } from "@/lib/timeline/timeline-view";
+import { formatTimelineTime, getTimelinePxPerMs, getTimelineTrackWidth, getFitTimelineZoom, zoomIn, zoomOut } from "@/lib/timeline/timeline-view";
 import { exportTimelineToMp4 } from "@/lib/timeline/timeline-export";
 import { buildSubtitleSrt, getOrderedSubtitleClips, getVisibleMediaClips, type TimelineRenderSource } from "@/lib/timeline/timeline-to-ffmpeg";
 import type { CanvasNodeData } from "@/types/canvas";
@@ -35,7 +35,6 @@ import type { SrtEntry, TimelineClip, TimelineDirectMedia, TimelineProject } fro
 const MIN_CLIP_DURATION_MS = 100;
 const TRACK_ROW_HEIGHT = 52;
 const SNAP_THRESHOLD_PX = 8;
-const BASE_PX_PER_SECOND = 96;
 
 type CanvasTimelineDialogProps = {
     projectId?: string;
@@ -104,7 +103,9 @@ export function CanvasTimelineDialog({
     const draft = history.current;
     const [playheadMs, setPlayheadMs] = useState(0);
     const [zoomLevel, setZoomLevel] = useState(1);
-    const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+    const [selection, setSelection] = useState<Set<string>>(() => new Set());
+    const selectedClipId = selection.size === 1 ? selection.values().next().value : undefined;
+    const setSelectedClipId = useCallback((id: string | null) => setSelection(new Set(id ? [id] : [])), []);
     const [snapEnabled, setSnapEnabled] = useState(true);
     const [previewPlaying, setPreviewPlaying] = useState(false);
     const [exporting, setExporting] = useState(false);
@@ -151,9 +152,9 @@ export function CanvasTimelineDialog({
         setPreviewPlaying(false);
         const triggerClip = next.clips.find((clip) => clip.nodeId === node.id);
         if (triggerClip) setPlayheadMs(triggerClip.startMs);
-    }, [open, node.id, nodes, timeline]);
+    }, [open, node.id, nodes, timeline, setSelectedClipId]);
 
-    const pxPerMs = (BASE_PX_PER_SECOND / 1_000) * zoomLevel;
+    const pxPerMs = getTimelinePxPerMs(zoomLevel);
     const durationMs = Math.max(1_000, draft.durationMs);
     const [viewportWidth, setViewportWidth] = useState(900);
     const trackWidth = useMemo(() => getTimelineTrackWidth(durationMs, zoomLevel, viewportWidth), [durationMs, zoomLevel, viewportWidth]);
@@ -234,8 +235,25 @@ export function CanvasTimelineDialog({
     };
 
     const updateSelectedMediaNumbers = (patch: Partial<TimelineClip>) => {
-        if (!selectedClipId) return;
-        updateClip(selectedClipId, patch);
+        const clip = draft.clips.find((item) => item.id === selectedClipId);
+        if (!clip) return;
+        if (patch.startMs !== undefined) {
+            const next = findNearestAvailablePlacement({
+                targetStartMs: Math.max(0, Math.round(patch.startMs)), durationMs: clip.durationMs,
+                trackId: clip.trackId, excludeClipId: clip.id, clips: draft.clips,
+            });
+            if (!next.fits) return;
+            patch = { ...patch, startMs: next.startMs };
+        }
+        if (patch.durationMs !== undefined) {
+            const durationMs = clampClipDurationByNeighbors({
+                clipId: clip.id, startMs: clip.startMs, requestedDurationMs: Math.round(patch.durationMs),
+                trackId: clip.trackId, clips: draft.clips,
+            });
+            if (durationMs < MIN_CLIP_DURATION_MS) return;
+            patch = { ...patch, durationMs };
+        }
+        updateClip(clip.id, patch);
     };
 
     const moveClip = (clipId: string, candidateStartMs: number) => {
@@ -316,6 +334,27 @@ export function CanvasTimelineDialog({
         event.preventDefault();
         event.stopPropagation();
         if (draft.tracks.some((track) => track.id === clip.trackId && track.locked)) return;
+        if (event.ctrlKey || event.metaKey) {
+            setSelection((current) => {
+                const next = new Set(current);
+                if (next.has(clipId)) next.delete(clipId);
+                else next.add(clipId);
+                return next;
+            });
+            return;
+        }
+        if (event.shiftKey && selection.size) {
+            const anchor = draft.clips.find((item) => item.id === selection.values().next().value);
+            if (anchor && anchor.trackId === clip.trackId) {
+                const range = new Set([anchor.id]);
+                for (const item of draft.clips) {
+                    if (item.trackId === clip.trackId && item.startMs >= Math.min(anchor.startMs, clip.startMs)
+                        && item.startMs <= Math.max(anchor.startMs, clip.startMs)) range.add(item.id);
+                }
+                setSelection(range);
+                return;
+            }
+        }
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
         setSelectedClipId(clipId);
         if (mode === "move") {
@@ -365,13 +404,13 @@ export function CanvasTimelineDialog({
     };
 
     const deleteSelectedClip = () => {
-        if (!selectedClipId) {
-            message.info("请先点击选中一个片段");
-            return;
-        }
-        const target = draft.clips.find((clip) => clip.id === selectedClipId);
-        if (!target || draft.tracks.some((track) => track.id === target.trackId && track.locked)) return;
-        applyDraft((current) => ({ ...current, clips: current.clips.filter((clip) => clip.id !== selectedClipId) }));
+        if (!selection.size) return;
+        const locked = new Set(draft.tracks.filter((track) => track.locked).map((track) => track.id));
+        if (draft.clips.some((clip) => selection.has(clip.id) && locked.has(clip.trackId))) return;
+        setPreviewPlaying(false);
+        const clips = draft.clips.filter((clip) => !selection.has(clip.id));
+        setPlayheadMs((ms) => Math.min(ms, clips.reduce((end, clip) => Math.max(end, clip.startMs + clip.durationMs), 0)));
+        applyDraft((current) => ({ ...current, clips }));
         setSelectedClipId(null);
     };
 
@@ -421,7 +460,9 @@ export function CanvasTimelineDialog({
             sourceDurationMs: durationMs,
             ...(kind === "audio" ? { volume: 1, fadeInMs: 0, fadeOutMs: 0 } : {}),
         };
-        applyDraft((current) => ({ ...current, clips: [...current.clips, clip] }));
+        const subtitles = kind === "video" && !draft.tracks.some((track) => track.kind === "subtitle" && track.locked)
+            ? subtitlesForVideoClip(clip, targetNode.metadata?.subtitleEntries ?? []) : [];
+        applyDraft((current) => ({ ...current, clips: [...current.clips, clip, ...subtitles] }));
         setSelectedClipId(clip.id);
         message.success(`已添加「${clip.title}」到时间线`);
     };
@@ -496,14 +537,18 @@ export function CanvasTimelineDialog({
             message.warning("分割点太靠近片段边缘");
             return;
         }
-        const left: TimelineClip = { ...clip, id: `${clip.id}-left-${Date.now()}`, durationMs: Math.round(cutMs) };
+        const left: TimelineClip = { ...clip, id: `${clip.id}-left-${Date.now()}`, durationMs: Math.round(cutMs),
+            fadeInMs: Math.min(clip.fadeInMs ?? 0, cutMs), fadeOutMs: 0 };
         const right: TimelineClip = {
             ...clip,
             id: `${clip.id}-right-${Date.now()}`,
             startMs: playheadMs,
             durationMs: Math.round(clip.durationMs - cutMs),
             sourceStartMs: (clip.sourceStartMs || 0) + Math.round(cutMs),
-            sourceDurationMs: clip.sourceDurationMs !== undefined ? Math.max(0, Math.round(clip.sourceDurationMs - cutMs)) : Math.round(clip.durationMs - cutMs),
+            // Both halves still refer to the same source file.
+            sourceDurationMs: clip.sourceDurationMs ?? (clip.sourceStartMs ?? 0) + clip.durationMs,
+            fadeInMs: 0,
+            fadeOutMs: Math.min(clip.fadeOutMs ?? 0, clip.durationMs - cutMs),
         };
         applyDraft((current) => ({ ...current, clips: [...current.clips.filter((item) => item.id !== clip.id), left, right] }));
         setSelectedClipId(left.id);
@@ -526,28 +571,34 @@ export function CanvasTimelineDialog({
     const handleSave = async () => {
         if (saving) return;
         if (exportControllerRef.current) return;
-        // 互通修复：时间线草稿只在打开时初始化，期间节点字幕可能在字幕弹窗中被清空（或节点数据被外部更新）。
-        // 保存前以节点当前字幕为准做定向校准：节点字幕已为空时，剔除草稿残留的旧字幕片段并回写空数组，
-        // 避免「清空后重开视频节点旧字幕复活」；节点仍有字幕时保留草稿内用户的时间线编辑（拖动/删减/文本）。
-        const clearedSubtitleNodeIds = new Set(nodes.filter((item) => (item.metadata?.subtitleEntries?.length ?? 0) === 0).map((item) => item.id));
-        const base = normalizeTimelineProject({ ...draft, updatedAt: new Date().toISOString() });
-        const reconciledClips = clearedSubtitleNodeIds.size ? base.clips.filter((clip) => !(clip.kind === "subtitle" && clearedSubtitleNodeIds.has(clip.nodeId))) : base.clips;
-        const normalized = normalizeTimelineProject({ ...base, clips: reconciledClips });
+        const videos = new Map<string, TimelineClip[]>();
+        for (const clip of draft.clips) {
+            if (clip.kind !== "video") continue;
+            const group = videos.get(clip.nodeId) ?? [];
+            group.push(clip);
+            videos.set(clip.nodeId, group);
+        }
+        const normalized = normalizeTimelineProject({
+            ...draft,
+            subtitleSourceIds: [...videos.keys()],
+            updatedAt: new Date().toISOString(),
+        });
         setSaving(true);
         const error = await runTimelineDialogSaveAttempt(async () => {
             await onSave(normalized);
-            // 整合方向：时间线字幕片段与节点字幕互通。保存时按视频节点回写 subtitleEntries（含空数组）。
-            // 回写集合 = 项目时间线原有字幕节点 ∪ 校准后仍有字幕片段的节点 ∪ 节点当前仍有字幕数据的节点：
-            // 覆盖“首次打开时间线（项目尚无 timeline）时删除字幕片段”这类 timeline 为空导致的漏回写，
-            // 保证删除全部字幕片段后节点字幕被同步清空，重开视频节点不再显示旧字幕。
-            const previousSubtitleNodeIds = new Set((timeline?.clips || []).filter((clip) => clip.kind === "subtitle").map((clip) => clip.nodeId));
-            const nextSubtitleNodeIds = new Set(normalized.clips.filter((clip) => clip.kind === "subtitle").map((clip) => clip.nodeId));
-            const nodeSubtitleNodeIds = new Set(nodes.filter((item) => (item.metadata?.subtitleEntries?.length ?? 0) > 0).map((item) => item.id));
-            const subtitleNodeIds = new Set([...previousSubtitleNodeIds, ...nextSubtitleNodeIds, ...nodeSubtitleNodeIds]);
-            subtitleNodeIds.forEach((subNodeId) => {
-                onSaveSubtitles(subNodeId, buildSubtitleEntriesForNode(subNodeId, normalized));
-            });
-            message.success("时间线已保存");
+            // A cut can omit source captions or repeat them. Only a single
+            // untrimmed clip can round-trip the transcript without loss.
+            for (const [nodeId, group] of videos) {
+                const video = group[0];
+                if (group.length !== 1 || video.directMedia || video.sourceStartMs) continue;
+                const node = nodes.find((item) => item.id === nodeId);
+                if (!node?.metadata?.subtitleEntries?.length) continue;
+                const length = node.metadata.durationMs || video.sourceDurationMs;
+                if (!length || video.durationMs !== length) continue;
+                const entries = buildSubtitleEntriesForNode(nodeId, normalized);
+                if (entries.some((entry) => entry.endMs > length || entry.startMs >= entry.endMs)) continue;
+                if (JSON.stringify(entries) !== JSON.stringify(node.metadata.subtitleEntries)) onSaveSubtitles(nodeId, entries);
+            }
         }, onClose);
         if (error) message.error(error instanceof Error ? error.message : "时间线保存失败，请重试");
         setSaving(false);
@@ -717,17 +768,18 @@ export function CanvasTimelineDialog({
 
     const selectedSubtitleClip = selectedClipId ? draft.clips.find((clip) => clip.id === selectedClipId && clip.kind === "subtitle") || null : null;
     const selectedMediaClip = selectedClipId ? draft.clips.find((clip) => clip.id === selectedClipId && (clip.kind === "video" || clip.kind === "audio")) || null : null;
-    const selectedMediaRightEdgeMs = selectedMediaClip ? selectedMediaClip.startMs + selectedMediaClip.durationMs : 0;
-    const selectedMediaMinStartMs = selectedMediaClip ? (selectedMediaClip.sourceStartMs ? Math.max(0, selectedMediaClip.startMs - selectedMediaClip.sourceStartMs) : 0) : 0;
-    const selectedMediaMaxStartMs = selectedMediaClip ? Math.max(selectedMediaMinStartMs, selectedMediaRightEdgeMs - MIN_CLIP_DURATION_MS) : 0;
     const selectedMediaSourceDurationMs = selectedMediaClip?.sourceDurationMs;
-    const selectedMediaMaxDurationMs = selectedMediaSourceDurationMs !== undefined ? Math.max(MIN_CLIP_DURATION_MS, selectedMediaSourceDurationMs) : 3_600_000;
+    const selectedMediaMaxDurationMs = selectedMediaSourceDurationMs !== undefined ? Math.max(MIN_CLIP_DURATION_MS, selectedMediaSourceDurationMs - (selectedMediaClip?.sourceStartMs || 0)) : 3_600_000;
     const selectedMediaMaxSourceStartMs = selectedMediaSourceDurationMs !== undefined ? Math.max(0, selectedMediaSourceDurationMs - (selectedMediaClip?.durationMs || 0)) : 3_600_000;
-    const hasVideoClips = draft.clips.some((clip) => clip.kind === "video");
+    const previewClips = useMemo(() => {
+        const tracks = new Map(draft.tracks.map((track) => [track.id, track]));
+        return draft.clips.filter((clip) => tracks.get(clip.trackId)?.visible !== false).map((clip) =>
+            tracks.get(clip.trackId)?.muted ? { ...clip, volume: 0 } : clip);
+    }, [draft]);
+    const hasVideoClips = previewClips.some((clip) => clip.kind === "video");
+    const togglePreview = useCallback(() => setPreviewPlaying((playing) => !playing), []);
 
     // 时间线全局时间 → 视频节点本地时间：以该节点视频片段起点为 0 基准重建 SrtEntry。
-    // source 传保存时校准后的时间线（normalized）：节点字幕已清空时直接回写空数组，
-    // 避免草稿残留的旧字幕片段把节点上已清空的字幕重新写回。
     const buildSubtitleEntriesForNode = (subNodeId: string, source: TimelineProject = draft): SrtEntry[] => {
         const currentNode = nodes.find((item) => item.id === subNodeId);
         if ((currentNode?.metadata?.subtitleEntries?.length ?? 0) === 0) return [];
@@ -750,7 +802,7 @@ export function CanvasTimelineDialog({
         return (
             <div key={trackId} className="relative border-b" style={{ height: TRACK_ROW_HEIGHT, borderColor: theme.timeline.trackBorder, background: theme.timeline.trackFill }}>
                 {clips.map((clip) => {
-                    const isSelected = clip.id === selectedClipId;
+                    const isSelected = selection.has(clip.id);
                     const left = Math.round(clip.startMs * pxPerMs);
                     const width = Math.max(8, Math.round(clip.durationMs * pxPerMs));
                     const isSubtitle = clip.kind === "subtitle";
@@ -775,7 +827,7 @@ export function CanvasTimelineDialog({
                             onPointerUp={handleClipPointerUp}
                             onPointerCancel={handleClipPointerUp}
                             onClick={(event) => event.stopPropagation()}
-                            title={`${clip.title || label} · ${formatTimelineTime(clip.startMs)}~${formatTimelineTime(clip.startMs + clip.durationMs)}`}
+                            title={`${clip.title || label} · ${formatTimelineTime(clip.startMs)}~${formatTimelineTime(clip.startMs + clip.durationMs)} · Ctrl / ⌘ 多选，Shift 选择同轨范围`}
                         >
                             {!isSubtitle ? (
                                 <div
@@ -938,11 +990,11 @@ export function CanvasTimelineDialog({
                             event.target.value = "";
                         }}
                     />
-                    <Button size="small" icon={<Scissors className="size-3.5" />} onClick={splitClipAtPlayhead}>
+                    <Button size="small" disabled={selection.size > 1} icon={<Scissors className="size-3.5" />} onClick={splitClipAtPlayhead}>
                         分割
                     </Button>
-                    <Button size="small" danger icon={<Trash2 className="size-3.5" />} disabled={!selectedClipId} onClick={deleteSelectedClip}>
-                        删除片段
+                    <Button size="small" danger icon={<Trash2 className="size-3.5" />} disabled={!selection.size} onClick={deleteSelectedClip}>
+                        {selection.size > 1 ? `删除 ${selection.size} 个片段` : "删除片段"}
                     </Button>
                     <Dropdown trigger={["click"]} disabled={saving || exporting} menu={{ items: [
                         { key: "undo", label: "撤销", disabled: !canUndo(history), onClick: () => navigateHistory("undo") },
@@ -955,7 +1007,7 @@ export function CanvasTimelineDialog({
                     </Dropdown>
                 </div>
 
-                <CanvasTimelinePreview clips={draft.clips} nodes={nodes} playheadMs={playheadMs} playing={previewPlaying} theme={theme} onTogglePlay={() => setPreviewPlaying((value) => !value)} onPlayheadChange={setPlayheadMs} />
+                <CanvasTimelinePreview clips={previewClips} nodes={nodes} playheadMs={playheadMs} playing={previewPlaying} theme={theme} onTogglePlay={togglePreview} onPlayheadChange={setPlayheadMs} />
 
                 <div className="timeline-editor-tracks flex min-h-0 flex-1">
                     <div className="flex w-44 shrink-0 flex-col border-r" style={{ borderColor: theme.toolbar.border, background: theme.toolbar.panel }}>
@@ -969,10 +1021,26 @@ export function CanvasTimelineDialog({
                                         {track.kind === "video" ? "V" : track.kind === "audio" ? "A" : "S"}
                                     </span>
                                     <span className="min-w-0 flex-1 truncate text-xs">{track.label}</span>
+                                    {track.kind === "audio" || track.kind === "video" ? (
+                                        <button type="button" className="rounded px-1 py-0.5 text-xs hover:bg-foreground/10 aria-pressed:text-primary"
+                                            disabled={saving || exporting || track.locked}
+                                            aria-label={`${track.label}${track.muted ? "取消静音" : "静音"}`} aria-pressed={Boolean(track.muted)}
+                                            onClick={() => applyDraft((current) => ({ ...current, tracks: current.tracks.map((item) =>
+                                                item.id === track.id ? { ...item, muted: !item.muted } : item) }))}>
+                                            {track.muted ? "已静音" : "静音"}
+                                        </button>
+                                    ) : track.kind === "subtitle" ? (
+                                        <button type="button" className="rounded px-1 py-0.5 text-xs hover:bg-foreground/10"
+                                            disabled={saving || exporting || track.locked} aria-label={`${track.visible === false ? "显示" : "隐藏"}${track.label}`}
+                                            onClick={() => applyDraft((current) => ({ ...current, tracks: current.tracks.map((item) =>
+                                                item.id === track.id ? { ...item, visible: item.visible === false } : item) }))}>
+                                            {track.visible === false ? "已隐藏" : "隐藏"}
+                                        </button>
+                                    ) : null}
                                     <button type="button" className="rounded p-1 opacity-70 hover:bg-foreground/10" disabled={saving || exporting}
                                         aria-label={`${track.locked ? "解锁" : "锁定"}${track.label}`} aria-pressed={Boolean(track.locked)}
                                         onClick={() => {
-                                            if (draft.clips.some((clip) => clip.id === selectedClipId && clip.trackId === track.id)) setSelectedClipId(null);
+                                            if (draft.clips.some((clip) => selection.has(clip.id) && clip.trackId === track.id)) setSelectedClipId(null);
                                             applyDraft((current) => ({ ...current, tracks: current.tracks.map((item) => item.id === track.id ? { ...item, locked: !item.locked } : item) }));
                                         }}>
                                         {track.locked ? <Lock className="size-3" /> : <LockOpen className="size-3" />}
@@ -1023,7 +1091,7 @@ export function CanvasTimelineDialog({
                             <span className="font-semibold" style={{ color: theme.accent.primary }}>
                                 字幕编辑
                             </span>
-                            <span className="opacity-45">修改后保存将同步写回对应视频节点的字幕数据</span>
+                            <span className="opacity-45">分割或裁剪后的字幕仅保存到时间线，原片字幕保留</span>
                             {onOpenSubtitleDialog ? (
                                 <Button size="small" className="ml-auto" icon={<Captions className="size-3.5" />} onClick={() => onOpenSubtitleDialog(selectedSubtitleClip.nodeId)}>
                                     精细编辑（SRT/高亮/样式）
@@ -1064,12 +1132,12 @@ export function CanvasTimelineDialog({
                             <span className="opacity-50">起点</span>
                             <InputNumber
                                 size="small"
-                                min={selectedMediaMinStartMs}
-                                max={selectedMediaMaxStartMs}
+                                min={0}
+                                precision={0}
                                 step={100}
                                 className="w-28"
                                 value={selectedMediaClip.startMs}
-                                onChange={(value) => updateSelectedMediaNumbers({ startMs: Math.max(selectedMediaMinStartMs, Math.min(selectedMediaMaxStartMs, value ?? selectedMediaClip.startMs)) })}
+                                onChange={(value) => updateSelectedMediaNumbers({ startMs: value ?? selectedMediaClip.startMs })}
                             />
                             <span className="opacity-50">时长</span>
                             <InputNumber
@@ -1095,7 +1163,17 @@ export function CanvasTimelineDialog({
                             <span className="tabular-nums" style={{ color: theme.accent.primary }}>
                                 {formatTimelineTime((selectedMediaClip.sourceStartMs || 0) + selectedMediaClip.durationMs)}
                             </span>
-                            <span className="ml-auto hidden opacity-45 sm:inline">数值微调精确裁剪，播放头处可分割；拖拽手柄快速裁剪</span>
+                            <span className="opacity-60">音量 %</span>
+                            <InputNumber aria-label="片段音量百分比" size="small" min={0} max={100} step={5} className="w-20"
+                                value={Math.round((selectedMediaClip.volume ?? 1) * 100)}
+                                onChange={(value) => { if (value !== null) updateSelectedMediaNumbers({ volume: value / 100 }); }} />
+                            {(["fadeInMs", "fadeOutMs"] as const).map((field) => (
+                                <label key={field} className="inline-flex items-center gap-1">
+                                    {field === "fadeInMs" ? "淡入" : "淡出"} ms
+                                    <InputNumber size="small" min={0} max={selectedMediaClip.durationMs} step={100} precision={0} className="w-20"
+                                        value={selectedMediaClip[field] ?? 0} onChange={(value) => updateSelectedMediaNumbers({ [field]: value ?? 0 })} />
+                                </label>
+                            ))}
                         </div>
                     </div>
                 ) : null}
