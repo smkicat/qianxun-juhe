@@ -51,7 +51,7 @@ test("focused search survives pointer movement and closes on blur in both themes
     } finally { await page.close(); }
 }, 30000);
 
-test("installed version displays release notes instead of a publication placeholder", async () => {
+test("the changelog opens directly on the current release and older notes remain accessible", async () => {
     const page = await browser.newPage();
     try {
         await page.goto(server.url.toString());
@@ -59,7 +59,12 @@ test("installed version displays release notes instead of a publication placehol
         const dialog = page.getByRole("dialog");
         await dialog.waitFor();
         expect(await dialog.innerText()).toContain(version);
-        expect(await dialog.locator("details[open] li").count()).toBeGreaterThan(0);
+        const current = dialog.locator(".app-changelog-scroll > details[open]:first-child");
+        expect(await current.locator("summary").innerText()).toContain("本次更新");
+        expect(await current.locator("li").count()).toBeGreaterThan(0);
+        const previous = dialog.locator("details").nth(1);
+        await previous.locator("summary").click();
+        expect(await previous.locator("li").first().isVisible()).toBe(true);
         expect(await dialog.innerText()).not.toContain("当前版本的更新内容将在发布后提供");
     } finally { await page.close(); }
 }, 30000);

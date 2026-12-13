@@ -9,7 +9,10 @@ import (
 	"infinite-canvas/backend/internal/workspace"
 )
 
-const DefaultManagedAssistantModel = "gpt-6-astra"
+const (
+	DefaultManagedAssistantModel = "gpt-6-astra"
+	DefaultManagedTextModel      = "deepseek-v4.1-flash"
+)
 
 func applyCatalog(store *workspace.ProviderConfig, models []CatalogModel, previousAccountID, nextAccountID string, authorizationID string) error {
 	if store == nil {
@@ -100,34 +103,48 @@ func applyCatalog(store *workspace.ProviderConfig, models []CatalogModel, previo
 		}}, channels...)
 	}
 	config["channels"] = channels
-	defaultModel := ""
+	var assistantDefault, textDefault string
 	if authorizationID != "" {
-		preferred := DefaultManagedAssistantModel
-		for _, raw := range channels {
-			channel, _ := raw.(map[string]any)
-			if channel["id"] != ChannelID {
-				continue
-			}
-			if aliases, ok := channel["modelAliases"].(map[string]any); ok {
-				if alias, ok := aliases[preferred].(string); ok && strings.TrimSpace(alias) != "" {
-					preferred = strings.TrimSpace(alias)
-				}
-			}
+		channel := findChannel(channels, ChannelID)
+		aliases, _ := channel["modelAliases"].(map[string]any)
+		assistantID, textID := DefaultManagedAssistantModel, DefaultManagedTextModel
+		if alias, ok := aliases[assistantID].(string); ok && strings.TrimSpace(alias) != "" {
+			assistantID = strings.TrimSpace(alias)
 		}
+		if alias, ok := aliases[textID].(string); ok && strings.TrimSpace(alias) != "" {
+			textID = strings.TrimSpace(alias)
+		}
+		selected, _ := config["textModel"].(string)
+		selectedID, managed := strings.CutPrefix(strings.TrimSpace(selected), ChannelID+"::")
+		keepText := selectedID != "" && !managed
 		// Only the freshly fetched catalog can establish availability, not a stale merged entry.
 		for _, model := range models {
-			capability, protocol := catalogCapabilityAndProtocol(model)
-			if model.ID == preferred && capability == "text" && (protocol == "chat-completion" || protocol == "claude-api" || protocol == "responses" || protocol == "openai-response") {
-				defaultModel = ChannelID + "::" + preferred
-				break
+			if model.ID != assistantID && model.ID != textID && model.ID != selectedID {
+				continue
 			}
+			capability, protocol := catalogCapabilityAndProtocol(model)
+			if capability != "text" {
+				continue
+			}
+			if model.ID == selectedID && !replaceModels {
+				keepText = true
+			}
+			if model.ID == textID && channel["enabled"] != false {
+				textDefault = ChannelID + "::" + textID
+			}
+			if model.ID == assistantID && (protocol == "chat-completion" || protocol == "claude-api" || protocol == "responses" || protocol == "openai-response") {
+				assistantDefault = ChannelID + "::" + assistantID
+			}
+		}
+		if keepText {
+			textDefault = ""
 		}
 	}
 	body, err := json.Marshal(config)
 	if err != nil {
 		return err
 	}
-	return store.SaveCatalogWithAssistantDefault(body, authorizationID, defaultModel)
+	return store.SaveCatalogWithDefaults(body, authorizationID, assistantDefault, textDefault)
 }
 
 func clearBeefAPIModels(store *workspace.ProviderConfig) error {

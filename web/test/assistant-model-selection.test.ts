@@ -81,7 +81,14 @@ test("managed Gemini can follow the default text model without replacing an expl
 
 test("authorization adopts server default once while ordinary refresh preserves user choice", () => {
     const current = { ...config, assistantModel: "beefapi::claude-opus-5-5" };
-    const server = { ...config, assistantModel: "beefapi::gpt-6-astra" };
-    expect(mergeManagedBeefAPICatalog(current, server, true).assistantModel).toBe(server.assistantModel);
-    expect(mergeManagedBeefAPICatalog(current, server).assistantModel).toBe(current.assistantModel);
+    const server = { ...config, assistantModel: "beefapi::gpt-6-astra", textModel: "beefapi::deepseek-v4.1-flash" };
+    const authorized = mergeManagedBeefAPICatalog(current, server, current);
+    expect(authorized.assistantModel).toBe(server.assistantModel);
+    expect(authorized.textModel).toBe(server.textModel);
+    const refreshed = mergeManagedBeefAPICatalog(current, server);
+    expect(refreshed.assistantModel).toBe(current.assistantModel);
+    expect(refreshed.textModel).toBe(current.textModel);
+    const changed = mergeManagedBeefAPICatalog({ ...current, textModel: "beefapi::glm-5.3" }, server, current);
+    expect(changed.textModel).toBe("beefapi::glm-5.3");
+    expect(changed.assistantModel).toBe(server.assistantModel);
 });

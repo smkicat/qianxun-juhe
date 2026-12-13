@@ -99,7 +99,11 @@ func TestAuthorizationAssistantDefaultAndCatalogRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	models := []CatalogModel{{ID: "claude-opus-5-5", ModelType: "text", SupportedEndpointTypes: []string{"openai"}}, {ID: "gpt-6-astra", ModelType: "text", SupportedEndpointTypes: []string{"openai"}}}
+	models := []CatalogModel{
+		{ID: "claude-opus-5-5", ModelType: "text", SupportedEndpointTypes: []string{"openai"}},
+		{ID: "gpt-6-astra", ModelType: "text", SupportedEndpointTypes: []string{"openai"}},
+		{ID: "deepseek-v4.1-flash", SupportedEndpointTypes: []string{"openai"}},
+	}
 	if err := applyCatalog(store, models, "", "42", "9001"); err != nil {
 		t.Fatal(err)
 	}
@@ -107,9 +111,10 @@ func TestAuthorizationAssistantDefaultAndCatalogRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.Config["assistantModel"] != "beefapi::gpt-6-astra" {
-		t.Fatal("authorization did not choose Astra")
+	if current.Config["assistantModel"] != "beefapi::gpt-6-astra" || current.Config["textModel"] != "beefapi::deepseek-v4.1-flash" {
+		t.Fatal("authorization did not apply independent assistant and text defaults")
 	}
+	current.Config["textModel"] = "beefapi::claude-opus-5-5"
 	current.Config["assistantModel"] = "beefapi::claude-opus-5-5"
 	body, _ := json.Marshal(current.Config)
 	if err := store.SaveLocalModelConfig(body); err != nil {
@@ -119,7 +124,7 @@ func TestAuthorizationAssistantDefaultAndCatalogRefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	current, _, _ = store.LoadEffectiveModelConfig()
-	if current.Config["assistantModel"] != "beefapi::claude-opus-5-5" {
+	if current.Config["assistantModel"] != "beefapi::claude-opus-5-5" || current.Config["textModel"] != "beefapi::claude-opus-5-5" {
 		t.Fatal("refresh overwrote user choice")
 	}
 	if err := applyCatalog(store, models[:1], "42", "42", "9001"); err != nil {
@@ -128,5 +133,38 @@ func TestAuthorizationAssistantDefaultAndCatalogRefresh(t *testing.T) {
 	current, _, _ = store.LoadEffectiveModelConfig()
 	if current.Config["assistantModel"] != "beefapi::claude-opus-5-5" {
 		t.Fatal("missing fresh Astra was fabricated from cached catalog")
+	}
+	if err := applyCatalog(store, models, "42", "42", "9002"); err != nil {
+		t.Fatal(err)
+	}
+	current, _, err = store.LoadEffectiveModelConfig()
+	if err != nil || current.Config["textModel"] != "beefapi::claude-opus-5-5" {
+		t.Fatal("new login overwrote a valid manual text selection", err)
+	}
+	if err := applyCatalog(store, models, "42", "99", "9003"); err != nil {
+		t.Fatal(err)
+	}
+	current, _, err = store.LoadEffectiveModelConfig()
+	if err != nil || current.Config["textModel"] != "beefapi::deepseek-v4.1-flash" {
+		t.Fatal("new account did not get its text default", err)
+	}
+}
+
+func TestTextDefaultRequiresAvailableTextModel(t *testing.T) {
+	for _, candidate := range []CatalogModel{
+		{ID: "other", ModelType: "text"},
+		{ID: "deepseek-v4.1-flash", ModelType: "image"},
+	} {
+		store, err := workspace.NewProviderConfig(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := applyCatalog(store, []CatalogModel{candidate}, "", "42", "9001"); err != nil {
+			t.Fatal(err)
+		}
+		current, _, err := store.LoadEffectiveModelConfig()
+		if err != nil || current.Config["textModel"] == "beefapi::deepseek-v4.1-flash" {
+			t.Fatal("unavailable DeepSeek text model selected", err)
+		}
 	}
 }

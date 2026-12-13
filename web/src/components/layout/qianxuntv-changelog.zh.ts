@@ -1,6 +1,13 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.15",
+        changes: [
+            "首次登录后，账号支持的情况下优先使用 DeepSeek V4.1 Flash 作为默认文本模型。刷新模型列表会保留手动选择，助手模型仍可单独设置。",
+            "打开更新日志即可查看本次变化，点击下方版本号可展开历史记录。",
+        ],
+    },
+    {
         version: "v0.3.14",
         changes: [
             "点击侧栏版本号旁的更新按钮，可查看检查结果或重试。发现新版后先阅读更新说明，再决定是否下载。不会自动安装或重启。",

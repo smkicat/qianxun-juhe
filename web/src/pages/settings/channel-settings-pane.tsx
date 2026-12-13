@@ -52,7 +52,7 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
     const [beefConnection, setBeefConnection] = useState<BeefAPIConnectionSummary | null>(null);
     const [beefBusy, setBeefBusy] = useState(false);
     const appliedConnectionState = useRef<string | undefined>(undefined);
-    const catalogSync = useRef<{ state: string; selection: string; adopt: boolean } | null>(null);
+    const catalogSync = useRef<{ state: string; selections?: Pick<AiConfig, "assistantModel" | "textModel"> } | null>(null);
     const [catalogSyncFailed, setCatalogSyncFailed] = useState(false);
     const requests = useRef(createChannelCatalogRequests());
     const deleting = useRef(new Set<string>());
@@ -74,14 +74,18 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
             setCatalogSyncFailed(false);
             return;
         }
-        const intent = retry || { state: summary.state, selection: useConfigStore.getState().config.assistantModel, adopt: summary.state === "connected" && Boolean(previousState && previousState !== "connected") };
+        const { assistantModel, textModel } = useConfigStore.getState().config;
+        const intent = retry || {
+            state: summary.state,
+            selections: summary.state === "connected" && previousState && previousState !== "connected" ? { assistantModel, textModel } : undefined,
+        };
         catalogSync.current = intent;
         try {
             const result = await getLocalModelConfig();
             if (catalogSync.current !== intent) return;
             const current = useConfigStore.getState().config;
             replaceConfig(localWorkspaceConfig(normalizeConfigSnapshot({
-                config: mergeManagedBeefAPICatalog(current, result.config, intent.adopt && current.assistantModel === intent.selection),
+                config: mergeManagedBeefAPICatalog(current, result.config, intent.selections),
             }).config));
             catalogSync.current = null;
             setCatalogSyncFailed(false);
@@ -656,7 +660,7 @@ export function shouldRefreshBeefAPICatalog(previous: string | undefined, next: 
     return next === "disconnected" && Boolean(previous) && previous !== "disconnected";
 }
 
-export function mergeManagedBeefAPICatalog(current: AiConfig, server: AiConfig, adoptAuthorizedAssistant = false): AiConfig {
+export function mergeManagedBeefAPICatalog(current: AiConfig, server: AiConfig, selections?: Pick<AiConfig, "assistantModel" | "textModel">): AiConfig {
     const serverBeef = server.channels.find((channel) => channel.id === "beefapi");
     let found = false;
     const channels = current.channels.map((channel) => {
@@ -686,7 +690,11 @@ export function mergeManagedBeefAPICatalog(current: AiConfig, server: AiConfig, 
             modelProfiles: (serverBeef.modelProfiles || []).map((item) => ({ ...item })),
         });
     }
-    return withChannels(adoptAuthorizedAssistant ? { ...current, assistantModel: server.assistantModel } : current, channels);
+    return withChannels({
+        ...current,
+        assistantModel: selections && current.assistantModel === selections.assistantModel ? server.assistantModel : current.assistantModel,
+        textModel: selections && current.textModel === selections.textModel && server.textModel ? server.textModel : current.textModel,
+    }, channels);
 }
 
 export function modelConfigChannelStatusLabel(channel: ModelChannel, persistence: ModelConfigPersistenceState, connection?: BeefAPIConnectionSummary | null) {

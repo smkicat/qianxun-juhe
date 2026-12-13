@@ -152,9 +152,9 @@ func (s *ProviderConfig) SaveLocalModelConfigRevision(body []byte, expectedRevis
 	return existingDocument.Revision + 1, nil
 }
 
-// SaveCatalogWithAssistantDefault records initialization with the config atomically.
+// SaveCatalogWithDefaults records initialization with the config atomically.
 // Connection-state retries and frontend snapshots cannot reset a later user choice.
-func (s *ProviderConfig) SaveCatalogWithAssistantDefault(body []byte, authorizationID, model string) error {
+func (s *ProviderConfig) SaveCatalogWithDefaults(body []byte, authorizationID, assistantDefault, textDefault string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	document, err := s.loadPrimaryDocument()
@@ -165,9 +165,18 @@ func (s *ProviderConfig) SaveCatalogWithAssistantDefault(body []byte, authorizat
 	if err != nil {
 		return err
 	}
-	if authorizationID != "" && document.AssistantDefaultAuthorization != authorizationID {
-		if model != "" {
-			incoming["assistantModel"] = model
+	initialize := authorizationID != "" && document.AssistantDefaultAuthorization != authorizationID
+	// A model selected while the catalog was loading wins over a stale snapshot.
+	savedText, _ := document.Config["textModel"].(string)
+	snapshotText, _ := incoming["textModel"].(string)
+	if initialize && textDefault != "" && snapshotText == savedText {
+		incoming["textModel"] = textDefault
+	} else if savedText != snapshotText {
+		incoming["textModel"] = savedText
+	}
+	if initialize {
+		if assistantDefault != "" {
+			incoming["assistantModel"] = assistantDefault
 		}
 		document.AssistantDefaultAuthorization = authorizationID
 	} else if document.Config != nil {

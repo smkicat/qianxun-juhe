@@ -41,7 +41,13 @@ beforeAll(async () => {
             const body = await req.json(); saved = body.config;
             return ok({ saved: true, revision: writes });
         }
-        if (path.endsWith("/beefapi/connection/start")) { connectionState = "connected"; saved.assistantModel = "beefapi::gpt-6-astra"; catalogReadFailures = 1; return ok({ state: connectionState }); }
+        if (path.endsWith("/beefapi/connection/start")) {
+            connectionState = "connected";
+            saved.assistantModel = "beefapi::gpt-6-astra";
+            saved.textModel = "beefapi::deepseek-v4.1-flash";
+            catalogReadFailures = 1;
+            return ok({ state: connectionState });
+        }
         if (path.endsWith("/beefapi/connection/disconnect")) { disconnectCalls++; connectionState = "disconnected"; return ok({ state: connectionState }); }
         if (path.endsWith("/beefapi/connection")) return ok({ state: connectionState });
         if (path.endsWith("/assistant/ui-session")) return ok({ token: "synthetic-only", expiresAt: new Date(Date.now() + 1800000).toISOString() });
@@ -76,8 +82,12 @@ test("settings retries failed connected catalog read and retains authorization d
     const page = await browser.newPage(); await page.goto(new URL("/settings", server.url).toString());
     await page.getByRole("button", { name: "登录千寻账号", exact: true }).click();
     const retry = page.getByRole("button", { name: "重试更新模型列表" });
-    await retry.waitFor(); await retry.click();
+    await retry.waitFor();
+    const persisted = page.waitForResponse(response => response.url().includes("model-config") && response.request().method() === "PUT" && response.ok());
+    await retry.click();
     await retry.waitFor({ state: "hidden" });
+    await persisted;
+    expect(saved.textModel).toBe("beefapi::deepseek-v4.1-flash");
     await page.getByRole("combobox", { name: "助手模型" }).click();
     expect(await page.locator('.ant-select-item-option-selected').innerText()).toContain("gpt-6-astra");
     await page.close();
