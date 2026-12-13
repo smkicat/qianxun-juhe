@@ -1,4 +1,5 @@
 import type { CanvasColorGrade } from "@/lib/canvas/canvas-color-grade";
+import type { VideoRegionEdit } from "@/lib/canvas/video-crop-geometry";
 import type { MediaConversionNodeState } from "@/lib/media-conversion/contracts";
 import type { AssetCategory } from "@/lib/asset-category";
 import type { PortraitTextureSettings } from "@/lib/canvas/canvas-portrait-texture";
@@ -406,6 +407,7 @@ export type CanvasNodeMetadata = {
     };
     videoCrop?: { x: number; y: number; width: number; height: number };
     videoCropSourceNodeId?: string;
+    videoRegionEdit?: VideoRegionEdit & { sourceNodeId: string; sourceWidth: number; sourceHeight: number };
     videoRetakeSourceNodeId?: string;
     videoRetakeCount?: number;
     videoRetakeMax?: number;

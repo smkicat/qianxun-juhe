@@ -14,7 +14,8 @@ import type { CanvasResourceReference } from "@/lib/canvas/canvas-resource-refer
 import { ART_CRITIQUE_NODE_TYPE } from "@/lib/art-critique/contracts";
 import { getNodeDefinition, getNodeMinSize, shouldKeepAspectRatio } from "@/lib/canvas/node-registry";
 import { CanvasNodeContent } from "./canvas-node-content";
-import { CanvasVideoCropEditor, type CanvasVideoCropRect } from "./canvas-video-crop-dialog";
+import { CanvasVideoCropEditor } from "./canvas-video-crop-dialog";
+import type { VideoAreaSelection } from "@/lib/canvas/video-crop-geometry";
 import { nativeVideoPreview } from "@/services/api/video-edits";
 import { CanvasImageCropEditor, type CanvasImageCropRect } from "./canvas-node-crop-dialog";
 import { CanvasImageAnnotationEditor } from "./canvas-node-annotation-dialog";
@@ -82,7 +83,7 @@ type CanvasNodeProps = {
     onConfirmMaskEdit?: (node: CanvasNodeData, payload: CanvasImageMaskEditPayload) => void | Promise<void>;
     videoCropActive?: boolean;
     onCancelVideoCrop?: () => void;
-    onConfirmVideoCrop?: (node: CanvasNodeData, crop: CanvasVideoCropRect, sourceDimensions: { width: number; height: number }) => void | Promise<void>;
+    onConfirmVideoCrop?: (node: CanvasNodeData, selection: VideoAreaSelection, sourceDimensions: { width: number; height: number }) => void | Promise<void>;
     onContextMenu: (event: React.MouseEvent, nodeId: string) => void;
 };
 
@@ -151,6 +152,7 @@ export const CanvasNode = React.memo(function CanvasNode({
     const { download: downloadNode, duplicate: duplicateNode, deleteNode } = useCanvasNodeActions();
     const hasImageContent = data.type === CanvasNodeType.Image && Boolean(data.metadata?.content);
     const hasVideoContent = data.type === CanvasNodeType.Video && Boolean(data.metadata?.content);
+    const areaPreview = videoCropActive && hasVideoContent ? nativeVideoPreview(data.metadata) : "";
     const hasAudioContent = data.type === CanvasNodeType.Audio && Boolean(data.metadata?.content || data.metadata?.storageKey);
     const isComposerNode = data.type === CanvasNodeType.Config;
     const isDirectorNode = data.type === CanvasNodeType.Director || Boolean(data.metadata?.directorSceneId);
@@ -482,7 +484,9 @@ export const CanvasNode = React.memo(function CanvasNode({
                     ) : null}
                     {videoCropActive && hasVideoContent ? (
                         <CanvasVideoCropEditor
-                            videoUrl={nativeVideoPreview(data.metadata) || data.metadata?.content || ""}
+                            key={areaPreview || data.metadata?.content}
+                            allowRegions={Boolean(areaPreview)}
+                            videoUrl={areaPreview || data.metadata?.content || ""}
                             videoDimensions={{
                                 width: Math.max(1, data.metadata?.naturalWidth || data.width),
                                 height: Math.max(1, data.metadata?.naturalHeight || data.height),

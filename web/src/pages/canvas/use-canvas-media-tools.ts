@@ -8,14 +8,13 @@ import type { CanvasImageMaskEditPayload } from "@/components/canvas/canvas-node
 import type { CanvasImageSplitParams } from "@/components/canvas/canvas-node-split-dialog";
 import type { CanvasImageUpscaleParams } from "@/components/canvas/canvas-node-upscale-dialog";
 import type { CanvasImageAngleParams } from "@/components/canvas/canvas-node-angle-dialog";
-import type { CanvasVideoCropRect } from "@/components/canvas/canvas-video-crop-dialog";
 import { buildLightingLabel, type CanvasImageLightingOptions } from "@/components/canvas/canvas-node-lighting-dialog";
 import type { CanvasImageEmotionPayload } from "@/components/canvas/canvas-node-emotion-panel";
 import type { PanoramaGenerateConfig } from "@/components/canvas/canvas-panorama-config-modal";
 import type { CanvasVideoFrameParams } from "@/components/canvas/canvas-video-frame-dialog";
 import { NODE_DEFAULT_SIZE } from "@/constant/canvas";
 import { cropDataUrl, splitDataUrl, upscaleDataUrl } from "@/lib/canvas/canvas-image-data";
-import { normalizeVideoCropForEncoding } from "@/lib/canvas/video-crop-geometry";
+import { normalizeVideoCropForEncoding, videoAreaLabels, type VideoAreaSelection } from "@/lib/canvas/video-crop-geometry";
 import { isValidGridSplit, layoutGridSplitCells } from "@/lib/canvas/canvas-grid-split";
 import { audioMetadata, imageMetadata, videoMetadata } from "@/lib/canvas/canvas-generation-task-sync";
 import { findAvailableGenerationGroupPosition, imageGenerationChildPosition, imageGenerationGroupSize } from "@/lib/canvas/canvas-generation-layout";
@@ -339,30 +338,38 @@ export function useCanvasMediaTools({
         }
     }, [message, persistMediaNodes, setConnections, setDialogNodeId, setNodes, setSelectedNodeIds]);
 
-    const cropVideoNode = useCallback(async (node: CanvasNodeData, crop: CanvasVideoCropRect, sourceDimensions: { width: number; height: number }) => {
+    const cropVideoNode = useCallback(async (node: CanvasNodeData, selection: VideoAreaSelection, sourceDimensions: { width: number; height: number }) => {
         const source = { url: node.metadata?.content, storageKey: node.metadata?.storageKey };
         if (!source.url && !source.storageKey) return;
-        const normalizedCrop = normalizeVideoCropForEncoding(crop, sourceDimensions);
+        const label = videoAreaLabels[selection.operation];
+        const edit = selection.operation === "crop"
+            ? { operation: selection.operation, crop: normalizeVideoCropForEncoding(selection.crop, sourceDimensions) } as const
+            : { ...selection, sourceWidth: sourceDimensions.width, sourceHeight: sourceDimensions.height };
+        const native = beginVideoEdit(node);
+        if (edit.operation !== "crop" && !native) {
+            message.error("请先在桌面端将视频保存到本地资源库");
+            return;
+        }
+        const origin = edit.operation === "crop" ? { videoCrop: edit.crop, videoCropSourceNodeId: node.id } : { videoRegionEdit: { ...edit, sourceNodeId: node.id } };
         const childId = nanoid();
         const connection = { id: nanoid(), fromNodeId: node.id, toNodeId: childId };
-        const size = fitNodeSize(normalizedCrop.width, normalizedCrop.height, VIDEO_NODE_MAX_SIZE.width, VIDEO_NODE_MAX_SIZE.height);
+        const dimensions = edit.operation === "crop" ? edit.crop : sourceDimensions;
+        const size = fitNodeSize(dimensions.width, dimensions.height, VIDEO_NODE_MAX_SIZE.width, VIDEO_NODE_MAX_SIZE.height);
         const pendingChild: CanvasNodeData = {
             id: childId,
             type: CanvasNodeType.Video,
-            title: `${node.title || "视频"} · 裁切`,
+            title: `${node.title || "视频"} · ${label}`,
             position: { x: node.position.x + node.width + 96, y: node.position.y },
             width: size.width,
             height: size.height,
             metadata: mediaResultMetadata("derived", {
                 status: NODE_STATUS_LOADING,
-                processingLabel: "正在裁切视频",
-                prompt: `从「${node.title || "视频"}」裁切画面`,
-                videoCrop: normalizedCrop,
-                videoCropSourceNodeId: node.id,
+                processingLabel: `正在${label}视频`,
+                prompt: edit.operation === "crop" ? `从「${node.title || "视频"}」裁切画面` : `「${node.title || "视频"}」全片${label}，共 ${edit.regions.length} 处`,
+                ...origin,
             }),
         };
-        const native = beginVideoEdit(node);
-        const progress = native ? startUploadStatus("视频裁切", "正在本机裁切画面", 2, native.cancel) : null;
+        const progress = native ? startUploadStatus(`视频${label}`, `正在本机处理${label}`, 2, native.cancel) : null;
         // Only the browser worker needs a pending node. A native cancellation
         // leaves the graph and its history completely untouched.
         if (!native) {
@@ -373,24 +380,29 @@ export function useCanvasMediaTools({
         }
         setVideoCropNodeId(null);
         try {
-            const uploaded = native
-                ? (await native.run({ operation: "crop", crop: normalizedCrop }))[0]
-                : await uploadMediaFile(await cropVideo(source, normalizedCrop), "video");
+            let uploaded;
+            if (native) {
+                [uploaded] = await native.run(edit);
+            } else if (edit.operation === "crop") {
+                const normalizedCrop = edit.crop;
+                uploaded = await uploadMediaFile(await cropVideo(source, normalizedCrop), "video");
+            } else return;
+            const outputSize = fitNodeSize(uploaded.width || dimensions.width, uploaded.height || dimensions.height, VIDEO_NODE_MAX_SIZE.width, VIDEO_NODE_MAX_SIZE.height);
             const completedChild: CanvasNodeData = {
                 ...pendingChild,
-                width: fitNodeSize(uploaded.width || normalizedCrop.width, uploaded.height || normalizedCrop.height, VIDEO_NODE_MAX_SIZE.width, VIDEO_NODE_MAX_SIZE.height).width,
-                height: fitNodeSize(uploaded.width || normalizedCrop.width, uploaded.height || normalizedCrop.height, VIDEO_NODE_MAX_SIZE.width, VIDEO_NODE_MAX_SIZE.height).height,
+                width: outputSize.width,
+                height: outputSize.height,
                 metadata: mediaResultMetadata("derived", {
                     ...videoMetadata(uploaded),
                     prompt: pendingChild.metadata?.prompt,
                     status: NODE_STATUS_SUCCESS,
-                    videoCrop: normalizedCrop,
-                    videoCropSourceNodeId: node.id,
+                    ...origin,
                 }),
             };
             if (native) {
-                progress?.update("正在保存裁切结果", 2);
+                progress?.update(`正在保存${label}结果`, 2);
                 await native.bind([completedChild]);
+                completedChild.position = findAvailableGenerationGroupPosition(nodesRef.current, completedChild.position, outputSize);
                 nodesRef.current = [...nodesRef.current, completedChild];
                 connectionsRef.current = [...connectionsRef.current, connection];
                 selectedNodeIdsRef.current = new Set([childId]);
@@ -398,14 +410,14 @@ export function useCanvasMediaTools({
                 setConnections(connectionsRef.current);
                 setSelectedNodeIds(selectedNodeIdsRef.current);
                 setSelectedConnectionId(null);
-                progress?.done("已生成裁切视频，原片已保留");
+                progress?.done(`已生成${label}视频，原片已保留`);
                 return;
             }
             setNodes((current) => current.map((item) => item.id === childId ? completedChild : item));
             await persistMediaNodes([completedChild], [connection]);
         } catch (error) {
-            if (native?.signal.aborted) return progress?.done("已取消裁切");
-            const details = error instanceof Error ? error.message : "视频画面裁切失败";
+            if (native?.signal.aborted) return progress?.done(`已取消${label}`);
+            const details = error instanceof Error ? error.message : `视频${label}失败`;
             if (native) return progress?.fail(details);
             setNodes((current) => current.map((item) => item.id === childId ? {
                 ...item,
@@ -414,7 +426,7 @@ export function useCanvasMediaTools({
         } finally {
             native?.finish();
         }
-    }, [beginVideoEdit, connectionsRef, nodesRef, persistMediaNodes, selectedNodeIdsRef, setConnections, setNodes, setSelectedConnectionId, setSelectedNodeIds, startUploadStatus]);
+    }, [beginVideoEdit, connectionsRef, message, nodesRef, persistMediaNodes, selectedNodeIdsRef, setConnections, setNodes, setSelectedConnectionId, setSelectedNodeIds, startUploadStatus]);
 
     const depthCaptureNode = useCallback(async (node: CanvasNodeData) => {
         const resourceId = ownedResourceIdFromMediaRef(node.metadata?.storageKey, node.metadata?.content);

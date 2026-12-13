@@ -1,6 +1,14 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.10",
+        changes: [
+            "全新 MyGo 架构的 Windows 版支持本机视频区域处理。选中已入库视频，打开「视频处理 → 裁切与打码」。",
+            "可对全片最多 8 处固定区域应用实心遮挡、马赛克或区域修补。保留原片，结果另存到新节点。",
+            "选区不会跟踪移动目标。敏感内容请用实心遮挡，分享前逐段检查画面和声音。",
+        ],
+    },
+    {
         version: "v0.3.9",
         changes: [
             "MyGo 新架构开放本机短剧工作台。从「项目」进入，创建短剧并管理角色、章节和镜头。",

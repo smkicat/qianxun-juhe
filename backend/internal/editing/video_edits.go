@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"infinite-canvas/backend/internal/mediatools"
 )
@@ -21,11 +22,14 @@ type VideoCrop struct {
 }
 
 type VideoEdit struct {
-	Operation string     `json:"operation"`
-	StartMs   int64      `json:"startMs"`
-	EndMs     int64      `json:"endMs"`
-	Crop      *VideoCrop `json:"crop"`
-	TimesMs   []int64    `json:"timesMs"`
+	Operation    string      `json:"operation"`
+	StartMs      int64       `json:"startMs"`
+	EndMs        int64       `json:"endMs"`
+	Crop         *VideoCrop  `json:"crop"`
+	Regions      []VideoCrop `json:"regions,omitempty"`
+	SourceWidth  int         `json:"sourceWidth,omitempty"`
+	SourceHeight int         `json:"sourceHeight,omitempty"`
+	TimesMs      []int64     `json:"timesMs"`
 }
 
 type EditedFile struct {
@@ -40,7 +44,9 @@ func (s ShotSource) Edit(ctx context.Context, dir string, edit VideoEdit) ([]Edi
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if edit.Operation != "trim" && (edit.StartMs != 0 || edit.EndMs != 0) ||
+	regionEdit := edit.Operation == "cover" || edit.Operation == "mosaic" || edit.Operation == "repair"
+	if !regionEdit && (len(edit.Regions) != 0 || edit.SourceWidth != 0 || edit.SourceHeight != 0) ||
+		edit.Operation != "trim" && (edit.StartMs != 0 || edit.EndMs != 0) ||
 		edit.Operation != "frames" && len(edit.TimesMs) > 0 ||
 		edit.Operation != "crop" && edit.Crop != nil {
 		return nil, errors.New("操作和视频参数不匹配")
@@ -81,6 +87,37 @@ func (s ShotSource) Edit(ctx context.Context, dir string, edit VideoEdit) ([]Edi
 		}
 		width, height = c.Width, c.Height
 		filter = fmt.Sprintf("crop=%d:%d:%d:%d", width, height, c.X, c.Y)
+	case "cover", "mosaic", "repair":
+		if width != edit.SourceWidth || height != edit.SourceHeight || (width|height)&1 != 0 {
+			return nil, errors.New("选区需要原片预览，且视频宽高须为偶数，请核对原片尺寸")
+		}
+		if len(edit.Regions) < 1 || len(edit.Regions) > 8 {
+			return nil, errors.New("请框选 1 至 8 个固定区域")
+		}
+		var graph strings.Builder
+		graph.WriteString("format=yuv420p")
+		for i, r := range edit.Regions {
+			if r.X < 0 || r.Y < 0 || r.Width < 2 || r.Height < 2 || r.X > width-r.Width || r.Y > height-r.Height {
+				return nil, errors.New("选区超出原画面或过小")
+			}
+			// Round both edges outwards for subsampled chroma. Rounding just
+			// the width can expose the last column of sensitive pixels.
+			x, y := r.X&^1, r.Y&^1
+			right, bottom := (r.X+r.Width+1)&^1, (r.Y+r.Height+1)&^1
+			w, h := right-x, bottom-y
+			switch edit.Operation {
+			case "cover":
+				fmt.Fprintf(&graph, ",drawbox=x=%d:y=%d:w=%d:h=%d:color=black:t=fill", x, y, w, h)
+			case "mosaic":
+				fmt.Fprintf(&graph, ",split[base%d][area%d];[area%d]crop=%d:%d:%d:%d,pixelize=w=24:h=24[tiles%d];[base%d][tiles%d]overlay=x=%d:y=%d", i, i, i, w, h, x, y, i, i, i, x, y)
+			case "repair":
+				if x < 2 || y < 2 || right > width-2 || bottom > height-2 {
+					return nil, errors.New("修补需要参考周围画面，选区距边缘至少留 2 像素")
+				}
+				fmt.Fprintf(&graph, ",delogo=x=%d:y=%d:w=%d:h=%d", x, y, w, h)
+			}
+		}
+		filter = graph.String()
 	case "separate":
 		if !s.Info.HasAudio {
 			return nil, errors.New("原视频没有音轨，无法分离")

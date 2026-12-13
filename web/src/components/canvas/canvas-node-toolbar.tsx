@@ -7,6 +7,7 @@ import { canvasDockStyle } from "@/lib/canvas/canvas-aceternity-style";
 import { ASSET_CATEGORY_OPTIONS } from "@/lib/asset-category";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { resolveNodeToolbarPlacement, resolveToolbarTools, type NodeToolbarGroup, type ToolContext, type ToolbarHandlers } from "@/lib/canvas/tool-registry";
+import { nativeVideoResourceId } from "@/services/api/video-edits";
 import { subscribeCanvasGraphicsViewportPreview } from "@/lib/canvas/canvas-live-viewport";
 import { canvasNodeAssetCategory } from "@/lib/canvas/canvas-node-asset";
 import type { ImageSplitParams } from "@/lib/canvas/canvas-image-data";
@@ -296,6 +297,7 @@ export function CanvasNodeToolbar({
         canRedo: false,
         node,
         nodeMetadata: node.metadata,
+        videoRegionsAvailable: isVideo && Boolean(nativeVideoResourceId(node.metadata)),
         extractingVideoFrames,
         extractingAudio,
         trimmingVideo,

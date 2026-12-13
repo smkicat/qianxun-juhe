@@ -19,13 +19,14 @@ beforeAll(async () => {
 }, 60000);
 afterAll(async () => { await browser?.close(); });
 
-for (const mode of ["trim", "crop", "frames", "separate", "cancel", "switch", "replace", "incomplete", "original", "ready", "missing"]) {
+for (const mode of ["trim", "crop", "cover", "mosaic", "repair", "wrongSize", "cancelCover", "regionFailure", "frames", "separate", "cancel", "switch", "replace", "incomplete", "original", "ready", "missing"]) {
     test("desktop video edit " + mode, async () => {
         const page = await browser.newPage();
         page.setDefaultTimeout(5000);
         const requests: string[] = [];
-        const delayed = ["cancel", "switch", "replace"].includes(mode);
-        const operation = delayed ? "trim" : mode === "incomplete" ? "separate" : mode;
+        const delayed = ["cancel", "switch", "replace", "cancelCover"].includes(mode);
+        const operation = ["wrongSize", "cancelCover", "regionFailure"].includes(mode) ? "cover" : delayed ? "trim" : mode === "incomplete" ? "separate" : mode;
+        const regions = ["cover", "mosaic", "repair"].includes(operation);
         let resume: () => void;
         const wait = new Promise<void>((resolve) => { resume = resolve; });
         let body: Record<string, unknown> = {};
@@ -43,8 +44,10 @@ for (const mode of ["trim", "crop", "frames", "separate", "cancel", "switch", "r
             }
             if (path !== "/api/video-edits") return route.abort();
             body = route.request().postDataJSON();
+            if (mode === "regionFailure") return route.fulfill({ status: 422, json: { code: 422, message: "选区超出原画面" } });
             if (delayed) await wait;
             const video = { kind: "video", id: "clip", width: 100, height: 70, mimeType: "video/mp4", size: 2400, durationMs: 1000, hasAudio: operation !== "separate" };
+            if (regions && mode !== "wrongSize") Object.assign(video, { width: 320, height: 180, durationMs: 3000 });
             const frame = { ...video, kind: "image", id: "still", mimeType: "image/png", timeMs: 2999 };
             const audio = { kind: "audio", id: "music", mimeType: "audio/wave", size: 120, durationMs: 3000, hasAudio: true };
             const outputs = operation === "frames" ? [frame] : mode === "separate" ? [video, audio] : [video];
@@ -69,7 +72,7 @@ for (const mode of ["trim", "crop", "frames", "separate", "cancel", "switch", "r
             await page.getByRole("button", { name: operation, exact: true }).click();
             await pending;
             if (delayed) {
-                await page.getByRole("button", { name: mode === "cancel" ? "取消处理" : mode, exact: true }).click();
+                await page.getByRole("button", { name: mode.startsWith("cancel") ? "取消处理" : mode, exact: true }).click();
                 if (mode !== "replace") await page.locator('output[data-finished="true"]').waitFor();
                 resume!();
             }
@@ -78,10 +81,10 @@ for (const mode of ["trim", "crop", "frames", "separate", "cancel", "switch", "r
             expect(requests.filter((path) => path.startsWith("/api/"))).toEqual(["/api/video-edits"]);
             expect(body).toMatchObject({ resourceId: "original", operation });
             expect(state.preview).toBe("/api/resources/original/file?variant=playback");
-            if (delayed || mode === "incomplete") {
+            if (delayed || ["incomplete", "wrongSize", "regionFailure"].includes(mode)) {
                 expect(state.nodes).toHaveLength(1);
                 expect(state.links).toEqual([]);
-                if (mode === "replace" || mode === "incomplete") expect(state.status.error).toBe(true);
+                if (["replace", "incomplete", "wrongSize", "regionFailure"].includes(mode)) expect(state.status.error).toBe(true);
                 else expect(state.status.detail).toContain("取消");
                 return;
             }
@@ -96,6 +99,12 @@ for (const mode of ["trim", "crop", "frames", "separate", "cancel", "switch", "r
             } else if (mode === "crop") {
                 expect(body.crop).toEqual({ x: 0, y: 2, width: 100, height: 70 });
                 expect(result.videoCrop).toEqual(body.crop);
+            } else if (regions) {
+                const edit = { operation, regions: [{ x: 31, y: 13, width: 72, height: 21 }, { x: 132, y: 71, width: 52, height: 31 }], sourceWidth: 320, sourceHeight: 180 };
+                expect(body).toEqual({ resourceId: "original", ...edit });
+                expect(result.videoRegionEdit).toEqual({ ...edit, sourceNodeId: "source" });
+                expect(result.videoCrop).toBeUndefined();
+                expect(result.storageKey).toEqual("resource:clip");
             } else if (mode === "frames") {
                 expect(body.timesMs).toEqual([2999]);
                 expect(result).toMatchObject({ videoFrameTimeMs: 2999, storageKey: "resource:still" });

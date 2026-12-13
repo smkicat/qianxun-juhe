@@ -44,6 +44,7 @@ function isDerivedMediaResult(node: CanvasNodeData): boolean {
         metadata?.audioExtractSourceNodeId
         || metadata?.videoTrimSourceNodeId
         || metadata?.videoCropSourceNodeId
+        || metadata?.videoRegionEdit?.sourceNodeId
         || metadata?.videoSegmentSourceNodeId
         || metadata?.videoAudioSourceNodeId
         || metadata?.videoFrameSourceNodeId

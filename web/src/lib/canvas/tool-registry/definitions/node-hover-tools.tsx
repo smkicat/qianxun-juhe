@@ -137,13 +137,13 @@ export const nodeHoverToolbarTools: ToolDefinition[] = [
         toolbar: "node-hover",
         category: "node-state",
         label: "裁切视频画面",
-        displayLabel: "画面裁切",
+        displayLabel: (ctx) => ctx.videoRegionsAvailable ? "裁切与打码" : "画面裁切",
         icon: <Scissors className="size-3.5" />,
         defaultVisible: true,
         defaultOrder: 46,
         // Keep the compact primary row focused on the two high-frequency
         // actions; crop remains available from the secondary menu.
-        nodeToolbar: { group: "more", order: 30, section: "视频处理", description: "按比例裁切视频画面" },
+        nodeToolbar: { group: "more", order: 30, section: "视频处理", description: "裁切视频画面，桌面已入库视频可遮挡、打码和修补" },
         applicable: (ctx) => hasVideo(ctx) && !simpleMode(ctx),
         disabled: (ctx) => ctx.trimmingVideo,
         run: (ctx) => ctx.handlers.onNodeCropVideo(ctx.node!),

@@ -122,6 +122,7 @@ export type ToolContext = {
     node?: CanvasNodeData;
     /** 便捷访问 node.metadata（node 为空时为 undefined） */
     nodeMetadata?: CanvasNodeMetadata;
+    videoRegionsAvailable?: boolean;
     /** 视频画面提取中（节点悬停工具栏用） */
     extractingVideoFrames: boolean;
     /** 视频音频提取/片段截取进行中（节点悬停工具栏用） */

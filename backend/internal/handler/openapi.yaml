@@ -624,7 +624,7 @@ paths:
   /video-edits:
     post:
       tags: [resources]
-      summary: 桌面端剪辑、画面裁切、按时间截帧或分离音视频
+      summary: 桌面端剪辑、画面裁切、区域遮挡与修补、按时间截帧或分离音视频
       description: 只接收当前用户的本地资源 ID。trim 使用起止毫秒，crop 使用显示方向的偶数像素坐标和尺寸，frames 返回按时间排序去重的 PNG，separate 返回无声 MP4 和首条音轨的 WAV。返回 data.outputs，每项含 id、kind、mimeType、size、width、height、durationMs、hasAudio 和 timeMs。
       requestBody:
         required: true
@@ -635,7 +635,22 @@ paths:
               required: [resourceId, operation]
               properties:
                 resourceId: { type: string, maxLength: 128 }
-                operation: { type: string, enum: [trim, crop, frames, separate] }
+                operation: { type: string, enum: [trim, crop, frames, separate, cover, mosaic, repair] }
+                sourceWidth: { type: integer, minimum: 2, multipleOf: 2 }
+                sourceHeight: { type: integer, minimum: 2, multipleOf: 2 }
+                regions:
+                  description: cover 实心遮挡、mosaic 马赛克和 repair 区域修补必须提供原片显示方向宽高及全片固定区域。修补距边缘至少 2 像素。仅输出画面及首条音轨。
+                  type: array
+                  minItems: 1
+                  maxItems: 8
+                  items:
+                    type: object
+                    required: [x, y, width, height]
+                    properties:
+                      x: { type: integer, minimum: 0 }
+                      y: { type: integer, minimum: 0 }
+                      width: { type: integer, minimum: 2 }
+                      height: { type: integer, minimum: 2 }
                 startMs: { type: integer, minimum: 0 }
                 endMs: { type: integer, minimum: 100 }
                 timesMs: { type: array, minItems: 1, maxItems: 30, items: { type: integer, minimum: 0 } }

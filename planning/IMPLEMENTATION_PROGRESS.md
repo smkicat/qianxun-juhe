@@ -6,6 +6,15 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows 本机视频区域处理
+
+QTV-MEDIA-005 新增全片固定选区，在已入库视频上执行实心遮挡、马赛克或周边像素修补。坐标来自显示方向，先与原片宽高比对，再向外扩至偶数边界。每次处理 1 至 8 个区域，单独输出 H.264 MP4，保留首条音轨。敏感信息请用实心遮挡。移动目标跟踪、自动识别、字幕翻译与云端处理仍待实现和验证。
+
+- `go test -count=1 ./internal/handler -run '^TestDesktopVideoShots$' -v` 在随包工具上通过。使用 320 × 180 的三秒带声视频，首尾抽帧检查双区域、边缘像素、修补底色、马赛克色块与选区外画面。检查输出尺寸、时长、音轨、无效请求拒绝、取消清理和原片字节未变。
+- 前端类型、ESLint 和四个测试文件 23 项通过。浏览器验证仅向本机发送一次处理请求。取消、服务拒绝或返回尺寸错误时，保留原节点和连接，不生成错误结果节点。
+- Windows 原生 `TestFreshDesktop` 创建、编辑、重开通过。打开「视频处理 → 裁切与打码」，添加两处实心遮挡，按坐标确认提交按钮未被遮挡。读取保存的项目，检查新资源、原片引用、选区和结果节点与尾帧节点互不覆盖。PATH 只含系统目录，无模型调用。
+- 功能矩阵与计划仍为 20 个模块 80 项，66 项局部验证、5 项仅有历史证据、9 项明确缺口。局部验证还需继续核对剩余场景。
+
 ## 2026-12-13 · Windows v0.3.9 正式发布与验收
 
 [GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.9) 和[发行记录](../release/published-v0.3.9.json) 对应源码 `40c0e8949489dfc575c9dabe3295b14ea75f0075`。Windows x64 安装包 SHA256 为 `a2a1222d0594854d12a14954fd5680992bf8f3fc988d1fd732d9363365bad145`。通过 [质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49051698811)、[导演台](https://github.com/smkicat/qianxun-juhe/actions/runs/49051698741)、[Windows 构建和安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49051921086)、[预发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49053000787) 和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49053192043)。

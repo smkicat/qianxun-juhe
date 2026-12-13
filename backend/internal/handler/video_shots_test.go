@@ -39,7 +39,7 @@ func TestDesktopVideoShots(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "original.mp4")
-	cmd := exec.Command(bin, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=320x180:d=1[r];color=c=blue:s=320x180:d=1[b];color=c=green:s=320x180:d=1[g];[r][b][g]concat=n=3:v=1:a=0,drawbox=x=240:y=0:w=80:h=180:c=white:t=fill", "-f", "lavfi", "-i", "sine=duration=3", "-c:v", "libx264", "-c:a", "aac", path)
+	cmd := exec.Command(bin, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=320x180:d=1[r];color=c=blue:s=320x180:d=1[b];color=c=green:s=320x180:d=1[g];[r][b][g]concat=n=3:v=1:a=0,drawbox=x=240:y=0:w=80:h=180:c=white:t=fill,drawbox=x=90:y=80:w=20:h=20:c=white:t=fill", "-f", "lavfi", "-i", "sine=duration=3", "-c:v", "libx264", "-c:a", "aac", path)
 	mediatools.HideConsole(cmd)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("fixture: %v %s", err, output)
@@ -179,6 +179,56 @@ func TestDesktopVideoShots(t *testing.T) {
 	for _, value := range pixel(edit(crop[0].ID, editing.VideoEdit{Operation: "frames", TimesMs: []int64{0}}, 200)[0]) {
 		require.Greater(t, value, uint32(50000), "crop must select the white strip")
 	}
+	t.Run("fixed_regions", func(t *testing.T) {
+		regions := []editing.VideoCrop{{X: 81, Y: 71, Width: 38, Height: 38}, {X: 228, Y: 60, Width: 24, Height: 60}}
+		for _, mode := range []string{"cover", "repair", "mosaic"} {
+			out := edit(source.ID, editing.VideoEdit{Operation: mode, SourceWidth: 320, SourceHeight: 180, Regions: regions}, 200)
+			require.Len(t, out, 1)
+			require.NotEqual(t, source.ID, out[0].ID)
+			require.True(t, out[0].HasAudio)
+			require.Equal(t, 320, out[0].Width)
+			require.Equal(t, 180, out[0].Height)
+			require.InDelta(t, 3000, out[0].DurationMs, 60)
+			images := edit(out[0].ID, editing.VideoEdit{Operation: "frames", TimesMs: []int64{0, 2900}}, 200)
+			require.Len(t, images, 2)
+			for i, frame := range images {
+				img, err := png.Decode(bytes.NewReader(read(frame.ID)))
+				require.NoError(t, err)
+				r, g, b, _ := img.At(100, 90).RGBA()
+				_, _, right, _ := img.At(248, 80).RGBA()
+				_, _, outside, _ := img.At(290, 80).RGBA()
+				require.Greater(t, outside, uint32(55000))
+				switch mode {
+				case "cover":
+					require.Less(t, max(r, g, b, right), uint32(5000))
+					er, eg, eb, _ := img.At(118, 108).RGBA()
+					require.Less(t, max(er, eg, eb), uint32(5000), "odd selection must cover its last pixel")
+				case "repair":
+					require.Less(t, b, uint32(5000))
+					if i == 0 {
+						require.Greater(t, r, uint32(55000))
+					} else {
+						require.Greater(t, g, uint32(25000))
+					}
+				case "mosaic":
+					_, _, left, _ := img.At(232, 80).RGBA()
+					require.InDelta(t, 32768, right, 5500)
+					require.InDelta(t, right, left, 4000)
+					require.Less(t, b, uint32(55000))
+				}
+			}
+		}
+		for _, invalid := range []editing.VideoEdit{
+			{Operation: "cover", SourceWidth: 640, SourceHeight: 360, Regions: regions},
+			{Operation: "mosaic", SourceWidth: 320, SourceHeight: 180, Regions: make([]editing.VideoCrop, 9)},
+			{Operation: "cover", SourceWidth: 320, SourceHeight: 180, Regions: []editing.VideoCrop{{X: 310, Width: 20, Height: 20}}},
+			{Operation: "repair", SourceWidth: 320, SourceHeight: 180, Regions: []editing.VideoCrop{{Width: 20, Height: 20}}},
+			{Operation: "crop", Crop: &regions[1], Regions: regions},
+			{Operation: "cover", SourceWidth: 320, SourceHeight: 180},
+		} {
+			edit(source.ID, invalid, 422)
+		}
+	})
 	trim := edit(source.ID, editing.VideoEdit{Operation: "trim", StartMs: 1200, EndMs: 1800}, 200)
 	require.Len(t, trim, 1)
 	require.True(t, trim[0].HasAudio)

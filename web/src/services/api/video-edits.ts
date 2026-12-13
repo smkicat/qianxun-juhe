@@ -1,12 +1,13 @@
 import { http } from "@/services/api/request";
 import { desktopMediaPath, ownedResourceIdFromMediaRef, resourceStorageKey } from "@/services/api/resources";
-import type { VideoCropRect } from "@/lib/canvas/video-crop-geometry";
+import type { VideoCropRect, VideoRegionEdit } from "@/lib/canvas/video-crop-geometry";
 import type { CapturedUserScope } from "@/lib/user-scope-guard";
 
 type Source = { storageKey?: string; content?: string };
 export type VideoEdit =
     | { operation: "trim"; startMs: number; endMs: number }
     | { operation: "crop"; crop: VideoCropRect }
+    | (VideoRegionEdit & { sourceWidth: number; sourceHeight: number })
     | { operation: "frames"; timesMs: number[] }
     | { operation: "separate" };
 
@@ -43,6 +44,7 @@ export async function editLocalVideo(resourceId: string, edit: VideoEdit, signal
         !item.id || item.id === resourceId || item.size <= 0 || item.kind !== kinds[index] ||
         !item.mimeType?.startsWith(item.kind + "/") || (item.kind !== "audio" && !(item.width > 0 && item.height > 0)) ||
         (item.kind === "image" ? item.timeMs !== times[index] : !(item.durationMs > 0)) ||
+        ("regions" in edit && (item.width !== edit.sourceWidth || item.height !== edit.sourceHeight)) ||
         (edit.operation === "separate" && item.hasAudio !== (index === 1)))) {
         throw new Error("本机视频处理结果不完整，请重试");
     }

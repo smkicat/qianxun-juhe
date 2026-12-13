@@ -1,5 +1,8 @@
 export type VideoCropRect = { x: number; y: number; width: number; height: number };
 export type VideoDimensions = { width: number; height: number };
+export const videoAreaLabels = { crop: "裁切", cover: "实心遮挡", mosaic: "马赛克", repair: "区域修补" } as const;
+export type VideoRegionEdit = { operation: Exclude<keyof typeof videoAreaLabels, "crop">; regions: VideoCropRect[] };
+export type VideoAreaSelection = { operation: "crop"; crop: VideoCropRect } | VideoRegionEdit;
 export type VideoCropHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
 const minimumCropSize = 16;

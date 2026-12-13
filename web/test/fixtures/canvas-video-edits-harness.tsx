@@ -41,7 +41,12 @@ function Harness() {
         <button onClick={async () => setPlayback(await resolveResourceVideoPlayback("resource:original", "", new AbortController().signal))}>playback</button>
         <pre id="playback">{JSON.stringify(playback)}</pre>
         <button onClick={() => tools.confirmInlineVideoTrim(source, { startMs: 500, endMs: 1500 })}>trim</button>
-        <button onClick={() => tools.cropVideoNode(source, { x: 1, y: 2, width: 100, height: 70 }, { width: 320, height: 180 })}>crop</button>
+        <button onClick={() => tools.cropVideoNode(source, { operation: "crop", crop: { x: 1, y: 2, width: 100, height: 70 } }, { width: 320, height: 180 })}>crop</button>
+        {(["cover", "mosaic", "repair"] as const).map(operation => (
+            <button key={operation} onClick={() => tools.cropVideoNode(source, {
+                operation, regions: [{ x: 31, y: 13, width: 72, height: 21 }, { x: 132, y: 71, width: 52, height: 31 }],
+            }, { width: 320, height: 180 })}>{operation}</button>
+        ))}
         <button onClick={() => tools.extractVideoFrameAt(source, "last")}>frames</button>
         <button onClick={() => tools.extractAudioFromVideo(source)}>separate</button>
         <button onClick={() => setProject("project-2")}>switch</button>

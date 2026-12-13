@@ -5,7 +5,7 @@ import { ConnectionPath, canvasConnectionPath } from "@/components/canvas/canvas
 import { subscribeCanvasNodeDragPreview } from "@/lib/canvas/canvas-live-viewport";
 import { CanvasFrameNode } from "@/components/canvas/canvas-frame-node";
 import { CanvasNode } from "@/components/canvas/canvas-node";
-import type { CanvasVideoCropRect } from "@/components/canvas/canvas-video-crop-dialog";
+import type { VideoAreaSelection } from "@/lib/canvas/video-crop-geometry";
 import type { CanvasImageCropRect } from "@/components/canvas/canvas-node-crop-dialog";
 import type { CanvasImageMaskEditPayload } from "@/components/canvas/canvas-node-mask-edit-dialog";
 import type { AiConfig } from "@/stores/use-config-store";
@@ -94,7 +94,7 @@ type CanvasProjectWorldLayersProps = {
     onConfirmMaskEdit?: (node: CanvasNodeData, payload: CanvasImageMaskEditPayload) => void | Promise<void>;
     videoCropNodeId?: string | null;
     onCancelVideoCrop?: () => void;
-    onConfirmVideoCrop?: (node: CanvasNodeData, crop: CanvasVideoCropRect, sourceDimensions: { width: number; height: number }) => void | Promise<void>;
+    onConfirmVideoCrop?: (node: CanvasNodeData, selection: VideoAreaSelection, sourceDimensions: { width: number; height: number }) => void | Promise<void>;
 };
 
 const EMPTY_RESOURCE_REFERENCES: CanvasResourceReference[] = [];

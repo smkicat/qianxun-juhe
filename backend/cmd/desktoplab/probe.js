@@ -396,6 +396,40 @@
                 }
                 check(saved?.metadata?.assetId && saved.metadata.videoFrameTimeMs === 5999);
                 check(saved.metadata.storageKey.startsWith("resource:") && saved.metadata.storageKey !== project.nodes.find((item) => item.id === "lab-shot").metadata.storageKey);
+                stage = "region-toolbar";
+                source.dispatchEvent(new MouseEvent("mousedown", { ...mouse, buttons: 1 }));
+                source.dispatchEvent(new MouseEvent("mouseup", mouse));
+                source.dispatchEvent(new MouseEvent("click", mouse));
+                const processing = () => find('[role="toolbar"] button', "视频处理");
+                await waitFor(processing);
+                processing().click();
+                stage = "region-menu";
+                const areaTool = () => find('[role="menuitem"]', "裁切与打码");
+                await waitFor(areaTool);
+                areaTool().click();
+                stage = "region-preview";
+                const areaButton = label => find("[data-video-crop-inline] button", label);
+                await waitFor(() => areaButton("实心遮挡"));
+                areaButton("实心遮挡").click();
+                await waitFor(() => areaButton("确认实心遮挡")?.disabled === false);
+                areaButton("添加选区").click();
+                await waitFor(() => areaButton("编辑选区 1"));
+                stage = "region-submit";
+                const confirm = areaButton("确认实心遮挡");
+                const rect = confirm.getBoundingClientRect();
+                check(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest("button") === confirm);
+                confirm.click();
+                stage = "region-save";
+                let covered;
+                for (let i = 0; i < 80 && !covered; i++) {
+                    await new Promise(resolve => setTimeout(resolve, 200));
+                    const latest = (await api(path)).project;
+                    covered = latest.nodes.find(item => item.metadata?.videoRegionEdit?.sourceNodeId === "lab-shot");
+                }
+                check(covered?.metadata?.assetId && covered.metadata.videoRegionEdit.regions.length === 2);
+                check(covered.metadata.videoRegionEdit.operation === "cover" && covered.metadata.videoRegionEdit.sourceWidth === 1280);
+                check(covered.position.x >= saved.position.x + saved.width || covered.position.y >= saved.position.y + saved.height);
+                check(covered.metadata.storageKey.startsWith("resource:") && covered.metadata.storageKey !== project.nodes.find(item => item.id === "lab-shot").metadata.storageKey);
                 stage = "node-outline";
                 const outlineButton = [...document.querySelectorAll('button[aria-label="节点大纲"]')].find((button) => button.getBoundingClientRect().width > 0);
                 check(outlineButton);
@@ -469,7 +503,7 @@
         check(loop === "split");
         stage = "protocol";
         const protocol = await events("/lab.events");
-        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved outline_locate=ok starter=ok export_mp4=ok" : "source_export=ok";
+        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved regions=saved outline_locate=ok starter=ok export_mp4=ok" : "source_export=ok";
         await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok versions=ok projects=4 video=ended " + mediaCheck + " loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
     }
     async function checkCharacterVersions(step, api) {
