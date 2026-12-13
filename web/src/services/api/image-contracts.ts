@@ -52,9 +52,13 @@ export type ResponseApiToolDefinition = {
     parameters: Record<string, unknown>;
     strict?: boolean;
 };
-export type ResponseApiOutputItem = { type?: "message"; content?: Array<{ type?: string; text?: string }> } | { type?: "function_call"; id?: string; call_id?: string; name?: string; arguments?: string };
+export type ResponseApiOutputItem =
+    | { type?: "message"; role?: string; status?: string; content?: Array<{ type?: string; text?: string; annotations?: Array<{ type?: string; title?: string; url?: string; start_index?: number; end_index?: number }> }> }
+    | { type?: "function_call"; id?: string; call_id?: string; name?: string; arguments?: string }
+    | { type: "web_search_call"; status?: string };
 export type ResponseApiPayload = {
     id?: string;
+    status?: string;
     output?: ResponseApiOutputItem[];
     output_text?: string;
     error?: { message?: string };

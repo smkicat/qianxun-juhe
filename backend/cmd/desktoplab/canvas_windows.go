@@ -83,7 +83,12 @@ func (a *workspace) newWindow(id, script string) *mygo.Window {
 			e.PreventDefault()
 		}
 	})
-	win.Page().SetWindowOpenHandler(func(mygo.WindowOpenRequest) *mygo.WindowOptions { return nil })
+	win.Page().SetWindowOpenHandler(func(request mygo.WindowOpenRequest) *mygo.WindowOptions {
+		if source := researchSourceURL(request); source != "" && workspacePage(win.Page().URL()) {
+			go mygo.Shell.OpenExternal(source)
+		}
+		return nil
+	})
 	win.OnClose(func(e *mygo.CloseEvent) {
 		if a.checkingQuit {
 			e.PreventDefault()

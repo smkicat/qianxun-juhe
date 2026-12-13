@@ -4,6 +4,10 @@
 
 发布方案：[打包发布与下载中心](SIGNING_RELEASE_PLAN.md)。自有公开仓库为 `smkicat/qianxun-juhe`，开发继续在 main 上从下列固定历史基座演进。下文保留早期实施批次名称；当前产品名称为千寻聚合。
 
+## 助手联网查资料
+
+复用历史基座的助手模型选择、Responses 流事件解析和自定义渠道中转。依据 [OpenAI Responses 网页检索协议](https://developers.openai.com/api/docs/guides/tools-web-search/) 处理完成事件和网页注释，独立实现用户确认、行内引用、复制和 MyGo 来源链接转交。没有增加第三方搜索账号或新的模型循环。
+
 ## 版本对比与人工选优
 
 在历史 MIT 基座的 `CanvasVersionCompareModal` 内复用当前项目的 `useResourceVideoPlayback`、`CachedResourceImage` 和已有主版本标记、画布定位回调。补充按时间点对齐与按需载入。选优由用户决定，未引入第三方评审模型。

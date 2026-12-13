@@ -3,6 +3,7 @@ import { ArrowUp, Square, X, Paperclip, Sparkles } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { CanvasResourceMentionTextarea } from "@/components/canvas/canvas-resource-mention-textarea";
+import { WebResearchButton } from "@/components/canvas/web-research";
 import type { CanvasResourceReference } from "@/lib/canvas/canvas-resource-references";
 import type { AssistantPermissionMode } from "@/services/api/agent-assistant";
 import { CanvasAssistantModelPicker } from "./canvas-assistant-model-picker";
@@ -30,6 +31,8 @@ type Props = {
     inputBusy?: boolean;
     onFiles?: (files: File[]) => void;
     onOpenSkills?: () => void;
+    onOpenModelSettings?: () => void;
+    researchScope?: string;
     onOpenReferences?: () => void;
     inputContent?: React.ReactNode;
     permissionMode?: AssistantPermissionMode;
@@ -56,6 +59,8 @@ export function CanvasAssistantComposer({
     inputBusy,
     onFiles,
     onOpenSkills,
+    onOpenModelSettings,
+    researchScope,
     onOpenReferences,
     inputContent,
     permissionMode = "canvas",
@@ -69,8 +74,17 @@ export function CanvasAssistantComposer({
 
     return (
         <footer className="canvas-assistant-composer" onDragOver={event => { if (onFiles && !disabled && event.dataTransfer.types.includes("Files")) { event.preventDefault(); event.stopPropagation(); } }}
-            onDrop={event => { if (onFiles && !disabled && event.dataTransfer.files.length) { event.preventDefault(); event.stopPropagation(); onFiles([...event.dataTransfer.files]); } }}
-            onPasteCapture={event => { const files = [...event.clipboardData.files]; if (onFiles && !disabled && files.length) { event.preventDefault(); event.stopPropagation(); onFiles(files); const text = event.clipboardData.getData("text/plain"); if (text) onChange(value + text); } }}>
+            onDrop={event => { if (event.currentTarget.contains(event.target as Node) && onFiles && !disabled && event.dataTransfer.files.length) { event.preventDefault(); event.stopPropagation(); onFiles([...event.dataTransfer.files]); } }}
+            onPasteCapture={event => {
+                if (!event.currentTarget.contains(event.target as Node)) return;
+                const files = [...event.clipboardData.files];
+                if (!onFiles || disabled || !files.length) return;
+                event.preventDefault();
+                event.stopPropagation();
+                onFiles(files);
+                const text = event.clipboardData.getData("text/plain");
+                if (text) onChange(value + text);
+            }}>
             <input ref={fileInput} type="file" accept="image/*,video/*,audio/*" multiple hidden aria-label="添加参考素材文件" onChange={event => { onFiles?.([...event.target.files || []]); event.target.value = ""; }} />
             {!streaming && selectionAttached && selectedCount > 0 ? <div className="canvas-assistant-chips">
                     <span className="canvas-assistant-chip">
@@ -102,6 +116,7 @@ export function CanvasAssistantComposer({
             {disabled && disabledReason ? <span className="canvas-assistant-meta">{disabledReason}</span> : null}
 
             <div className="canvas-assistant-composer-tools">
+                <WebResearchButton key={researchScope} compact disabled={disabled || streaming || modelBusy || inputBusy} onSettings={onOpenModelSettings} />
                 {onFiles ? <Tooltip title="添加参考素材"><Button type="text" size="small" aria-label="添加参考素材" disabled={disabled || inputBusy} icon={<Paperclip size={15} />} onClick={() => fileInput.current?.click()} /></Tooltip> : null}
                 {onOpenSkills ? <Tooltip title="选择技能"><Button type="text" size="small" aria-label="选择技能" disabled={disabled} icon={<Sparkles size={15} />} onClick={onOpenSkills} /></Tooltip> : null}
                 {onOpenReferences ? <Button type="text" size="small" disabled={disabled} onClick={onOpenReferences}>画布素材</Button> : null}

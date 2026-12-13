@@ -290,6 +290,8 @@ export function CanvasAssistantSidebar(props: Props) {
             </div>
 
             <CanvasAssistantComposer
+                researchScope={JSON.stringify([draftIdentity, assistant.sessionId])}
+                onOpenModelSettings={onOpenModelSettings}
                 value={inputReady ? draft : ""}
                 onChange={setDraft}
                 onSend={send}

@@ -336,6 +336,24 @@ func events(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestWorkspaceNavigation(t *testing.T) {
+	const citation = "mygo://localhost/__research_source#"
+	for _, tc := range []struct {
+		raw   string
+		click bool
+		want  string
+	}{
+		{citation + "https%3A%2F%2Fexample.org%2Ffilm%3Fq%3Da%2520b%23history", true, "https://example.org/film?q=a%20b#history"},
+		{citation + "https://example.org/", false, ""},
+		{"https://example.org/", true, ""},
+		{citation + "file:///local", true, ""},
+		{citation + "https://user@example.org/", true, ""},
+		{citation + "http://mygo.localhost/", true, ""},
+		{citation + "http://127.0.0.1:8888/api/", true, ""},
+	} {
+		if got := researchSourceURL(mygo.WindowOpenRequest{URL: tc.raw, UserInitiated: tc.click}); got != tc.want {
+			t.Errorf("source link %q: got %q, want %q", tc.raw, got, tc.want)
+		}
+	}
 	for _, tc := range []struct {
 		raw     string
 		allowed bool

@@ -2,6 +2,24 @@ import { expect, test } from "bun:test";
 import { assistantModelOptions, MANAGED_ASSISTANT_MODELS, resolveAssistantModel } from "@/lib/assistant-model";
 import { createModelChannel, defaultConfig } from "@/stores/use-config-store";
 import { mergeManagedBeefAPICatalog } from "@/pages/settings/channel-settings-pane";
+import { readResearchResult, researchModelOptions } from "@/services/api/web-research";
+
+test("联网检索仅允许已配置的 Responses 模型，必须返回检索回执与可打开的网页引用", () => {
+    const channel = createModelChannel({ id: "research", models: ["writer", "lookup"], modelProfiles: [
+        { model: "writer", capability: "text", protocol: "chat-completion" },
+        { model: "lookup", capability: "text", protocol: "openai-response" },
+    ] });
+    expect(researchModelOptions({ ...defaultConfig, channels: [channel] })).toEqual(["research::lookup"]);
+    const search = { type: "web_search_call", status: "completed" } as const;
+    const citation = { type: "url_citation", title: "拍摄地", url: "https://example.org/location", start_index: 0, end_index: 4 };
+    const answer = { type: "message" as const, role: "assistant", status: "completed", content: [{ type: "output_text", text: "🎬取景地", annotations: [citation] }] };
+    const result = readResearchResult({ status: "completed", output: [search, answer] });
+    expect(result.sources.map((source) => source.url)).toEqual([citation.url]);
+    expect(result.passages[0].citations).toEqual([{ number: 1, offset: 4 }]);
+    expect(() => readResearchResult({ status: "completed", output: [answer] })).toThrow("未确认");
+    citation.url = "file:///private";
+    expect(() => readResearchResult({ status: "completed", output: [search, answer] })).toThrow("网页引用");
+});
 
 const models = [...MANAGED_ASSISTANT_MODELS, "gpt-6.1-sol", "qwen3.8-flash"];
 const channel = createModelChannel({ id: "beefapi", pinned: true, models, modelProfiles: models.map(model => ({ model, capability: "text", protocol: "chat-completion" })) });

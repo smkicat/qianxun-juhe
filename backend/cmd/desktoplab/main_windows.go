@@ -274,6 +274,30 @@ func workspacePage(raw string) bool {
 	return err == nil && u.Scheme == "mygo" && u.Host == "localhost" && u.User == nil && (u.Path == "/" || u.Path == "/index.html")
 }
 
+var sourceDomain = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$`)
+
+// The target stays in the fragment so it never reaches the app's file server.
+// A research link can open a browser but can never create a privileged WebView.
+func researchSourceURL(request mygo.WindowOpenRequest) string {
+	if !request.UserInitiated || !strings.HasPrefix(request.URL, "mygo://localhost/__research_source#") {
+		return ""
+	}
+	link, err := url.Parse(request.URL)
+	if err != nil || len(link.Fragment) > 4096 || strings.ContainsAny(link.Fragment, "\\\"\r\n\t ") {
+		return ""
+	}
+	target, err := url.Parse(link.Fragment)
+	if err != nil || (target.Scheme != "https" && target.Scheme != "http") || target.User != nil || !sourceDomain.MatchString(target.Host) {
+		return ""
+	}
+	for _, suffix := range []string{".localhost", ".local", ".internal", ".lan"} {
+		if strings.HasSuffix(target.Host, suffix) {
+			return ""
+		}
+	}
+	return target.String()
+}
+
 func (a *workspace) run(web fs.FS, fixtures http.Handler, script string) error {
 	mygo.Intercept(func(ctx context.Context, call mygo.CallInfo, next func(context.Context) (any, error)) (any, error) {
 		page := mygo.CallerPage(ctx)

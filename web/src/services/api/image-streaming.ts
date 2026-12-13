@@ -14,7 +14,7 @@ import {
 } from "@/services/api/image-response";
 import { aiApiUrl, aiHeaders, geminiApiUrl, geminiHeaders } from "@/services/api/image-transport";
 
-export async function requestStreamingResponse(config: AiConfig, body: Record<string, unknown>, onDelta?: (text: string) => void, options?: RequestOptions): Promise<ToolResponseResult> {
+export async function requestStreamingResponse(config: AiConfig, body: Record<string, unknown>, onDelta?: (text: string) => void, options?: RequestOptions & { onCompleted?: (payload: ResponseApiPayload) => void }): Promise<ToolResponseResult> {
     const request = channelRequest(config, aiApiUrl(config, "/responses"), { ...aiHeaders(config, "application/json"), Accept: "text/event-stream" });
     const response = await fetch(request.url, {
         method: "POST",
@@ -24,9 +24,10 @@ export async function requestStreamingResponse(config: AiConfig, body: Record<st
         credentials: request.credentials,
     });
     if (!response.ok) throw new Error(await readFetchError(response, "请求失败"));
-    if (!response.body) {
+    if (!response.body || response.headers.get("content-type")?.includes("application/json")) {
         const payload = (await response.json()) as ResponseApiPayload;
         validateResponsePayload(payload);
+        options?.onCompleted?.(payload);
         return parseToolResponse(payload);
     }
 
@@ -43,6 +44,7 @@ export async function requestStreamingResponse(config: AiConfig, body: Record<st
     if (state.error) throw new Error(state.error);
     if (!state.payload) return { content: state.text, toolCalls: [], ...(state.reasoning ? { reasoning: state.reasoning } : {}) };
     validateResponsePayload(state.payload);
+    options?.onCompleted?.(state.payload);
     const result = parseToolResponse(state.payload);
     return { ...result, content: state.text || result.content, ...(state.reasoning ? { reasoning: state.reasoning } : {}) };
 }

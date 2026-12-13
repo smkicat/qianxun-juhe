@@ -37,6 +37,7 @@ import { createDefaultSubtitleStyle } from "@/types/timeline";
 import { CanvasResourceMentionTextarea } from "./canvas-resource-mention-textarea";
 import { CanvasAudioPlayer } from "./canvas-audio-player";
 import { useCanvasNodeActions } from "./canvas-node-action-context";
+import { WebResearchButton } from "./web-research";
 import { CanvasSubtitleOverlay } from "./canvas-subtitle-overlay";
 import { CanvasFileUploadContent } from "./canvas-file-upload-content";
 import { MarkdownNodeContent } from "./nodes/markdown-node";
@@ -560,7 +561,6 @@ function VideoRetakeNodeContent({ node, theme, mediaActive = false, onMediaPlayR
     const count = Math.min(5, Math.max(0, node.metadata?.videoRetakeCount || 0));
     const segments = node.metadata?.videoRetakeSegments || [];
     const referenceMode = node.metadata?.videoRetakeReferenceMode || "reference";
-    const webSearch = Boolean(node.metadata?.videoRetakeWebSearch);
     const autoValidate = node.metadata?.videoRetakeAutoValidate !== false;
     const autoLink = node.metadata?.videoRetakeAutoLink !== false;
     const playbackNode = useMemo(() => ({ ...node, metadata: { ...node.metadata, workflowKind: undefined } }), [node]);
@@ -585,7 +585,7 @@ function VideoRetakeNodeContent({ node, theme, mediaActive = false, onMediaPlayR
                 <div className="flex items-center gap-1.5"><button type="button" className="rounded bg-white/10 px-2 py-1" onClick={() => undefined}>2.5</button><button type="button" className="rounded bg-white/10 px-2 py-1" onClick={() => undefined}>720P · 1个 ·</button><span className="ml-auto text-white/55">1380</span></div>
                 <button type="button" className="text-white/70" onClick={() => undefined}>高级设置</button>
                 <div className="space-y-1 border-t border-white/10 pt-1.5">
-                    <ToggleLine label="联网搜索" value={webSearch} onChange={(value) => updateMetadata?.(node.id, { videoRetakeWebSearch: value })} />
+                    <WebResearchButton key={node.id} />
                     <ToggleLine label="自动校验素材" value={autoValidate} onChange={(value) => updateMetadata?.(node.id, { videoRetakeAutoValidate: value })} />
                     <ToggleLine label="智能引用 AutoLink" value={autoLink} onChange={(value) => updateMetadata?.(node.id, { videoRetakeAutoLink: value })} />
                 </div>

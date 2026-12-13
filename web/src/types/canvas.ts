@@ -413,7 +413,6 @@ export type CanvasNodeMetadata = {
     videoRetakeMax?: number;
     videoRetakeSegments?: Array<{ startMs: number; endMs: number }>;
     videoRetakeReferenceMode?: "reference" | "mark" | "character";
-    videoRetakeWebSearch?: boolean;
     videoRetakeAutoValidate?: boolean;
     videoRetakeAutoLink?: boolean;
     audioExtractSourceNodeId?: string;
