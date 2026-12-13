@@ -6,6 +6,14 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows MyGo v0.3.15 发布验收
+
+[GitHub 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.15) 对应提交 `8c3ec540079b10b3f089ec03e67b40fd8c667feb`。安装包和源码归档的校验值见[发布记录](../release/published-v0.3.15.json)。本次为 Windows x64 独立安装，保留原图标和许可文件，未使用代码签名证书。
+
+- 在模拟账号目录中验证了 DeepSeek V4.1 Flash 可用、缺失、模型类型不符、切换账号、同账号保留手动选择。浏览器覆盖登录后首次读取失败再重试，未进行实际付费模型调用。
+- [质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49089678884)、[导演工作台](https://github.com/smkicat/qianxun-juhe/actions/runs/49089678825)、[Windows 构建与安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49089686568)、[预发布校验](https://github.com/smkicat/qianxun-juhe/actions/runs/49091806441) 通过。Windows 验收覆盖创建、编辑、重开、异常工作区和空目录安装。
+- 从 GitHub 下载并核对安装包、源码和 SHA256 清单，验证归档提交、README、弹窗内容、86 个插件包、媒体组件和 CLI。临时解包目录已清理。未改动本机安装和用户项目。
+
 ## 2026-12-13 · Windows MyGo v0.3.14 发布验收
 
 本次为 GitHub 分发，使用 [Windows 安装记录](../release/published-v0.3.14.json) 中的提交和文件摘要。v0.3.13 及更早的 MyGo 版需从 [GitHub 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.14) 手动下载。Windows 安装包未签名，安装到新空目录，原项目留在旧目录。保留 Wails 更新源和 macOS 预览版。

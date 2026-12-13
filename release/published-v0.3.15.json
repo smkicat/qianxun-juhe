@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "version": "v0.3.15",
+  "commit": "8c3ec540079b10b3f089ec03e67b40fd8c667feb",
+  "releaseId": 480251377,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.15-source.tar.gz",
+      "size": 77550515,
+      "sha256": "36ed542408d5ff19069952d4e10c726c491c13b0dff886ce04f9010cca021c50",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.15/QianxunJuhe-v0.3.15-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.15/QianxunJuhe-v0.3.15-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.15-windows-amd64-setup.exe",
+      "size": 161446540,
+      "sha256": "34d502f146ae637cd7fef1fc56a7474f277b9709a0c3951ec311271353bf635b",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.15/QianxunJuhe-v0.3.15-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.15/QianxunJuhe-v0.3.15-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installationEnvironment": "GitHub Actions windows-2022, clean NSIS /S install",
+    "localCheck": "Downloaded installer digest and CRC, extracted executable, CLI, original icon, plugin count, native and WASM media checksums. No changes to installed user applications.",
+    "archivedMainSHA256": "b66544ba9a6ed5bac15ebc5aea0a4a35fc6d315a8f87e8318653a38d48aa39e7",
+    "archivedCLISHA256": "967cd24d618a4441266a1ea1b10be716a8c53e44aa6a5b73fd0df49fa07e3b63",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "mediaRuntimeFilesVerified": true,
+    "webView2NativeTest": "TestFreshDesktop in Windows build job",
+    "productionLoginVerified": false,
+    "newPaidModelCalls": 0,
+    "verifiedQualityRun": 49089678884,
+    "verifiedDirectorRun": 49089678825,
+    "verifiedNativeBuildRun": 49089686568,
+    "verifiedPreviewRun": 49091806441,
+    "sourceArchiveCommitVerified": true,
+    "changelogInInstallerVerified": true,
+    "textModelDefault": "deepseek-v4.1-flash when offered by the account, tested with simulated catalogs and browser login retry",
+    "inPlaceUpgrade": false
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}
