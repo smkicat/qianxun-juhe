@@ -5,8 +5,22 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"infinite-canvas/backend/internal/model"
 )
+
+func TestImageEightKRequiresDeclaredPreset(t *testing.T) {
+	profile := DefaultImageCapabilityConfig("openai-image", "gpt-image-2")
+	require.Error(t, validateImagePresetSelection(profile, "8k", "7680x4320"))
+	profile.Size = ImageSizeConfig{Parameter: "size", Default: "7680x4320", Values: []string{"7680x4320"}, Presets: []ImageSizePreset{{Tier: "8k", Ratio: "16:9", Size: "7680x4320", Width: 7680, Height: 4320}}}
+	require.NoError(t, validateImageCapabilityConfig(profile))
+	require.NoError(t, validateImagePresetSelection(profile, "8k", "7680x4320"))
+	require.Error(t, validateImagePresetSelection(profile, "8k", "4320x7680"))
+	require.Error(t, validateGPTImage2CustomSize("7680x4320"))
+	profile.Size.Presets[0].Tier = "4k"
+	require.Error(t, validateImageCapabilityConfig(profile))
+}
 
 func TestDefaultPixelPresetsSatisfyImageGenerationConstraints(t *testing.T) {
 	count := 0

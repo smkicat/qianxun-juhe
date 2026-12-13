@@ -18,6 +18,7 @@ import { CanvasAssistantAttachments } from "./canvas-assistant-attachments";
 import { ASSISTANT_CONTINUE_PROMPT, ASSISTANT_STARTER_PROMPTS, assistantSkillLabel, assistantStatusNotice, assistantVisibleReply } from "./canvas-assistant-copy";
 import { CanvasAssistantComposer } from "./canvas-assistant-composer";
 import { AssistantShortcuts } from "./canvas-assistant-shortcuts";
+import { AssistantInstructions } from "./canvas-assistant-instructions";
 import { CanvasAssistantReply, CanvasAssistantTurnView, CanvasAssistantUserMessage } from "./canvas-assistant-turn";
 import { ASSISTANT_MAX_WIDTH, ASSISTANT_MIN_WIDTH, type CanvasAssistantController } from "./use-canvas-assistant";
 import "./canvas-assistant-sidebar.css";
@@ -205,6 +206,11 @@ export function CanvasAssistantSidebar(props: Props) {
             }}>
             <header className="canvas-assistant-header">
                 <div className="canvas-assistant-heading"><h2>千寻聚合 Agent</h2></div>
+                <AssistantInstructions key={draftIdentity} disabled={composerDisabled || assistant.streaming || assistant.sessionBusy}
+                    onApply={(text) => setDraft((previous) => {
+                        const prefix = `【个人创作说明】\n${text}\n\n`;
+                        return previous.startsWith(prefix) ? previous : prefix + previous;
+                    })} />
                 <Tooltip title="新对话">
                     <Button type="text" size="small" aria-label="新对话" disabled={assistant.streaming || assistant.sessionBusy} icon={<MessageSquarePlus className="size-4" />} onClick={() => void assistant.startNewSession()} />
                 </Tooltip>

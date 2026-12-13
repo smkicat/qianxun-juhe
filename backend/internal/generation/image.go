@@ -191,6 +191,8 @@ func GeminiImageConfigFor(config Config) *GeminiImageConfig {
 		imageConfig.ImageSize = "2K"
 	case "high", "4k":
 		imageConfig.ImageSize = "4K"
+	case "8k":
+		imageConfig.ImageSize = "8K"
 	}
 	if imageConfig.AspectRatio == "" && imageConfig.ImageSize == "" {
 		return nil

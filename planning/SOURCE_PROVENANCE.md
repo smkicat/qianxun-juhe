@@ -4,6 +4,10 @@
 
 发布方案：[打包发布与下载中心](SIGNING_RELEASE_PLAN.md)。自有公开仓库为 `smkicat/qianxun-juhe`，开发继续在 main 上从下列固定历史基座演进。下文保留早期实施批次名称；当前产品名称为千寻聚合。
 
+## 原生剪辑、素材工作流与个人说明
+
+沿用历史基座已有的 Go 时间线渲染任务、素材归属检查、字幕编码、FFmpeg 滤镜、RunningHub 插件与字段配置页。千寻聚合补充 MyGo 原生工程包与字幕导出、成片资源回填、工作流授权检查和声明式 8K 选择。工程交换格式参考 [Apple FCPXML 1.7 DTD](https://developer.apple.com/library/archive/documentation/Miscellaneous/Conceptual/LegacyDTDsFinalCutPro/FCPXMLDTDv1.7/FCPXMLDTDv1.7.html)，按现有剪辑计划生成。未引入第三方工作流、模型权重或新版 BeefTV 受限实现。
+
 ## 多画布、批次与时间线编辑
 
 画布剪辑弹窗直接复用原有 [editor-history.ts](../web/src/lib/timeline/editor-history.ts) 的 200 步撤销与重做。沿用现有轨道、片段和保存格式，补充同轨删除后前移、空隙收紧、轨道锁与手势合并。

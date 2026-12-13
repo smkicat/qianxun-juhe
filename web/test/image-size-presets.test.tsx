@@ -99,10 +99,27 @@ describe("统一图片分辨率与宽高比", () => {
         expect(imagePresetForRatio("2k", "34:22").ratio).toBe("17:11");
     });
 
-    test("三档预设与任意合理比例都满足像素范围", () => {
+    test("只有声明的 8K 预设可以超过普通尺寸上限", () => {
+        const profile = defaultImageCapabilityConfig("openai-image", "test");
+        const size = imagePresetForRatio("8k", "16:9");
+        expect(size.size).toBe("7680x4320");
+        expect(imageTierAvailable(profile, "8k")).toBe(false);
+        profile.size = imageSizeConfigWithPresets(profile, [size]);
+        expect(resolveImageRequestSize(profile, "auto", size.size)).toEqual({ parameter: "size", value: size.size });
+        expect(() => validateImageSize(7680, 4320)).toThrow();
+        expect(buildGeminiImageGenerationConfig("16:9", "8k").imageConfig?.imageSize).toBe("8K");
+    });
+
+    test("预设与任意合理比例都满足各档像素范围", () => {
         for (const tier of IMAGE_RESOLUTIONS)
             for (const ratio of [...IMAGE_RATIOS, "17:11", "21:8", "42:18", "3:1", "1:3", "99999:99998"]) {
                 const preset = imagePresetForRatio(tier, ratio);
+                if (tier === "8k") {
+                    expect(Math.max(preset.width, preset.height)).toBeLessThanOrEqual(7680);
+                    expect(preset.width * preset.height).toBeLessThanOrEqual(33177600);
+                    expect(preset.width * preset.height).toBeGreaterThan(8294400);
+                    continue;
+                }
                 expect(() => validateImageSize(preset.width, preset.height, true)).not.toThrow();
             }
         for (const ratio of ["0:9", "4:1", "1:4", "NaN:1", "1.5:1", "999999999:1"]) {

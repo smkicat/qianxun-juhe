@@ -124,7 +124,12 @@ describe("canvas timeline persistence", () => {
         const save = source.slice(source.indexOf("const handleSave ="), source.indexOf("const runExport ="));
         expect(save.indexOf("if (exportControllerRef.current) return")).toBeLessThan(save.indexOf("runTimelineDialogSaveAttempt"));
         expect(source).toContain("if (!finalizingExportRef.current) exportControllerRef.current?.abort()");
-        expect(source.match(/finalizingExportRef.current = true;\s+setFinalizingExport\(true\)/g)).toHaveLength(2);
+        expect(source).toMatch(/finalizingExportRef.current = true;\s+setFinalizingExport\(true\)/);
+        for (const action of ["desktop.SaveTimelineSubtitles", "saveOwnedOrBrowserBlob", "savePackage", "onAttachRenderedVideo", "downloadOwnedOrBrowserMedia", "saveOwnedOrBrowserVideoBlob", "onCreateAssembledNode"]) {
+            const start = source.indexOf("await " + action + "(");
+            expect(start).toBeGreaterThan(0);
+            expect(source.slice(start - 540, start)).toContain("beginExportFinalization()");
+        }
         expect(source).toContain("finalizingExportRef.current = false;");
     });
 });

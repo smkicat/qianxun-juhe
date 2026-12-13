@@ -3,7 +3,7 @@
     if (window !== window.top || location.origin !== "http://mygo.localhost") return;
     const desktop = {};
     for (const name of [
-        "RuntimeConfig", "StorageSettings", "SaveOwnedMedia", "SaveOwnedArtifact",
+        "RuntimeConfig", "StorageSettings", "SaveOwnedMedia", "SaveOwnedArtifact", "SaveTimelinePackage", "SaveTimelineSubtitles",
         "OpenCanvasWindow", "SetCanvasTitle",
         "BeginCanvasRemoval", "EndCanvasRemoval",
         "DepthComponentStatus", "DownloadDepthComponents", "PauseDepthComponentDownload",

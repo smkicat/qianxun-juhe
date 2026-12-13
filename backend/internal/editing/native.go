@@ -88,7 +88,11 @@ func buildFFmpegArgs(plan Plan, files map[string]string, target string, overlay 
 		filters = append(filters, fmt.Sprintf("[%d:a]aformat=sample_fmts=fltp:sample_rates=%d:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume=%.3f,apad,atrim=duration=%.3f%s,adelay=%d:all=1[extra%d]", 2*len(plan.Segments)+i, rate, volume, float64(seg.DurationMs)/1000, audioFades(seg.FadeInMs, seg.FadeOutMs, seg.DurationMs), seg.StartMs, i))
 		mix += fmt.Sprintf("[extra%d]", i)
 	}
-	filters = append(filters, fmt.Sprintf("%samix=inputs=%d:duration=first:normalize=0,atrim=duration=%.3f[aout]", mix, len(plan.Audio)+1, float64(plan.DurationMs)/1000))
+	master := ""
+	if plan.Output.NormalizeLoudness {
+		master = fmt.Sprintf(",loudnorm=I=-16:TP=-1.5:LRA=11,aresample=%d", rate)
+	}
+	filters = append(filters, fmt.Sprintf("%samix=inputs=%d:duration=first:normalize=0,atrim=duration=%.3f%s[aout]", mix, len(plan.Audio)+1, float64(plan.DurationMs)/1000, master))
 	if overlay {
 		// Only generated file names enter this input, never caption text.
 		args = append(args, "-protocol_whitelist", "file", "-f", "concat", "-safe", "0", "-i", subtitleFrames)

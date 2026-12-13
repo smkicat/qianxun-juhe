@@ -33,11 +33,12 @@ func Compile(project Project, sources []SourceMeta, opts Options) (*Plan, error)
 	plan := &Plan{
 		Version: PlanVersion,
 		Output: Output{
-			Width:         opts.Width,
-			Height:        opts.Height,
-			FPS:           opts.FPS,
-			SampleRate:    opts.SampleRate,
-			BurnSubtitles: *opts.BurnSubtitles,
+			Width:             opts.Width,
+			Height:            opts.Height,
+			FPS:               opts.FPS,
+			SampleRate:        opts.SampleRate,
+			BurnSubtitles:     *opts.BurnSubtitles,
+			NormalizeLoudness: opts.NormalizeLoudness,
 		},
 	}
 

@@ -163,6 +163,11 @@ func preserveManagedModelConfig(c *gin.Context, svc *app.Service, raw json.RawMe
 	managed := false
 	if _, external := externalBusiness(c); external {
 		preserveExternalConfigSecrets(incoming, existing)
+		// Only desktop settings may opt in to third-party reference uploads.
+		delete(incoming, "runningHub")
+		if previous, ok := existing["runningHub"]; ok {
+			incoming["runningHub"] = previous
+		}
 	}
 	if connection, err := requestBeefAPI(c, svc); err == nil && connection != nil {
 		managed = connection.HasManagedCredential()

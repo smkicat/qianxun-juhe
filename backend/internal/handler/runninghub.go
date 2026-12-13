@@ -9,11 +9,12 @@ import (
 )
 
 // RegisterRunningHubRoutes 是独立工作流 Provider 的管理代理，不复用 ModelChannel。
-func RegisterRunningHubRoutes(r *gin.RouterGroup, svc *app.Service, hostedProfile ...bool) {
-	if len(hostedProfile) > 0 && !hostedProfile[0] {
-		return
-	}
+func RegisterRunningHubRoutes(r *gin.RouterGroup, svc *app.Service) {
 	fetch := func(c *gin.Context, isApp bool) {
+		if !trustedDesktopUI(c) || c.GetHeader("X-Beeftv-Client") != "" {
+			fail(c, http.StatusForbidden, app.Forbidden("只能在桌面设置中读取工作流"))
+			return
+		}
 		user, err := currentUser(c, svc)
 		if err != nil {
 			failService(c, err)
@@ -39,6 +40,8 @@ func RegisterRunningHubRoutes(r *gin.RouterGroup, svc *app.Service, hostedProfil
 			failService(c, err)
 			return
 		}
+		// Never persist the provider's complete response in the desktop config.
+		delete(result, "raw")
 		ok(c, result)
 	}
 	r.POST("/runninghub/workflow-info", func(c *gin.Context) { fetch(c, false) })

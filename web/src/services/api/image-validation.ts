@@ -115,6 +115,12 @@ function dimensionGCD(left: number, right: number) {
 export function resolveImageRequestSize(profile: ImageCapabilityConfig, quality: string | undefined, size: string) {
     const request = imageSizeRequest(profile, size);
     if (!request) return undefined;
+    if (request.parameter === "aspect_ratio" && (quality || profile.quality.default).trim().toLowerCase() === "8k") {
+        const declared = profile.size.presets?.length
+            ? profile.size.presets.some((preset) => preset.tier === "8k" && preset.ratio === request.value)
+            : profile.quality.supported && profile.quality.values.some((value) => value.toLowerCase() === "8k") && profile.size.values.includes(request.value);
+        if (!declared) throw new Error("当前模型没有声明此比例的 8K 预设");
+    }
     if (request.parameter === "aspect_ratio" && !profile.size.allowCustom && profile.size.presets?.length) {
         const normalized = normalizeQuality(quality || profile.quality.default);
         const tier = normalized === "low" ? "1k" : normalized === "medium" ? "2k" : normalized === "high" ? "4k" : undefined;
@@ -125,6 +131,12 @@ export function resolveImageRequestSize(profile: ImageCapabilityConfig, quality:
     const dimensions = parseImageDimensions(request.value);
     // 模型声明的精确预设（如 1920x1080）不应被自定义尺寸的 16 像素对齐规则拒绝。
     if (request.parameter === "size" && dimensions && profile.size.values.includes(request.value)) {
+        const { width, height } = dimensions;
+        if (profile.size.presets?.some((item) => item.tier === "8k" && item.size === request.value && item.width === width && item.height === height)) {
+            if (Math.max(width, height) > 7680 || width * height <= IMAGE_MAX_PIXELS || width * height > 33_177_600 ||
+                Math.max(width, height) > Math.min(width, height) * IMAGE_MAX_RATIO) throw new Error("8K 预设尺寸无效");
+            return request;
+        }
         validateImageSize(dimensions.width, dimensions.height, false);
         return request;
     }

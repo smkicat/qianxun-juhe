@@ -80,7 +80,7 @@ export function RunningHubSettingsPane() {
         setCapability(workflowCapability(selected, runningHub.capability));
     }, [selectedKey, selected?.workflowJson, selected?.title, selected?.capability, runningHub.capability]);
 
-    const update = (patch: Partial<RunningHubConfig>) => updateConfig("runningHub", { ...runningHub, ...patch });
+    const update = (patch: Partial<RunningHubConfig>) => updateConfig("runningHub", { ...runningHub, ...patch, desktopConfigured: true });
     const draftMatchesSelected = Boolean(selected && workflowEntryKey(selected) === `${kind}:${draftId.trim()}`);
 
     const persistWorkflow = (workflow: RunningHubWorkflow, nextCapability = capability) => {
@@ -232,7 +232,9 @@ export function RunningHubSettingsPane() {
                             { label: "中国站 · https://www.runninghub.cn", value: "https://www.runninghub.cn" },
                             { label: "国际站 · https://www.runninghub.ai", value: "https://www.runninghub.ai" },
                         ]}
-                        onChange={(baseUrl) => update({ baseUrl })}
+                        onChange={(baseUrl) => {
+                            if (baseUrl !== runningHub.baseUrl) update({ baseUrl, apiKey: "", walletApiKey: "", uploadApiKey: "", enabled: false, allowReferenceUpload: false });
+                        }}
                         onBlur={() => update({ baseUrl: runningHub.baseUrl.trim().replace(/\/+$/, "") })}
                     >
                         <Input placeholder="选择官方站点或填写兼容网关地址" />
@@ -242,7 +244,14 @@ export function RunningHubSettingsPane() {
                     <Input.Password autoComplete="new-password" value={runningHub.apiKey} onChange={(event) => update({ apiKey: event.target.value })} />
                 </Form.Item>
                 <Form.Item label="素材上传 API Key（企业级）" className="mb-0 lg:col-span-6" extra="仅用于上传参考图片、视频、音频和蒙版；没有参考素材时可以留空。">
-                    <Input.Password autoComplete="new-password" value={runningHub.uploadApiKey || ""} onChange={(event) => update({ uploadApiKey: event.target.value })} />
+                    <Input.Password autoComplete="new-password" value={runningHub.uploadApiKey || ""} onChange={(event) => update({ uploadApiKey: event.target.value, allowReferenceUpload: false })} />
+                </Form.Item>
+                <Form.Item className="mb-0 lg:col-span-12" extra="仅允许已保存的工作流在执行时将引用素材上传至上方服务。更换上传密钥或地址后需要重新开启。">
+                    <label className="flex items-center gap-2">
+                        <Switch checked={Boolean(runningHub.allowReferenceUpload)} disabled={!runningHub.uploadApiKey?.trim() || !runningHub.baseUrl.trim().startsWith("https://")}
+                            onChange={(allowReferenceUpload) => update({ allowReferenceUpload })} />
+                        允许工作流上传本机参考素材
+                    </label>
                 </Form.Item>
                 <Form.Item label="工作流用途" className="mb-0 lg:col-span-6">
                     <Select className="w-full" value={capability} options={capabilityOptions} onChange={(value) => updateCapability(value as RunningHubCapability)} />

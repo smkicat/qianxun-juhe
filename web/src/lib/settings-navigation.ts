@@ -1,6 +1,6 @@
 import { appHref } from "@/lib/app-routing";
 
-export type SettingsSection = "channels" | "models" | "preferences" | "prompts" | "storage" | "account" | "diagnostics";
+export type SettingsSection = "channels" | "models" | "preferences" | "prompts" | "storage" | "account" | "diagnostics" | "runninghub";
 
 export function activeSettingsSection(section: string | null, nativeStorage: boolean) {
     if (section === "storage" && nativeStorage) return "storage";

@@ -11,11 +11,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"infinite-canvas/backend/internal/generation"
 	"infinite-canvas/backend/internal/model"
 	"infinite-canvas/backend/internal/platform"
 	"infinite-canvas/backend/internal/provider/workflow"
 )
+
+func TestDesktopReferenceApprovalBelongsToConfiguredWorkflow(t *testing.T) {
+	raw := []byte(`{"runningHub":{"desktopConfigured":true,"enabled":true,"allowReferenceUpload":true,"baseUrl":"https://example.com","apiKey":"test","uploadApiKey":"fixture","workflows":[{"workflowId":"saved","capability":"video"}]}}`)
+	cfg := providerConfig{BaseURL: "https://example.com", APIKey: "test", RunningHubUploadKey: "fixture", WorkflowID: "saved"}
+	require.True(t, savedWorkflowAllowsReferences(raw, cfg, "video"))
+	require.False(t, savedWorkflowAllowsReferences(raw, cfg, "audio"))
+	require.False(t, savedWorkflowAllowsReferences([]byte(strings.Replace(string(raw), `"allowReferenceUpload":true`, `"allowReferenceUpload":false`, 1)), cfg, "video"))
+	cfg.BaseURL = "https://other.example.com"
+	require.False(t, savedWorkflowAllowsReferences(raw, cfg, "video"))
+	cfg.BaseURL = "https://example.com"
+	cfg.WorkflowID = "unconfigured"
+	require.False(t, savedWorkflowAllowsReferences(raw, cfg, "video"))
+}
 
 func TestRunningHubWorkflowRejectsMediaUploadInLocalMode(t *testing.T) {
 	svc := &Service{mode: serviceModeLocal}

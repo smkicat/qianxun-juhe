@@ -75,6 +75,8 @@ export type TimelineRenderCreateRequest = {
 
 export type TimelineRenderResult = {
     resourceId: string;
+    width?: number;
+    height?: number;
     fileName?: string;
     size?: number;
     durationMs?: number;

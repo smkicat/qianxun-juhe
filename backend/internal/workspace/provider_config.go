@@ -655,5 +655,5 @@ func usableStoredSecret(value any) bool {
 
 func isSecretKey(key string) bool {
 	key = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(key), "_", ""))
-	return key == "apikey" || key == "secretkey" || key == "token" || key == "secret" || strings.HasSuffix(key, "token") || strings.HasSuffix(key, "secret")
+	return key == "apikey" || key == "walletapikey" || key == "uploadapikey" || key == "secretkey" || strings.HasSuffix(key, "token") || strings.HasSuffix(key, "secret")
 }

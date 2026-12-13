@@ -9,9 +9,14 @@ import { canRetrieveVideoResult, formatTaskLog, type GenerationTask, type TaskLo
 import { CanvasNodeType, type CanvasNodeData } from "@/types/canvas";
 import { VideoPlayer } from "@/components/video-player";
 import { AppModal } from "@/components/ui/product/app-modal";
-import { modelDisplayName, useEffectiveConfig } from "@/stores/use-config-store";
+import { modelDisplayName, normalizeRunningHubCapability, useEffectiveConfig, type RunningHubWorkflow } from "@/stores/use-config-store";
+import { usePluginStore } from "@/stores/use-plugin-store";
+import { workflowProviderPluginEnabled } from "@/lib/plugins/builtin/workflows";
+import { workflowVideoFieldsFromJson } from "@/lib/model-capabilities";
+import { navigateToSettings } from "@/lib/settings-navigation";
+import { useResourceVideoPlayback } from "@/hooks/use-resource-video-playback";
+import { CachedResourceImage } from "@/components/cached-resource-image";
 import { resolveImageUrl } from "@/services/image-storage";
-import { resolveMediaUrl } from "@/services/file-storage";
 import { buildLibTVVideoSourceUrl } from "@/lib/canvas/libtv-import";
 
 type CanvasProjectStatusDialogsProps = {
@@ -26,17 +31,27 @@ type CanvasProjectStatusDialogsProps = {
     retrievingTaskId?: string | null;
     superResolveNode: CanvasNodeData | null;
     onCloseSuperResolve: () => void;
+    onCreateMediaWorkflow?: (workflow: RunningHubWorkflow) => void;
     onUseLocalUpscale: () => void;
     previewNode: CanvasNodeData | null;
+    previewVideos?: CanvasNodeData[];
+    onPreviewVideo?: (id: string) => void;
     onClosePreview: () => void;
     clearConfirmOpen: boolean;
     onCancelClear: () => void;
     onConfirmClear: () => void;
 };
 
-export function CanvasProjectStatusDialogs({ theme, task, taskLogs, taskLoading, taskError, superResolveNode, previewNode, clearConfirmOpen, onCloseTask, onCancelTask, onRetrieveTask, retrievingTaskId, onCloseSuperResolve, onUseLocalUpscale, onClosePreview, onCancelClear, onConfirmClear }: CanvasProjectStatusDialogsProps) {
+export function CanvasProjectStatusDialogs({ theme, task, taskLogs, taskLoading, taskError, superResolveNode, previewNode, previewVideos = [], onPreviewVideo, clearConfirmOpen, onCloseTask, onCancelTask, onRetrieveTask, retrievingTaskId, onCloseSuperResolve, onCreateMediaWorkflow, onUseLocalUpscale, onClosePreview, onCancelClear, onConfirmClear }: CanvasProjectStatusDialogsProps) {
     const config = useEffectiveConfig();
-    const previewSource = useResolvedPreviewSource(previewNode);
+    const enabled = usePluginStore((state) => workflowProviderPluginEnabled(state.runtimeStatuses, "runninghub"));
+    const input = superResolveNode?.type === CanvasNodeType.Image ? "referenceImage" : superResolveNode?.type === CanvasNodeType.Video ? "referenceVideo" : "referenceAudio";
+    const mediaNames = { image: "图片", video: "视频", audio: "音频" };
+    const workflows = superResolveNode ? config.runningHub.workflows.filter((workflow) => {
+        const fields = workflow.fields?.length ? workflow.fields : workflowVideoFieldsFromJson(workflow.workflowJson);
+        return fields.some((field) => field.enabled !== false && field.source === input);
+    }) : [];
+    const previewSource = useResolvedPreviewSource(previewNode?.type === CanvasNodeType.Image ? previewNode : null);
     return (
         <>
             <Modal title="任务详情" open={Boolean(task)} footer={null} width="min(920px, calc(100vw - 32px))" onCancel={onCloseTask}>
@@ -88,32 +103,33 @@ export function CanvasProjectStatusDialogs({ theme, task, taskLogs, taskLoading,
                 ) : null}
             </Modal>
 
-            <Modal title="AI 超分" open={Boolean(superResolveNode?.metadata?.content)} centered footer={null} onCancel={onCloseSuperResolve}>
+            <Modal title="媒体工作流" open={Boolean(superResolveNode)} centered footer={null} onCancel={onCloseSuperResolve}>
                 <div className="space-y-4 py-3">
                     <div className="rounded-lg border p-3 text-sm leading-6" style={{ borderColor: theme.node.stroke, background: theme.node.panel, color: theme.node.muted }}>
-                        当前部署未配置独立的 AI 超分模型。你仍可以使用本地高质量插值放大，原图会保留，结果将作为新的图片节点放回画布。
+                        {input === "referenceImage" ? "图片超分、抠图或拆层" : input === "referenceVideo" ? "视频超分、擦除、翻译或配音" : "人声分离或音频增强"}需要对应的 RunningHub 工作流。选择后仅在画布创建连线。请在新节点核对参数，执行时将上传素材至第三方，可能产生费用。
                     </div>
-                    <div className="flex justify-end gap-2">
-                        <Button onClick={onCloseSuperResolve}>取消</Button>
-                        <Button type="primary" icon={<ImagePlus className="size-4" />} onClick={onUseLocalUpscale}>使用本地高质量放大</Button>
+                    {!enabled ? <p>请先在插件中心启用 RunningHub 工作流。</p>
+                        : !config.runningHub.enabled ? <p>请先在模型配置中启用 RunningHub 并保存工作流。</p>
+                        : !config.runningHub.allowReferenceUpload ? <p>尚未允许上传本机参考素材，请在工作流设置中核对服务地址和素材上传密钥。</p>
+                        : !workflows.length ? <p>没有匹配的工作流，请在字段配置中将输入映射为{input === "referenceImage" ? "参考图片" : input === "referenceVideo" ? "参考视频" : "参考音频"}。</p>
+                        : <div className="max-h-64 space-y-2 overflow-auto">
+                            {workflows.map((workflow) => (
+                                <Button key={`${workflow.kind}:${workflow.workflowId}`} block className="justify-start" onClick={() => onCreateMediaWorkflow?.(workflow)}>
+                                    <span className="truncate">{workflow.title || workflow.workflowId}</span>
+                                    <span className="ml-auto text-xs opacity-60">输出{mediaNames[normalizeRunningHubCapability(workflow.capability, config.runningHub.capability)]}</span>
+                                </Button>
+                            ))}
+                        </div>}
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <Button onClick={() => { onCloseSuperResolve(); navigateToSettings({ section: "runninghub", continueCreation: true }); }}>配置工作流</Button>
+                        {input === "referenceImage" && <Button icon={<ImagePlus className="size-4" />} onClick={onUseLocalUpscale}>使用本地高质量放大</Button>}
                     </div>
                 </div>
             </Modal>
 
-            <AppModal
-                title="视频预览"
-                open={Boolean(previewNode?.metadata?.content && previewNode.type === CanvasNodeType.Video)}
-                centered
-                onCancel={onClosePreview}
-                footer={null}
-                width="min(1200px, calc(100vw - 32px))"
-                flush
-                styles={{ body: { display: "flex", justifyContent: "center", alignItems: "center", maxHeight: "84vh", overflow: "hidden", background: "var(--workspace-canvas-deep)" } }}
-            >
-                {previewSource && previewNode?.type === CanvasNodeType.Video ? (
-                    <VideoPlayer src={previewSource} mimeType={previewNode.metadata?.mimeType} title={previewNode.title || "视频预览"} hasAudio={typeof previewNode.metadata?.hasAudio === "boolean" ? previewNode.metadata.hasAudio : undefined} className="max-h-[84vh] max-w-full bg-black" />
-                ) : null}
-            </AppModal>
+            {previewNode?.type === CanvasNodeType.Video && (
+                <CanvasVideoScreening video={previewNode} videos={previewVideos} onSelect={onPreviewVideo} onClose={onClosePreview} />
+            )}
 
             {previewSource && previewNode?.type === CanvasNodeType.Image ? (
                 <CanvasImagePreview
@@ -143,25 +159,68 @@ export function CanvasProjectStatusDialogs({ theme, task, taskLogs, taskLoading,
     );
 }
 
+function CanvasVideoScreening({ video, videos, onSelect, onClose }: {
+    video: CanvasNodeData;
+    videos: CanvasNodeData[];
+    onSelect?: (id: string) => void;
+    onClose: () => void;
+}) {
+    const content = video.metadata?.content || "";
+    const playback = useResourceVideoPlayback(video.metadata?.storageKey || "", video.metadata?.importSource?.provider === "libtv" ? buildLibTVVideoSourceUrl(content) : content);
+    const index = videos.findIndex((item) => item.id === video.id);
+    const first = Math.max(0, Math.min(index - 5, videos.length - 11));
+    const [failed, setFailed] = useState("");
+    return (
+        <AppModal title={index < 0 ? "视频预览" : `视频预览　${index + 1} / ${videos.length}`} open centered footer={null}
+            onCancel={onClose} flush width="min(1200px, calc(100vw - 32px))"
+            styles={{ body: { maxHeight: "84vh", overflow: "auto", background: "var(--workspace-canvas-deep)" } }}>
+            <div className="flex min-h-48 items-center justify-center bg-black text-white">
+                {playback.url && failed !== playback.url ? (
+                    <VideoPlayer key={video.id} src={playback.url} mimeType={playback.compatible ? "video/mp4" : video.metadata?.mimeType}
+                        title={video.title || "视频预览"} hasAudio={video.metadata?.hasAudio} className="max-h-[68vh] max-w-full bg-black"
+                        onError={() => { if (!playback.requestCompatible()) setFailed(playback.url); }} />
+                ) : playback.loading ? "正在读取视频…" : <Button onClick={() => { setFailed(""); playback.retry(); }}>重新读取视频</Button>}
+            </div>
+            {index >= 0 && videos.length > 1 && onSelect && (
+                <div className="flex items-center gap-2 p-2">
+                    <Button size="small" disabled={!index} onClick={() => onSelect(videos[index - 1].id)}>上一条</Button>
+                    <div className="thin-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto">
+                        {videos.slice(first, first + 11).map((item, offset) => {
+                            const poster = item.metadata?.videoPreview;
+                            const selected = item.id === video.id;
+                            return <button type="button" key={item.id} ref={(el) => { if (selected) el?.scrollIntoView({ block: "nearest", inline: "nearest" }); }}
+                                className="w-24 shrink-0 overflow-hidden rounded-md border-2 border-transparent bg-black text-xs text-white aria-pressed:border-primary"
+                                aria-pressed={selected} title={item.title} onClick={() => onSelect(item.id)}>
+                                <div className="grid h-12 place-items-center overflow-hidden">
+                                    {poster ? <CachedResourceImage storageKey={poster.storageKey} src={poster.content} alt="" className="size-full object-cover" fallback="视频" /> : first + offset + 1}
+                                </div>
+                                <span className="block truncate p-1">{item.title || `视频 ${first + offset + 1}`}</span>
+                            </button>;
+                        })}
+                    </div>
+                    <Button size="small" disabled={index === videos.length - 1} onClick={() => onSelect(videos[index + 1].id)}>下一条</Button>
+                </div>
+            )}
+        </AppModal>
+    );
+}
+
 function useResolvedPreviewSource(node: CanvasNodeData | null) {
     const [source, setSource] = useState("");
     useEffect(() => {
         let cancelled = false;
-        if (!node || (node.type !== CanvasNodeType.Image && node.type !== CanvasNodeType.Video)) {
+        if (!node || node.type !== CanvasNodeType.Image) {
             setSource("");
             return;
         }
         const content = node.metadata?.content || "";
-        const fallback = node.type === CanvasNodeType.Image
-            ? node.metadata?.previewContent || content
-            : node.metadata?.importSource?.provider === "libtv" ? buildLibTVVideoSourceUrl(content) : content;
+        const fallback = node.metadata?.previewContent || content;
         if (!node.metadata?.storageKey) {
             setSource(fallback);
             return;
         }
         setSource("");
-        const resolve = node.type === CanvasNodeType.Image ? resolveImageUrl : resolveMediaUrl;
-        void resolve(node.metadata.storageKey, fallback, { cacheMiss: true })
+        void resolveImageUrl(node.metadata.storageKey, fallback, { cacheMiss: true })
             .then((resolved) => { if (!cancelled) setSource(resolved || fallback); })
             .catch(() => { if (!cancelled) setSource(fallback); });
         return () => { cancelled = true; };

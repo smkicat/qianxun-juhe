@@ -1,4 +1,5 @@
 import { lazy, Suspense, type MutableRefObject } from "react";
+import type { RunningHubWorkflow } from "@/stores/use-config-store";
 
 import { AssetPickerModal, type InsertAssetPayload } from "@/components/canvas/asset-picker-modal";
 import { AiArtCritiqueModal } from "@/components/canvas/art-critique/ai-art-critique-modal";
@@ -109,6 +110,7 @@ export type CanvasProjectEditorDialogsProps = {
         addNodeToTimelineRef: MutableRefObject<((node: CanvasNodeData) => void) | null>;
         addMediaToTimelineRef: MutableRefObject<((media: TimelineDirectMedia) => void) | null>;
         onCreateAssembledNode: (blob: Blob, title: string) => Promise<CanvasNodeData | null>;
+        onAttachRenderedVideo: (result: import("@/services/api/timeline-tasks").TimelineRenderResult, title: string) => Promise<CanvasNodeData | null>;
     };
     character: {
         node: CanvasNodeData | null;
@@ -185,8 +187,10 @@ export type CanvasProjectEditorDialogsProps = {
         retrievingTaskId?: string | null;
         superResolveNode: CanvasNodeData | null;
         onCloseSuperResolve: () => void;
+        onCreateMediaWorkflow: (workflow: RunningHubWorkflow) => void;
         onUseLocalUpscale: () => void;
         previewNode: CanvasNodeData | null;
+        onPreviewVideo: (id: string) => void;
         onClosePreview: () => void;
         clearConfirmOpen: boolean;
         onCancelClear: () => void;
@@ -246,6 +250,7 @@ export function CanvasProjectEditorDialogs({
             {frame.node ? <CanvasVideoFrameDialog node={frame.node} open={Boolean(frame.node)} onClose={frame.onClose} onConfirm={frame.onConfirm} /> : null}
             {timeline.node ? (
                 <CanvasTimelineDialog
+                    projectId={projectId}
                     node={timeline.node}
                     open={Boolean(timeline.node)}
                     nodes={nodes}
@@ -260,6 +265,7 @@ export function CanvasProjectEditorDialogs({
                     addNodeToTimelineRef={timeline.addNodeToTimelineRef}
                     addMediaToTimelineRef={timeline.addMediaToTimelineRef}
                     onCreateAssembledNode={timeline.onCreateAssembledNode}
+                    onAttachRenderedVideo={timeline.onAttachRenderedVideo}
                 />
             ) : null}
             <CanvasCharacterReferenceModal node={character.node} open={Boolean(character.node)} onClose={character.onClose} />
@@ -343,8 +349,11 @@ export function CanvasProjectEditorDialogs({
                 retrievingTaskId={status.retrievingTaskId}
                 superResolveNode={status.superResolveNode}
                 onCloseSuperResolve={status.onCloseSuperResolve}
+                onCreateMediaWorkflow={status.onCreateMediaWorkflow}
                 onUseLocalUpscale={status.onUseLocalUpscale}
                 previewNode={status.previewNode}
+                previewVideos={status.previewNode?.type === "video" ? nodes.filter((item) => item.type === "video" && (item.metadata?.storageKey || item.metadata?.content)) : undefined}
+                onPreviewVideo={status.onPreviewVideo}
                 onClosePreview={status.onClosePreview}
                 clearConfirmOpen={status.clearConfirmOpen}
                 onCancelClear={status.onCancelClear}

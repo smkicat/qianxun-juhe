@@ -71,6 +71,8 @@ func (w *taskWorkerCoordinator) processTimelineRender(task *model.Task, ctx cont
 	}
 
 	result := timelineRenderResult{
+		Width:       int(resource.Width),
+		Height:      int(resource.Height),
 		Video:       map[string]any{"resourceId": resource.ID, "mimeType": "video/mp4", "fileName": timelineRenderFileName, "durationMs": resource.DurationMs},
 		ResourceID:  resource.ID,
 		FileName:    timelineRenderFileName,

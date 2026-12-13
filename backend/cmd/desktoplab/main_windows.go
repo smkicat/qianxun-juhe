@@ -240,6 +240,20 @@ func (a *workspace) SaveOwnedArtifact(ctx context.Context, name string, data []b
 	return a.save(ctx, name, func(dest string) error { return bootstrap.WriteOwnedArtifact(dest, data) })
 }
 
+func (a *workspace) SaveTimelinePackage(ctx context.Context, project bootstrap.TimelinePackage) (bool, error) {
+	return a.save(ctx, "千寻聚合剪辑工程.zip", func(dest string) error {
+		return a.rt.ExportTimelinePackage(ctx, project, dest)
+	})
+}
+
+func (a *workspace) SaveTimelineSubtitles(ctx context.Context, project bootstrap.TimelinePackage) (bool, error) {
+	data, err := bootstrap.TimelineSubtitleFile(project)
+	if err != nil {
+		return false, err
+	}
+	return a.SaveOwnedArtifact(ctx, "时间线字幕.srt", data)
+}
+
 func (a *workspace) save(ctx context.Context, name string, write func(string) error) (bool, error) {
 	dest, err := a.saveDialog(mygo.SaveDialogOptions{Parent: mygo.CallerWindow(ctx), DefaultPath: bootstrap.SanitizeSaveFileName(name)})
 	if err != nil || dest == "" {

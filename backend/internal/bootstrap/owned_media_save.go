@@ -112,6 +112,15 @@ func writeOwnedFileAtomically(dest string, body io.Reader, src *os.File) (return
 	if err := rejectSameFile(src, dest); err != nil {
 		return err
 	}
+	return writeExportAtomically(dest, func(out io.Writer) error {
+		if _, err := io.Copy(out, body); err != nil {
+			return errors.New("无法写出文件")
+		}
+		return nil
+	})
+}
+
+func writeExportAtomically(dest string, write func(io.Writer) error) (returnErr error) {
 	directory := filepath.Dir(dest)
 	temporary, err := os.CreateTemp(directory, ".beeftv-save-*")
 	if err != nil {
@@ -127,8 +136,8 @@ func writeOwnedFileAtomically(dest string, body io.Reader, src *os.File) (return
 	if err := temporary.Chmod(0o600); err != nil && runtime.GOOS != "windows" {
 		return errors.New("无法写入所选位置")
 	}
-	if _, err := io.Copy(temporary, body); err != nil {
-		return errors.New("无法写出文件")
+	if err := write(temporary); err != nil {
+		return err
 	}
 	if err := temporary.Sync(); err != nil {
 		return errors.New("无法写出文件")

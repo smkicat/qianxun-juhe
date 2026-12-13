@@ -68,13 +68,19 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     }, []);
 
     useEffect(() => {
-        if (!userId || localMode || !pluginStoreHydrated) return;
+        if (!userId || !pluginStoreHydrated) return;
         let cancelled = false;
         void appQueryClient.fetchQuery({ queryKey: ["plugin-runtime", userId], queryFn: fetchPluginRuntimeState, staleTime: 30_000 })
             .then(async (runtime) => {
                 if (cancelled || useUserStore.getState().user?.id !== userId) return;
                 const statuses = { ...runtime.statuses };
                 const states = { ...runtime.states };
+                if (localMode) {
+                    // Local UI extensions retain their own switches. Workflows
+                    // must be enabled explicitly in the desktop plugin center.
+                    setRuntimeStatuses(statuses);
+                    return;
+                }
                 const legacyEnabledIds = usePluginStore
                     .getState()
                     .installations.filter((installation) => installation.enabled && states[installation.manifest.id]?.canToggle && !states[installation.manifest.id]?.userConfigured)

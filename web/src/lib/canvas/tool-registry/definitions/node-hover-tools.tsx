@@ -106,6 +106,18 @@ export const nodeHoverToolbarTools: ToolDefinition[] = [
         run: (ctx) => ctx.handlers.onNodeExtractAudioFromVideo(ctx.node!),
     },
     {
+        id: "mediaWorkflow",
+        toolbar: "node-hover",
+        category: "node-state",
+        label: "媒体工作流",
+        icon: <WandSparkles className="size-3.5" />,
+        defaultVisible: true,
+        defaultOrder: 43,
+        nodeToolbar: { group: "process", order: 46, section: "工作流", description: "用已配置的第三方工作流处理选中的素材" },
+        applicable: (ctx) => !simpleMode(ctx) && (hasImage(ctx) || hasVideo(ctx) || hasAudio(ctx)),
+        run: (ctx) => ctx.handlers.onNodeSuperResolve(ctx.node!),
+    },
+    {
         id: "trimRegenerate",
         toolbar: "node-hover",
         category: "node-state",

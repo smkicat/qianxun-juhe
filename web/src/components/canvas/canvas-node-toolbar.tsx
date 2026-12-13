@@ -342,14 +342,14 @@ export function CanvasNodeToolbar({
     const processTools = compact
         ? [...inGroup("portrait"), ...inGroup("viewpoint"), ...inGroup("lighting"), ...inGroup("panorama"), ...inGroup("process")]
         : isImage
-          ? inGroup("process").filter((tool) => tool.id === "crop" || tool.id === "split" || tool.id === "annotation")
+          ? inGroup("process").filter((tool) => ["crop", "split", "annotation", "upscale", "mediaWorkflow"].includes(tool.id))
           : inGroup("process");
     const workspaceTools = narrow ? [] : inGroup("workspace");
     const utilityTools = inGroup("utility");
     const imageSettingsTools = isImage ? allTools.filter((tool) => tool.id === "replace" || tool.id === "resize" || tool.id === "node-lock") : [];
     const processMenuLabel = compact ? "工具" : isVideo ? "提取素材" : isImage ? "图片工具" : isAudio ? "音频处理" : "文本调整";
     const videoProcessingTools = [
-        ...registryToolbarTools.filter((tool) => ["trimRegenerate", "splitShots", "cropVideo", "depthCapture"].includes(tool.id)),
+        ...registryToolbarTools.filter((tool) => ["trimRegenerate", "splitShots", "cropVideo", "depthCapture", "mediaWorkflow"].includes(tool.id)),
         ...(narrow ? inGroup("workspace") : []),
     ];
     const videoAudioTool = registryToolbarTools.find((tool) => tool.id === "extractAudio");

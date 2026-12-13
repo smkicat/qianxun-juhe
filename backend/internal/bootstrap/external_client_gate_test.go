@@ -120,6 +120,14 @@ func decodeEnvelope(t *testing.T, recorder *httptest.ResponseRecorder) (map[stri
 }
 
 // 契约 B5：已登记客户端凭据可以免桌面启动令牌进入操作层，但只能进操作层。
+func TestDesktopWorkflowSettingsRequiresTrustedWindow(t *testing.T) {
+	h := newDesktopHarness(t)
+	for _, path := range []string{"/runninghub/app-info", "/runninghub/workflow-info"} {
+		denied := h.call(requestOptions{path: path, method: http.MethodPost, body: "{}", origin: "wails://wails", launchToken: h.rt.LaunchToken()})
+		require.Equal(t, http.StatusForbidden, denied.Code)
+	}
+}
+
 func TestOpsGateAcceptsRegisteredClientWithoutLaunchToken(t *testing.T) {
 	harness := newDesktopHarness(t)
 	registration, token, err := agentops.NewClientRegistry(harness.dataDir).RegisterKind("codex", "codex", agentops.ClientReadOnly)

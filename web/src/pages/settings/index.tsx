@@ -1,6 +1,6 @@
 import { App, Button } from "antd";
 import { ArrowLeft } from "lucide-react";
-import { useLayoutEffect, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, type ReactNode } from "react";
 import { activeSettingsSection } from "@/lib/settings-navigation";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -15,7 +15,8 @@ import { ReferenceStoragePane } from "./reference-storage-pane";
 import { getDesktopAppBinding } from "@/services/desktop-runtime";
 import { PageHeader } from "@/components/layout/workspace-page";
 
-type ConfigSectionKey = "account" | "channels" | "models" | "storage" | "diagnostics";
+const RunningHubSettingsPane = lazy(() => import("./runninghub-settings-pane").then((module) => ({ default: module.RunningHubSettingsPane })));
+type ConfigSectionKey = "account" | "channels" | "models" | "storage" | "diagnostics" | "runninghub";
 
 export default function SettingsPage() {
     const { message } = App.useApp();
@@ -24,7 +25,7 @@ export default function SettingsPage() {
     const requestedSection = searchParams.get("section");
     const customChannelsEnabled = useUserStore((state) => state.features.customChannelsEnabled);
     const activeTab = activeSettingsSection(requestedSection, Boolean(getDesktopAppBinding()?.StorageSettings));
-    const pane = activeTab === "diagnostics" ? "channels" : activeTab;
+    const pane = requestedSection === "runninghub" && customChannelsEnabled ? "runninghub" : activeTab === "diagnostics" ? "channels" : activeTab;
     const config = useConfigStore((state) => state.config);
     const effectiveConfig = useEffectiveConfig();
     const updateConfig = useConfigStore((state) => state.updateConfig);
@@ -66,7 +67,7 @@ export default function SettingsPage() {
         ),
         channels: (
             <SettingsPane>
-                <ChannelSettingsPane onOpenDiagnostics={() => selectSection("diagnostics")} />
+                <ChannelSettingsPane onOpenDiagnostics={() => selectSection("diagnostics")} onOpenRunningHub={customChannelsEnabled ? () => selectSection("runninghub") : undefined} />
                 <div className="settings-section model-default-section">
                     <div className="settings-pane-header">
                         <div className="min-w-0">
@@ -75,6 +76,16 @@ export default function SettingsPage() {
                     </div>
                     <ModelDefaultGrid config={effectiveConfig} onChange={(key, model) => updateConfig(key, model)} />
                 </div>
+            </SettingsPane>
+        ),
+        runninghub: (
+            <SettingsPane>
+                <div className="mb-4 flex flex-wrap items-center gap-3">
+                    <Button icon={<ArrowLeft className="size-4" />} onClick={() => selectSection("channels")}>模型配置</Button>
+                    <Button onClick={() => navigate("/plugins")}>管理工作流插件</Button>
+                </div>
+                <p className="mb-3 text-sm text-foreground/70">此处只使用你填写的第三方密钥。更改服务地址会清空密钥并关闭工作流。执行测试或生成前，请确认素材上传范围和费用。</p>
+                <Suspense fallback={<p>正在打开工作流设置…</p>}><RunningHubSettingsPane /></Suspense>
             </SettingsPane>
         ),
         storage: (

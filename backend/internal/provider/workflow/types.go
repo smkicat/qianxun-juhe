@@ -47,15 +47,16 @@ type Media struct {
 
 // Input is the workflow-needed slice of canvasGenerationInput.
 type Input struct {
-	Mode             string
-	Prompt           string
-	Config           Config
-	ReferenceImages  []Media
-	ReferenceVideos  []Media
-	ReferenceAudios  []Media
-	Mask             *Media
-	ResumedRequestID string
-	LocalWorkspace   bool
+	Mode                 string
+	Prompt               string
+	Config               Config
+	ReferenceImages      []Media
+	ReferenceVideos      []Media
+	ReferenceAudios      []Media
+	Mask                 *Media
+	ResumedRequestID     string
+	LocalWorkspace       bool
+	AllowLocalReferences bool
 }
 
 // FetchRequest is the exported workflow-settings fetch contract.

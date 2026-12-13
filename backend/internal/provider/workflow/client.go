@@ -79,8 +79,8 @@ func (c *Client) RunRunningHub(ctx context.Context, input Input) (map[string]int
 }
 
 func (c *Client) runRunningHub(ctx context.Context, input Input) (map[string]interface{}, error) {
-	if input.LocalWorkspace && (len(input.ReferenceImages) > 0 || len(input.ReferenceVideos) > 0 || len(input.ReferenceAudios) > 0 || input.Mask != nil) {
-		return nil, errors.New("本地工作区不支持将参考素材上传到 RunningHub")
+	if input.LocalWorkspace && input.ResumedRequestID == "" && !input.AllowLocalReferences && (len(input.ReferenceImages) > 0 || len(input.ReferenceVideos) > 0 || len(input.ReferenceAudios) > 0 || input.Mask != nil) {
+		return nil, errors.New("本地工作区未授权此工作流上传参考素材，请检查已保存条目和上传设置")
 	}
 	if err := c.requireActor(ctx, input.Config.InterfaceType); err != nil {
 		return nil, err
@@ -121,14 +121,14 @@ func (c *Client) runRunningHub(ctx context.Context, input Input) (map[string]int
 	}
 	files := map[string]string{}
 	for _, media := range append(append(append([]Media{}, input.ReferenceImages...), input.ReferenceVideos...), input.ReferenceAudios...) {
-		name, err := c.UploadMedia(ctx, root, input.Config, media, input.LocalWorkspace)
+		name, err := c.uploadReference(ctx, root, input.Config, media, input.LocalWorkspace, input.AllowLocalReferences)
 		if err != nil {
 			return nil, err
 		}
 		files[media.ID] = name
 	}
 	if input.Mask != nil {
-		name, err := c.UploadMedia(ctx, root, input.Config, *input.Mask, input.LocalWorkspace)
+		name, err := c.uploadReference(ctx, root, input.Config, *input.Mask, input.LocalWorkspace, input.AllowLocalReferences)
 		if err != nil {
 			return nil, err
 		}
@@ -192,17 +192,21 @@ func (c *Client) FetchWorkflowJSON(ctx context.Context, root string, config Conf
 	return parseWorkflowPrompt(data["prompt"], true)
 }
 
-// UploadMedia uploads one reference file. Local workspace always rejects.
+// Direct uploads cannot inherit permission from an unrelated task.
 func (c *Client) UploadMedia(ctx context.Context, root string, config Config, media Media, localWorkspace bool) (string, error) {
+	return c.uploadReference(ctx, root, config, media, localWorkspace, false)
+}
+
+func (c *Client) uploadReference(ctx context.Context, root string, config Config, media Media, localWorkspace, allowed bool) (string, error) {
 	c = c.prepared()
-	if localWorkspace {
+	if localWorkspace && !allowed {
 		return "", errors.New("本地工作区不支持将素材上传到 RunningHub")
 	}
 	if c.Media == nil {
 		return "", errors.New("工作流缺少受保护的素材读取端口")
 	}
 	raw, mimeType, err := c.Media.LocalBytes(media)
-	if err != nil && isPublicMediaURL(strings.TrimSpace(media.URL)) {
+	if err != nil && !localWorkspace && isPublicMediaURL(strings.TrimSpace(media.URL)) {
 		raw, mimeType, err = c.execute(ctx, Request{
 			Kind:   "upload",
 			Method: http.MethodGet,

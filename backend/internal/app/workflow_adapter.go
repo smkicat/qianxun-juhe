@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -68,7 +69,54 @@ func (s *Service) workflowInputFromCanvas(ctx context.Context, input canvasGener
 		media := workflowMedia(*input.Mask)
 		converted.Mask = &media
 	}
+	if converted.LocalWorkspace && converted.ResumedRequestID == "" && s.dataDir != "" && input.Config.RunningHubUploadKey != "" {
+		raw, err := s.ReadLocalModelConfig()
+		converted.AllowLocalReferences = err == nil && savedWorkflowAllowsReferences(raw, input.Config, input.Mode)
+	}
 	return converted
+}
+
+// The project can reference an installed workflow, never grant its own upload permission.
+func savedWorkflowAllowsReferences(raw []byte, config providerConfig, mode string) bool {
+	var snapshot struct {
+		RunningHub struct {
+			DesktopConfigured, Enabled, AllowReferenceUpload bool
+			BaseURL, APIKey, UploadAPIKey, Capability        string
+			Workflows                                        []struct{ Kind, WorkflowID, WebappID, Capability string }
+		}
+	}
+	if json.Unmarshal(raw, &snapshot) != nil {
+		return false
+	}
+	hub := snapshot.RunningHub
+	base := strings.TrimRight(strings.TrimSpace(hub.BaseURL), "/")
+	if !hub.DesktopConfigured || !hub.Enabled || !hub.AllowReferenceUpload || !strings.HasPrefix(base, "https://") ||
+		base != strings.TrimRight(strings.TrimSpace(config.BaseURL), "/") || strings.TrimSpace(hub.APIKey) == "" ||
+		strings.TrimSpace(hub.APIKey) != strings.TrimSpace(config.APIKey) || strings.TrimSpace(hub.UploadAPIKey) == "" ||
+		strings.TrimSpace(hub.UploadAPIKey) != strings.TrimSpace(config.RunningHubUploadKey) {
+		return false
+	}
+	for _, entry := range hub.Workflows {
+		capability := entry.Capability
+		if capability == "" {
+			capability = hub.Capability
+		}
+		if capability != mode {
+			continue
+		}
+		if entry.Kind == "app" {
+			id := entry.WebappID
+			if id == "" {
+				id = entry.WorkflowID
+			}
+			if id != "" && config.WebappID == id {
+				return true
+			}
+		} else if config.WebappID == "" && entry.WorkflowID != "" && config.WorkflowID == entry.WorkflowID {
+			return true
+		}
+	}
+	return false
 }
 
 func workflowMediaList(items []providerMedia) []workflow.Media {

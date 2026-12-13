@@ -51,8 +51,8 @@ func TestBusinessCatalogOutboundPostsRequireWriteClient(t *testing.T) {
 		routes = append(routes, gin.RouteInfo{Method: "POST", Path: "/api" + path})
 	}
 	catalog := NewBusinessCatalog(routes)
-	if len(catalog.Tools) != 3 {
-		t.Fatal("outbound tools missing")
+	if len(catalog.Tools) != 1 || strings.Contains(catalog.Tools[0].Path, "runninghub") {
+		t.Fatal("workflow configuration must stay in the desktop UI")
 	}
 	for _, tool := range catalog.Tools {
 		if tool.ReadOnly {

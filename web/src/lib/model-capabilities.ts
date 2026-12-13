@@ -1341,7 +1341,8 @@ export function normalizeImageValue(profile: ImageCapabilityConfig, value: { siz
             : value.quality && profile.quality.values.includes(value.quality)
               ? value.quality
               : profile.quality.default || "auto"
-        : requestedQuality === "1k" || requestedQuality === "2k" || requestedQuality === "4k"
+        : requestedQuality === "1k" || requestedQuality === "2k" || requestedQuality === "4k" ||
+            (requestedQuality === "8k" && profile.size.presets?.some((preset) => preset.tier === "8k" && preset.ratio === size))
           ? requestedQuality
           : presetTier || profile.quality.default || "auto";
     const count = String(profile.fixedOutputs || Math.max(1, Math.min(profile.maxOutputs, Math.floor(Math.abs(Number(value.count)) || 1))));

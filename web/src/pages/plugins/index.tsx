@@ -111,7 +111,7 @@ export default function PluginsPage() {
                 // Keep the existing local switch for apps without a saved user preference.
                 for (const plugin of builtinPlugins) {
                     const state = result.states[plugin.manifest.id];
-                    if (state?.canToggle && !state.userConfigured) delete result.states[plugin.manifest.id];
+                    if (plugin.manifest.id !== RUNNINGHUB_PLUGIN_ID && state?.canToggle && !state.userConfigured) delete result.states[plugin.manifest.id];
                 }
             }
             setBackendPlugins(result.plugins);
@@ -155,7 +155,6 @@ export default function PluginsPage() {
             const installation = installations.find((item) => item.manifest.id === plugin.manifest.id);
             const enabled = state?.effectiveEnabled ?? Boolean(installation?.enabled);
             const manifest = plugin.manifest;
-            if (localRuntime && manifest.id === RUNNINGHUB_PLUGIN_ID) return false;
             const contributionKinds = contributionKindsFor(manifest);
             const searchableText = [manifest.name, manifest.description, manifest.author, manifest.id, ...contributionKinds.map((kind) => categoryLabels[kind] || kind)].filter(Boolean).join(" ").toLocaleLowerCase();
             if (normalizedSearch && !searchableText.includes(normalizedSearch)) return false;
@@ -187,7 +186,6 @@ export default function PluginsPage() {
 
     const categoryCounts = useMemo(() => {
         const visiblePlugins = registeredPlugins.filter((plugin) => {
-            if (localRuntime && plugin.manifest.id === RUNNINGHUB_PLUGIN_ID) return false;
             return user?.role === "admin" || features.systemPluginsVisibleToUsers || isOfficialApplicationPluginId(plugin.manifest.id);
         });
         const counts: Record<string, number> = { all: visiblePlugins.length, text: 0, image: 0, video: 0, audio: 0, other: 0 };
@@ -206,7 +204,7 @@ export default function PluginsPage() {
     const detailsPlugin = detailsPluginId ? registeredPlugins.find((plugin) => plugin.manifest.id === detailsPluginId) : undefined;
 
     const hasPluginConfiguration = (plugin: RegisteredPlugin) => Boolean(plugin.manifest.configuration?.fields?.length);
-    const canConfigurePlugin = (plugin: RegisteredPlugin) => localRuntime ? hasPluginConfiguration(plugin) : Boolean(pluginStates[plugin.manifest.id]?.canConfigure) && (hasPluginConfiguration(plugin) || plugin.manifest.id === RUNNINGHUB_PLUGIN_ID);
+    const canConfigurePlugin = (plugin: RegisteredPlugin) => (localRuntime || Boolean(pluginStates[plugin.manifest.id]?.canConfigure)) && (hasPluginConfiguration(plugin) || plugin.manifest.id === RUNNINGHUB_PLUGIN_ID);
 
     const isPluginEnabled = (plugin: RegisteredPlugin, installation = installations.find((item) => item.manifest.id === plugin.manifest.id)) => pluginStates[plugin.manifest.id]?.effectiveEnabled ?? Boolean(installation?.enabled);
 

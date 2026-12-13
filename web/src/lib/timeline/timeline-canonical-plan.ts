@@ -8,6 +8,7 @@ export type CanonicalPlanOutput = {
     fps: number;
     sampleRate: number;
     burnSubtitles: boolean;
+    normalizeLoudness?: boolean;
 };
 
 export type CanonicalSegment = {
@@ -67,6 +68,7 @@ export type CanonicalPlanOptions = {
     fps?: number;
     sampleRate?: number;
     burnSubtitles?: boolean;
+    normalizeLoudness?: boolean;
 };
 
 export const DURATION_TOLERANCE_MS = 100;

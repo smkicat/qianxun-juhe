@@ -326,6 +326,8 @@ export type RunningHubWorkflow = {
 };
 
 export type RunningHubConfig = {
+    desktopConfigured?: boolean;
+    allowReferenceUpload?: boolean;
     enabled: boolean;
     baseUrl: string;
     apiKey: string;
@@ -963,7 +965,7 @@ export function useEffectiveConfig() {
 export function effectiveConfigForCustomChannels(config: AiConfig, customChannelsEnabled: boolean): AiConfig {
     if (customChannelsEnabled) return config;
     const channels = config.channels.filter((channel) => channel.scope === "system");
-    return normalizeConfigSnapshot({ config: { ...config, channels } }).config;
+    return normalizeConfigSnapshot({ config: { ...config, channels, runningHub: { ...defaultConfig.runningHub } } }).config;
 }
 
 export function createModelChannel(channel?: Partial<ModelChannel>): ModelChannel {

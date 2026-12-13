@@ -585,8 +585,8 @@ func validateImageCapabilityConfig(value *ImageCapabilityConfig) error {
 	}
 	seenPresets := make(map[string]bool)
 	for _, preset := range value.Size.Presets {
-		if preset.Tier != "1k" && preset.Tier != "2k" && preset.Tier != "4k" {
-			return kernel.BadAuthRequest("图片分辨率档位仅支持 1K、2K、4K")
+		if preset.Tier != "1k" && preset.Tier != "2k" && preset.Tier != "4k" && preset.Tier != "8k" {
+			return kernel.BadAuthRequest("图片分辨率档位仅支持 1K、2K、4K、8K")
 		}
 		parts := strings.Split(preset.Ratio, ":")
 		if len(parts) != 2 {
@@ -597,7 +597,11 @@ func validateImageCapabilityConfig(value *ImageCapabilityConfig) error {
 		if ew != nil || eh != nil || w <= 0 || h <= 0 || w > 100000 || h > 100000 || max(w, h) > min(w, h)*3 {
 			return kernel.BadAuthRequest("图片预设比例无效")
 		}
-		if preset.Width <= 0 || preset.Height <= 0 || max(preset.Width, preset.Height) > 3840 || max(preset.Width, preset.Height) > min(preset.Width, preset.Height)*3 || preset.Width*preset.Height < 655360 || preset.Width*preset.Height > 8294400 || preset.Size != fmt.Sprintf("%dx%d", preset.Width, preset.Height) {
+		edge, minPixels, maxPixels := 3840, 655360, 8294400
+		if preset.Tier == "8k" {
+			edge, minPixels, maxPixels = 7680, 8294401, 33177600
+		}
+		if preset.Width <= 0 || preset.Height <= 0 || max(preset.Width, preset.Height) > edge || max(preset.Width, preset.Height) > min(preset.Width, preset.Height)*3 || preset.Width*preset.Height < minPixels || preset.Width*preset.Height > maxPixels || preset.Size != fmt.Sprintf("%dx%d", preset.Width, preset.Height) {
 			return kernel.BadAuthRequest("图片预设像素尺寸无效")
 		}
 		// 容许像素取整误差，但不能将横屏尺寸标记成竖屏或其他比例。
@@ -896,6 +900,17 @@ func qualityForImageValidation(quality string, fallback string) string {
 }
 
 func validateImagePresetSelection(profile *ImageCapabilityConfig, quality, ratio string) error {
+	if imageResolutionTier(quality) == "8k" {
+		for _, preset := range profile.Size.Presets {
+			if preset.Tier == "8k" && (profile.Size.Parameter == "aspect_ratio" && preset.Ratio == ratio || profile.Size.Parameter == "size" && preset.Size == ratio) {
+				return nil
+			}
+		}
+		if len(profile.Size.Presets) == 0 && profile.Size.Parameter == "aspect_ratio" && profile.Quality.Supported && containsCapabilityString(profile.Quality.Values, "8k") && containsCapabilityString(profile.Size.Values, ratio) && ratio != "auto" {
+			return nil
+		}
+		return kernel.BadAuthRequest("当前模型没有声明此规格的 8K 预设")
+	}
 	if profile.Size.Parameter != "aspect_ratio" || profile.Size.AllowCustom || len(profile.Size.Presets) == 0 || ratio == "auto" {
 		return nil
 	}
@@ -919,6 +934,8 @@ func imageResolutionTier(quality string) string {
 		return "2k"
 	case "4k", "high":
 		return "4k"
+	case "8k":
+		return "8k"
 	default:
 		return ""
 	}

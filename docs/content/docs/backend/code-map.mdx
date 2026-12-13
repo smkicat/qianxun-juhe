@@ -4,6 +4,14 @@ title: 本地后端代码地图
 
 # 本地后端代码地图
 
+## MyGo 本机媒体处理
+
+画布通过 `POST /api/timeline/renders` 提交时间线、资源标识和导出参数。可选的 `options.normalizeLoudness` 在本机最终混音时启用，默认关闭。`internal/editing` 编译时间线并生成 FFmpeg 命令，`internal/app/task_render.go` 交付资源 ID、成片尺寸和时长。桌面保存和新建节点复用产物。
+
+`internal/bootstrap/timeline_package.go` 用同一份剪辑计划生成 SRT 和 FCPXML，按本机资源归属读取原件并流式写入 ZIP。MyGo 的 `SaveTimelinePackage` 和 `SaveTimelineSubtitles` 负责原生保存窗口，界面不传本地文件路径。
+
+`internal/handler/runninghub.go` 只在具备桌面信任校验时注册工作流和 App 参数读取路由。插件启用与本机参考素材授权分开。Go 工作流适配器按当前本机保存的地址、密钥、工作流 ID 和用途核对授权。
+
 BeefTV 是单用户、本地优先的桌面应用。项目、画布、素材和任务落到本地 SQLite 与工作区目录；模型生成仍可通过 Provider/Protocol 适配器访问外部 API。旧内置 Agent 已从产品运行面退场，其历史运行/偏好/记忆数据仍保留在本地数据库。
 
 ## 运行链路

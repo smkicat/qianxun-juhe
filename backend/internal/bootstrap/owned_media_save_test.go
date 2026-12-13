@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"archive/zip"
 	"bytes"
 	"errors"
 	"image"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"infinite-canvas/backend/internal/editing"
 	"infinite-canvas/backend/internal/model"
 	"infinite-canvas/backend/internal/referencestorage"
 )
@@ -51,6 +53,44 @@ func TestSanitizeOwnedResourceIDRejectsTraversalAndURLs(t *testing.T) {
 	if got != "abcdef0123456789" {
 		t.Fatalf("id = %q", got)
 	}
+}
+
+func TestNativeEditingPackageKeepsOneSourceAndTimedCaptions(t *testing.T) {
+	h := newDesktopHarness(t)
+	owner, err := h.rt.service.LocalWorkspaceOwner()
+	require.NoError(t, err)
+	var picture bytes.Buffer
+	require.NoError(t, png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 32, 32))))
+	media, err := h.rt.service.UploadLocalResourceFile(owner.ID, "photo.png", int64(picture.Len()), "image", 32, 32, 0, bytes.NewReader(picture.Bytes()))
+	require.NoError(t, err)
+	source := &editing.DirectMedia{ID: "photo", Kind: "image", StorageKey: "resource:" + media.ID}
+	project := editing.Project{Version: 2, Tracks: []editing.Track{{ID: "v", Kind: "video"}, {ID: "s", Kind: "subtitle"}}, Clips: []editing.Clip{
+		{ID: "a", Kind: "image", TrackID: "v", NodeID: "photo", DurationMs: 1000, DirectMedia: source, Volume: 1},
+		{ID: "b", Kind: "image", TrackID: "v", NodeID: "photo", StartMs: 1500, DurationMs: 1000, DirectMedia: source, Volume: 1},
+		{ID: "c", Kind: "subtitle", TrackID: "s", NodeID: "photo", StartMs: 300, DurationMs: 500, Text: "第一幕"},
+	}}
+	dest := filepath.Join(t.TempDir(), "test.zip")
+	require.NoError(t, h.rt.ExportTimelinePackage(t.Context(), project, dest))
+	reader, err := zip.OpenReader(dest)
+	require.NoError(t, err)
+	require.Len(t, reader.File, 3)
+	files := map[string][]byte{}
+	for _, f := range reader.File {
+		rc, err := f.Open()
+		require.NoError(t, err)
+		files[f.Name], err = io.ReadAll(rc)
+		require.NoError(t, err)
+		require.NoError(t, rc.Close())
+	}
+	require.NoError(t, reader.Close())
+	assert.Equal(t, picture.Bytes(), files["Media/clip-0001.png"])
+	assert.Contains(t, string(files["Timeline.fcpxml"]), `offset="45/30s"`)
+	assert.NotContains(t, string(files["Timeline.fcpxml"]), media.ID)
+	project.Clips = project.Clips[2:]
+	captions, err := TimelineSubtitleFile(project)
+	require.NoError(t, err)
+	assert.Equal(t, files["Subtitles.srt"], captions)
+	assert.Contains(t, string(captions), "00:00:00,300 --> 00:00:00,800\n第一幕")
 }
 
 func TestUploadReferenceMediaUsesOnlyReadyOwnedFiles(t *testing.T) {

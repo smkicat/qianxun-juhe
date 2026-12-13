@@ -138,6 +138,7 @@ export async function observeLocalExecutorTask(
 }
 
 export async function runOwnedTimelineRender(input: {
+    normalizeLoudness?: boolean;
     session: LocalExecutorSession;
     projectId: string;
     timeline: TimelineProject;
@@ -149,7 +150,8 @@ export async function runOwnedTimelineRender(input: {
 }): Promise<{ task: GenerationTask; result: TimelineRenderResult }> {
     assertLocalExecutorSession(input.session);
     const created = await createTimelineRenderTask(
-        { projectId: input.projectId, timeline: input.timeline, clientOperationId: input.clientOperationId },
+        { projectId: input.projectId, timeline: input.timeline, clientOperationId: input.clientOperationId,
+            ...(input.normalizeLoudness && { options: { normalizeLoudness: true } }) },
         { signal: input.session.controller.signal, expectedScope: input.session.expectedScope },
     );
     assertLocalExecutorSession(input.session);

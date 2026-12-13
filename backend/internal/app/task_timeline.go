@@ -160,6 +160,8 @@ type TimelineRenderPlanRequest struct {
 }
 
 type timelineRenderResult struct {
+	Width       int            `json:"width,omitempty"`
+	Height      int            `json:"height,omitempty"`
 	Video       map[string]any `json:"video,omitempty"`
 	ResourceID  string         `json:"resourceId"`
 	FileName    string         `json:"fileName"`

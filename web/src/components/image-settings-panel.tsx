@@ -20,6 +20,7 @@ const qualityOptions = [
     { value: "1k", label: "1K" },
     { value: "2k", label: "2K" },
     { value: "4k", label: "4K" },
+    { value: "8k", label: "8K" },
 ];
 
 type AspectOption = { value: string; label: string; width: number; height: number; icon: string; size?: string };
@@ -144,12 +145,12 @@ export function ImageSettingsTheme({ theme, children }: { theme: CanvasTheme; ch
 }
 
 export function imageQualityLabel(value: string) {
-    return ({ auto: "自动", high: "高", xhigh: "超高", max: "最高", medium: "中", low: "低", "1k": "1K", "2k": "2K", "4k": "4K" } as Record<string, string>)[value.toLowerCase()] || value || "默认";
+    return ({ auto: "自动", high: "高", xhigh: "超高", max: "最高", medium: "中", low: "低", "1k": "1K", "2k": "2K", "4k": "4K", "8k": "8K" } as Record<string, string>)[value.toLowerCase()] || value || "默认";
 }
 
 function isGrokResolutionQuality(profile: ImageCapabilityConfig) {
     const values = profile.quality.values.map((item) => item.toLowerCase());
-    return values.some((value) => ["1k", "2k", "4k"].includes(value));
+    return values.some((value) => ["1k", "2k", "4k", "8k"].includes(value));
 }
 
 export function imageSizeLabel(size: string) {

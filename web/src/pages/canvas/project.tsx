@@ -13,7 +13,7 @@ import { appHref } from "@/lib/app-routing";
 import { getDesktopAppBinding } from "@/services/desktop-runtime";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
 import { queryGenerationTask } from "@/services/api/task-center";
-import { useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
+import { normalizeRunningHubCapability, useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
 import { uploadMediaFile } from "@/services/file-storage";
 import { getActiveUserScope, scopedLocalStorage } from "@/lib/user-scope";
 import { assertUserScope, captureUserScope, userScopeMatches, type CapturedUserScope } from "@/lib/user-scope-guard";
@@ -1025,7 +1025,7 @@ function InfiniteCanvasPage() {
         closeUploadModal,
         handleImportUrl,
         closeAssetPicker,
-        createVideoNodeFromBlob,
+        createAssembledVideoNode,
         createAssetPayloadNodes,
         fileDropActive,
         handleAssetsInsert,
@@ -3271,7 +3271,8 @@ function InfiniteCanvasPage() {
                                 onUploadLocalFiles: uploadTimelineMedia,
                                 addNodeToTimelineRef: timelineAddNodeRef,
                                 addMediaToTimelineRef: timelineMediaAddRef,
-                                onCreateAssembledNode: createVideoNodeFromBlob,
+                                onCreateAssembledNode: createAssembledVideoNode,
+                                onAttachRenderedVideo: createAssembledVideoNode,
                             }}
                             character={{
                                 node: characterReferenceNode,
@@ -3400,11 +3401,34 @@ function InfiniteCanvasPage() {
                                 retrievingTaskId,
                                 superResolveNode,
                                 onCloseSuperResolve: () => setSuperResolveNodeId(null),
+                                onCreateMediaWorkflow: (workflow) => {
+                                    const source = nodesRef.current.find((node) => node.id === superResolveNode?.id);
+                                    if (readOnly || !source || !userScopeMatches(canvasCapturedScope)) return;
+                                    const position = { x: source.position.x + source.width + 100, y: source.position.y };
+                                    const node = createCanvasNode(CanvasNodeType.Config, position, {
+                                        workflowProvider: "runninghub",
+                                        generationMode: normalizeRunningHubCapability(workflow.capability, effectiveConfig.runningHub.capability),
+                                        runningHubWorkflowKind: workflow.kind === "app" ? "app" : "workflow",
+                                        runningHubWorkflowId: workflow.workflowId,
+                                        workflowTitle: workflow.title || "RunningHub 工作流",
+                                    });
+                                    node.title = workflow.title || "RunningHub 工作流";
+                                    while (nodesRef.current.some((other) => other.position.x < position.x + node.width && other.position.x + other.width > position.x &&
+                                        other.position.y < position.y + node.height && other.position.y + other.height > position.y)) position.y += node.height + 40;
+                                    node.position = position;
+                                    setNodes((current) => [...current, node]);
+                                    setConnections((current) => [...current, { id: nanoid(), fromNodeId: source.id, toNodeId: node.id }]);
+                                    setSelectedNodeIds(new Set([node.id]));
+                                    setSelectedConnectionId(null);
+                                    setSuperResolveNodeId(null);
+                                    focusNodesInView([source, node], 1.18);
+                                },
                                 onUseLocalUpscale: () => {
                                     if (superResolveNode) void upscaleImageNode(superResolveNode, { targetLongEdge: 2048, algorithm: "high" });
                                     setSuperResolveNodeId(null);
                                 },
                                 previewNode,
+                                onPreviewVideo: setPreviewNodeId,
                                 onClosePreview: () => setPreviewNodeId(null),
                                 clearConfirmOpen,
                                 onCancelClear: () => setClearConfirmOpen(false),

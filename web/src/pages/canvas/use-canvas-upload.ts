@@ -22,6 +22,8 @@ import { resourceIdFromStorageKey } from "@/services/api/resources";
 import { isReferenceHTTPSLink } from "@/services/api/reference-link-replacement";
 import { http } from "@/services/api/request";
 import { uploadMediaFile } from "@/services/file-storage";
+import { resourceFileUrl, resourceStorageKey } from "@/services/api/resources";
+import type { TimelineRenderResult } from "@/services/api/timeline-tasks";
 import { resolveImageUrl, uploadImage } from "@/services/image-storage";
 import { getProjectUnit } from "@/services/api/projects";
 import { ensureCanvasNodeAsset } from "@/services/project-asset-sync";
@@ -648,18 +650,27 @@ export function useCanvasUpload({
 
     // 组装能力闭环：把时间线合成结果（MP4 Blob）上传并创建为新的视频节点放回画布，
     // 复用上传/持久化/选中逻辑，新节点可继续编辑字幕与样式。
-    const createVideoNodeFromBlob = useCallback(async (blob: Blob, title: string): Promise<CanvasNodeData | null> => {
+    const createAssembledVideoNode = useCallback(async (output: Blob | TimelineRenderResult, title: string): Promise<CanvasNodeData | null> => {
         const guard = createOwnedCanvasUploadGuard({
             lifetime,
             canvasId,
             getLiveCanvasId: () => canvasIdRef.current,
             mounted: () => mountedRef.current,
         });
-        const progress = startUploadStatus("合成视频片段", "上传合成结果", domainProjectId ? 4 : 3);
+        const progress = startUploadStatus("合成视频片段", "读取合成结果", domainProjectId ? 4 : 3);
         try {
-            const localRuntime = isLocalRuntimeMode();
-            progress.update(localRuntime ? "保存合成结果到本地资源目录" : "上传到服务器并同步资源", 2);
-            const video = await uploadMediaFile(blob, "video", undefined, guard.expectedScope);
+            // Native rendering already owns a durable resource. Do not read it
+            // into the WebView and upload a second copy to create a canvas node.
+            progress.update(output instanceof Blob ? "保存合成结果" : "关联本机成片", 2);
+            const video = output instanceof Blob ? await uploadMediaFile(output, "video", undefined, guard.expectedScope) : {
+                storageKey: resourceStorageKey(output.resourceId),
+                url: resourceFileUrl(output.resourceId),
+                mimeType: "video/mp4",
+                bytes: output.size ?? 0,
+                durationMs: output.durationMs,
+                width: output.width,
+                height: output.height,
+            };
             if (!guard.alive()) return null;
             progress.update("更新画布节点", 3);
             const size = fitNodeSize(video.width || 1280, video.height || 720, VIDEO_NODE_MAX_SIZE.width, VIDEO_NODE_MAX_SIZE.height);
@@ -1062,7 +1073,7 @@ export function useCanvasUpload({
         closeUploadModal:()=>setUploadModalOpen(false),
         handleImportUrl,
         closeAssetPicker,
-        createVideoNodeFromBlob,
+        createAssembledVideoNode,
         createAssetPayloadNode,
         createAssetPayloadNodes,
         createImageAssetNode,

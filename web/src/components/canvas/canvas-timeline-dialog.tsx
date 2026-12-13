@@ -9,7 +9,12 @@ import { Tooltip } from "@/components/ui/base/tooltip";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 
 import { Captions, Clapperboard, FolderOpen, Library, Lock, LockOpen, Maximize2, MoreHorizontal, Music2, Plus, Scissors, Trash2, Upload, Video, Wand2, ZoomIn, ZoomOut } from "lucide-react";
-import { saveOwnedOrBrowserVideoBlob } from "@/services/desktop-media-save";
+import { downloadOwnedOrBrowserMedia, saveOwnedOrBrowserBlob, saveOwnedOrBrowserVideoBlob } from "@/services/desktop-media-save";
+import { getDesktopAppBinding } from "@/services/desktop-runtime";
+import { cancelGenerationTask } from "@/services/api/task-center";
+import { ownedResourceIdFromMediaRef, resourceStorageKey } from "@/services/api/resources";
+import type { TimelineRenderResult } from "@/services/api/timeline-tasks";
+import { beginLocalExecutorSession, localExecutorFrozenInputKey, nextLocalExecutorClientOperationId, runOwnedTimelineRender, type LocalExecutorIntentState } from "@/lib/plugins/builtin/editor/local-executor-session";
 import { captureUserScope } from "@/lib/user-scope-guard";
 
 import { CanvasTimelineRuler } from "./canvas-timeline-ruler";
@@ -23,7 +28,7 @@ import { computeSnap } from "@/lib/timeline/timeline-snap";
 import { DEFAULT_AUDIO_TRACK_ID, DEFAULT_VIDEO_TRACK_ID, normalizeTimelineProject } from "@/lib/timeline/timeline-tracks";
 import { formatTimelineTime, getTimelineTrackWidth, getFitTimelineZoom, zoomIn, zoomOut } from "@/lib/timeline/timeline-view";
 import { exportTimelineToMp4 } from "@/lib/timeline/timeline-export";
-import { getVisibleMediaClips, type TimelineRenderSource } from "@/lib/timeline/timeline-to-ffmpeg";
+import { buildSubtitleSrt, getOrderedSubtitleClips, getVisibleMediaClips, type TimelineRenderSource } from "@/lib/timeline/timeline-to-ffmpeg";
 import type { CanvasNodeData } from "@/types/canvas";
 import type { SrtEntry, TimelineClip, TimelineDirectMedia, TimelineProject } from "@/types/timeline";
 
@@ -33,6 +38,7 @@ const SNAP_THRESHOLD_PX = 8;
 const BASE_PX_PER_SECOND = 96;
 
 type CanvasTimelineDialogProps = {
+    projectId?: string;
     node: CanvasNodeData;
     open: boolean;
     nodes: CanvasNodeData[];
@@ -53,6 +59,7 @@ type CanvasTimelineDialogProps = {
     addMediaToTimelineRef?: MutableRefObject<((media: TimelineDirectMedia) => void) | null>;
     /** 把合成结果保存为新视频节点放回画布（页面层接线） */
     onCreateAssembledNode: (blob: Blob, title: string) => Promise<CanvasNodeData | null>;
+    onAttachRenderedVideo?: (result: TimelineRenderResult, title: string) => Promise<CanvasNodeData | null>;
 };
 
 export async function runTimelineDialogSaveAttempt(save: () => Promise<void>, close: () => void) {
@@ -74,6 +81,7 @@ type DragState =
     | null;
 
 export function CanvasTimelineDialog({
+    projectId,
     node,
     open,
     nodes,
@@ -88,6 +96,7 @@ export function CanvasTimelineDialog({
     addNodeToTimelineRef,
     addMediaToTimelineRef,
     onCreateAssembledNode,
+    onAttachRenderedVideo,
 }: CanvasTimelineDialogProps) {
     const { message } = App.useApp();
     const theme = canvasThemes[useActiveTheme()];
@@ -102,6 +111,10 @@ export function CanvasTimelineDialog({
     const [finalizingExport, setFinalizingExport] = useState(false);
     const finalizingExportRef = useRef(false);
     const exportControllerRef = useRef<AbortController | null>(null);
+    const renderIntent = useRef<LocalExecutorIntentState | null>(null);
+    const desktop = typeof window !== "undefined" ? getDesktopAppBinding() : undefined;
+    const savePackage = desktop?.SaveTimelinePackage;
+    const nativeRender = projectId && desktop?.SaveOwnedMedia;
     useEffect(() => {
         if (!open) exportControllerRef.current?.abort();
         return () => exportControllerRef.current?.abort();
@@ -587,13 +600,92 @@ export function CanvasTimelineDialog({
         setExportDetail("");
     };
 
+    const beginExportFinalization = () => {
+        finalizingExportRef.current = true;
+        setFinalizingExport(true);
+    };
+
+    const handleNativeExport = async (action: "project" | "subtitles" | "mp4" | "normalize" | "insert") => {
+        if (exportControllerRef.current) return;
+        const controller = new AbortController();
+        exportControllerRef.current = controller;
+        setExporting(true);
+        setExportPercent(0);
+        try {
+            if (action === "subtitles") {
+                if (desktop?.SaveTimelineSubtitles) {
+                    setExportDetail("正在保存字幕");
+                    beginExportFinalization();
+                    if (await desktop.SaveTimelineSubtitles({ ...draft, clips: getOrderedSubtitleClips(draft) })) message.success("字幕已导出");
+                    return;
+                }
+                const srt = buildSubtitleSrt(getOrderedSubtitleClips(draft));
+                if (!srt) throw new Error("没有可导出的字幕");
+                beginExportFinalization();
+                setExportDetail("正在保存字幕");
+                const saved = await saveOwnedOrBrowserBlob("时间线字幕.srt", new Blob([srt], { type: "application/x-subrip;charset=utf-8" }));
+                if (saved === "saved") message.success("字幕已导出");
+                return;
+            }
+            const media = getVisibleMediaClips(draft);
+            const byId = new Map(nodes.map((item) => [item.id, item]));
+            const clips = media.map((clip) => {
+                if (clip.kind === "subtitle") throw new Error("字幕不能用作原始媒体");
+                const source = clip.directMedia ?? byId.get(clip.nodeId)?.metadata;
+                const id = ownedResourceIdFromMediaRef(source?.storageKey, clip.directMedia?.url || source?.content);
+                if (!id) throw new Error(`请先将「${clip.title || "未入库素材"}」保存到本机，或使用浏览器导出`);
+                return { ...clip, directMedia: { id: clip.nodeId, storageKey: resourceStorageKey(id), kind: clip.kind, title: "" } };
+            });
+            const timeline = normalizeTimelineProject({ ...draft, clips: [...clips, ...getOrderedSubtitleClips(draft)] });
+            if (action === "project" && savePackage) {
+                beginExportFinalization();
+                setExportDetail("正在打包剪辑工程和本机原件");
+                if (await savePackage(timeline)) message.success("工程包已保存。解压后导入 FCPXML，如素材离线，请重连 Media 文件夹。");
+                return;
+            }
+            if (!projectId || !nativeRender || action === "project") throw new Error("当前窗口未启用本机导出");
+            const normalizeLoudness = action === "normalize";
+            const session = beginLocalExecutorSession(projectId, { controller, getLiveProjectId: () => projectId });
+            const frozenInputKey = localExecutorFrozenInputKey([projectId, timeline, action]);
+            const clientOperationId = nextLocalExecutorClientOperationId(renderIntent.current, frozenInputKey);
+            renderIntent.current = { clientOperationId, frozenInputKey };
+            setExportDetail("正在提交本机渲染任务");
+            const { result } = await runOwnedTimelineRender({
+                session, projectId, timeline, clientOperationId, normalizeLoudness,
+                onCreated(task) {
+                    renderIntent.current = { clientOperationId, frozenInputKey, submittedTaskId: task.id };
+                    controller.signal.addEventListener("abort", () => {
+                        void cancelGenerationTask(task.id, session.expectedScope).catch(() => message.warning("未确认取消，请在任务中心核对"));
+                    }, { once: true });
+                },
+                onTaskUpdate(task) {
+                    setExportDetail(task.stage || "正在本机渲染");
+                    setExportPercent(task.progress || 0);
+                },
+            });
+            beginExportFinalization();
+            if (action === "insert" && onAttachRenderedVideo) {
+                setExportDetail("正在关联本机成片");
+                const created = await onAttachRenderedVideo(result, (node.title || "成片") + "-新片段");
+                if (created) message.success("本机成片已加入画布");
+                return;
+            }
+            setExportDetail("正在保存成片");
+            const saved = await downloadOwnedOrBrowserMedia({ resourceId: result.resourceId, fileName: (node.title || "成片") + ".mp4" });
+            if (saved === "saved") message.success("成片导出完成");
+        } catch (error) {
+            if (!controller.signal.aborted) message.error(error instanceof Error ? error.message : "导出失败");
+        } finally {
+            finishExport();
+        }
+    };
+
     const handleExport = async () => {
         if (exportControllerRef.current) return;
         const expectedScope = captureUserScope();
         try {
             const blob = await runExport();
-            finalizingExportRef.current = true;
-            setFinalizingExport(true);
+            beginExportFinalization();
             setExportDetail("正在保存成片");
             const saved = await saveOwnedOrBrowserVideoBlob((node.title || "成片") + ".mp4", blob, expectedScope);
             if (saved === "saved") message.success("成片导出完成");
@@ -607,10 +699,10 @@ export function CanvasTimelineDialog({
     // 组装能力闭环：合成结果不落地下载，而是作为新视频节点放回画布，可继续编辑字幕与样式。
     const handleCreateAssembledNode = async () => {
         if (exportControllerRef.current) return;
+        if (nativeRender && onAttachRenderedVideo) return handleNativeExport("insert");
         try {
             const blob = await runExport();
-            finalizingExportRef.current = true;
-            setFinalizingExport(true);
+            beginExportFinalization();
             setExportDetail("正在保存新片段");
             const created = await onCreateAssembledNode(blob, (node.title || "成片") + "-新片段");
             if (created) message.success("已生成新视频片段并放到画布，可继续编辑字幕与样式");
@@ -1012,8 +1104,18 @@ export function CanvasTimelineDialog({
                     <span className="text-xs opacity-60">
                         总时长 {formatTimelineTime(durationMs)} · {draft.clips.length} 个片段 · {draft.tracks.length} 条轨道
                     </span>
-                    <div className="ml-auto flex items-center gap-2">
-                        <Button size="small" type="primary" icon={<Clapperboard className="size-3.5" />} loading={exporting} disabled={!hasVideoClips} onClick={() => void handleExport()}>
+                    <div className="ml-auto flex flex-wrap items-center gap-2">
+                        <Dropdown trigger={["click"]} disabled={saving || exporting} menu={{ items: [
+                            ...(nativeRender ? [
+                                { key: "normalize", label: "响度均衡 MP4（目标 −16 LUFS）", disabled: !hasVideoClips, onClick: () => void handleNativeExport("normalize") },
+                                { key: "wasm", label: "浏览器导出 MP4", disabled: !hasVideoClips, onClick: () => void handleExport() },
+                            ] : []),
+                            ...(savePackage ? [{ key: "project", label: "剪辑工程包（FCPXML、原件、字幕）", disabled: !hasVideoClips, onClick: () => void handleNativeExport("project") }] : []),
+                            { key: "srt", label: "导出字幕 SRT", disabled: !getOrderedSubtitleClips(draft).length, onClick: () => void handleNativeExport("subtitles") },
+                        ] }}>
+                            <Button size="small">更多导出</Button>
+                        </Dropdown>
+                        <Button size="small" type="primary" icon={<Clapperboard className="size-3.5" />} loading={exporting} disabled={!hasVideoClips} onClick={() => void (nativeRender ? handleNativeExport("mp4") : handleExport())}>
                             导出成片
                         </Button>
                         <Button size="small" icon={<Wand2 className="size-3.5" />} loading={exporting} disabled={!hasVideoClips} onClick={() => void handleCreateAssembledNode()}>

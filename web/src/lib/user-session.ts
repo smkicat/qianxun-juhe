@@ -89,7 +89,7 @@ export function localWorkspaceConfig(config: AiConfig): AiConfig {
         config: {
             ...config,
             channels: config.channels.filter((channel) => channel.scope !== "system" && !isSystemProxyBaseUrl(channel.baseUrl)),
-            runningHub: { ...defaultConfig.runningHub },
+            runningHub: config.runningHub?.desktopConfigured ? config.runningHub : { ...defaultConfig.runningHub },
         },
     }).config;
 }
