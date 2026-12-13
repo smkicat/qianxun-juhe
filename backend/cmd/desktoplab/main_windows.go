@@ -102,12 +102,18 @@ func runDesktop() error {
 }
 
 type workspace struct {
-	referenceMu sync.RWMutex
-	ready       chan struct{}
-	openErr     error
-	rt          *bootstrap.Runtime
-	dir         string
-	saveDialog  func(mygo.SaveDialogOptions) (string, error)
+	windows      map[*mygo.Window]*canvasWindow
+	main         *mygo.Window
+	tray         *mygo.Tray
+	hidden       bool
+	quitting     bool
+	checkingQuit bool
+	referenceMu  sync.RWMutex
+	ready        chan struct{}
+	openErr      error
+	rt           *bootstrap.Runtime
+	dir          string
+	saveDialog   func(mygo.SaveDialogOptions) (string, error)
 }
 
 // Initialize SQLite and the WebView2 profile concurrently after the instance
@@ -226,14 +232,6 @@ func (a *workspace) UploadReferenceMedia(ctx context.Context, ids []string) (map
 	return a.rt.UploadReferenceMedia(ctx, ids)
 }
 
-func (a *workspace) SetDarkTheme(dark bool) {
-	if dark {
-		mygo.Theme.SetSource(mygo.ThemeDark)
-		return
-	}
-	mygo.Theme.SetSource(mygo.ThemeLight)
-}
-
 func (a *workspace) SaveOwnedMedia(ctx context.Context, name, id string) (bool, error) {
 	return a.save(ctx, name, func(dest string) error { return a.rt.CopyOwnedResourceTo(id, dest) })
 }
@@ -317,10 +315,26 @@ func (a *workspace) run(web fs.FS, fixtures http.Handler, script string) error {
 		default:
 		}
 		mygo.Theme.SetSource(mygo.ThemeLight)
-		win := mygo.NewWindow(mygo.WindowOptions{
-			Title: "千寻聚合 · 正在打开工作区", Hidden: fixtures != nil, Width: 1280, Height: 800,
-			URL: "/", Page: mygo.PageOptions{PreloadScript: bridge + "\n" + script},
+		a.windows = make(map[*mygo.Window]*canvasWindow)
+		a.hidden = fixtures != nil
+		win := a.newWindow("", script)
+		a.main = win
+		mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
+			if a.quitting || a.checkingQuit {
+				e.PreventDefault()
+				return
+			}
+			a.checkingQuit = true
+			defer func() { a.checkingQuit = false }()
+			for current := range a.windows {
+				if !a.flushWindow(current) {
+					e.PreventDefault()
+					return
+				}
+			}
+			a.quitting = true
 		})
+		mygo.App.OnQuitCanceled(func() { a.quitting = false })
 		go func() {
 			<-a.ready
 			if win.IsDestroyed() {
@@ -333,19 +347,7 @@ func (a *workspace) run(web fs.FS, fixtures http.Handler, script string) error {
 			}
 			win.SetTitle("千寻聚合")
 		}()
-		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) {
-			if !workspacePage(e.URL) {
-				e.PreventDefault()
-			}
-		})
-		win.Page().SetWindowOpenHandler(func(mygo.WindowOpenRequest) *mygo.WindowOptions { return nil })
-		show := func() {
-			if win.IsMinimized() {
-				win.Restore()
-			}
-			win.Show()
-			win.Focus()
-		}
+		show := func() { a.showWindow(win) }
 		mygo.App.OnSecondInstance(func([]string, string) { show() })
 		if fixtures != nil {
 			return
@@ -367,16 +369,7 @@ func (a *workspace) run(web fs.FS, fixtures http.Handler, script string) error {
 			log.Print("tray unavailable, close exits application")
 			return
 		}
-		quitting := false
-		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
-		mygo.App.OnQuitCanceled(func() { quitting = false })
-		win.OnClose(func(e *mygo.CloseEvent) {
-			if quitting || !tray.Visible() {
-				return
-			}
-			e.PreventDefault()
-			win.Hide()
-		})
+		a.tray = tray
 	})
 	if err := mygo.App.Run(); err != nil {
 		return fmt.Errorf("MyGo: %w", err)

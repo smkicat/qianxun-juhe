@@ -301,6 +301,12 @@
         await video.play();
         await ended;
         video.remove();
+        if (step === "edit") await checkWindows(api, host, url.split("/")[3]);
+        if (step === "reopen") {
+            stage = "windows-reopen";
+            check((await api("/canvas-projects/lab-notes")).project.nodes[0].title === "独立窗口修改");
+            check((await api("/canvas-projects/lab-empty")).project.title === "主窗口修改");
+        }
         if (step === "edit") {
             stage = "storage";
             const storage = await host.ReferenceStorageSettings();
@@ -507,9 +513,88 @@
         check(loop === "split");
         stage = "protocol";
         const protocol = await events("/lab.events");
-        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved regions=saved outline_locate=ok starter=ok export_mp4=ok" : "source_export=ok";
+        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved regions=saved outline_locate=ok starter=ok export_mp4=ok" : "source_export=ok windows=ok";
         await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok versions=ok projects=4 video=ended " + mediaCheck + " loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
     }
+    async function checkWindows(api, host, resourceId) {
+        const child = action => window.mygo.call("Probe.Child", action);
+        const poll = async predicate => {
+            for (let i = 0; i < 100; i++) {
+                if (await predicate()) return;
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            check(false);
+        };
+        stage = "windows-route";
+        let refused = false;
+        try { await host.OpenCanvasWindow("../settings#bad"); } catch { refused = true; }
+        check(refused);
+        location.hash = "#/canvas";
+        const more = () => document.querySelector('button[aria-label="分镜表 画布操作"]');
+        await waitFor(more);
+        stage = "windows-menu";
+        more().click();
+        const menu = () => [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent.trim() === "在新窗口打开");
+        await waitFor(menu);
+        menu().click();
+        await poll(async () => {
+            const state = await child("state");
+            stage = "windows-child-" + state;
+            return state === "ok";
+        });
+        stage = "windows-duplicate";
+        check(await host.OpenCanvasWindow("lab-notes") === "focused");
+        check(await child("state") === "ok");
+        check(!await host.ClaimCanvas("lab-notes"));
+        stage = "windows-removal";
+        check(!await host.BeginCanvasRemoval(["lab-draft", "lab-notes"]));
+        check(await host.BeginCanvasRemoval(["lab-draft"]));
+        check(!await host.ClaimCanvas("lab-draft"));
+        await host.EndCanvasRemoval();
+        check(await host.ClaimCanvas("lab-draft"));
+        await host.ReleaseCanvas("lab-draft");
+        stage = "windows-deep-link";
+        location.hash = "#/canvas/lab-notes";
+        await waitFor(() => location.hash === "#/canvas" && more());
+        check(await child("state") === "ok");
+        stage = "windows-main";
+        location.hash = "#/canvas/lab-empty";
+        const rename = () => document.querySelector('button[aria-label="重命名画布"]');
+        await waitFor(() => rename() && host.saveBeforeClose);
+        check(await host.OpenCanvasWindow("lab-empty") === "focused");
+        stage = "windows-save-rejection";
+        check(await child("reject") === "ok");
+        check(await child("close") === "retained");
+        check(await host.OpenCanvasWindow("lab-notes") === "focused");
+        stage = "windows-media";
+        const processing = api("/video-edits", {
+            resourceId, operation: "cover", sourceWidth: 1280, sourceHeight: 720,
+            regions: [{ x: 80, y: 100, width: 160, height: 50 }],
+        }, "POST");
+        await poll(async () => await child("processing") === "processing");
+        stage = "windows-edit-both";
+        rename().click();
+        await waitFor(() => document.querySelector('input[aria-label="画布名称"]'));
+        const input = document.querySelector('input[aria-label="画布名称"]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "主窗口修改");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await waitFor(() => input.value === "主窗口修改");
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        const edit = await child("edit");
+        stage = "windows-edit-" + edit;
+        check(edit === "ok");
+        stage = "windows-close";
+        check(await child("close") === "closed");
+        check(await child("state") === "absent-1");
+        stage = "windows-media-result";
+        const [output] = (await processing).outputs;
+        check(output.id !== resourceId && output.width === 1280 && output.height === 720 && Math.abs(output.durationMs - 6000) < 150);
+        stage = "windows-flush";
+        check(await host.saveBeforeClose());
+        check((await api("/canvas-projects/lab-notes")).project.nodes[0].title === "独立窗口修改");
+        check((await api("/canvas-projects/lab-empty")).project.title === "主窗口修改");
+    }
+
     async function checkCharacterVersions(step, api) {
         const click = async (name) => {
             const find = () => [...document.querySelectorAll("button,a")].find(el => el.offsetWidth &&

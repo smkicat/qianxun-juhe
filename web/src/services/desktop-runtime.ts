@@ -27,6 +27,13 @@ export type DesktopUpdateState = {
 };
 
 export type DesktopRuntimeBinding = {
+    OpenCanvasWindow?: (id: string) => Promise<"opened" | "focused">;
+    BeginCanvasRemoval?: (ids: string[]) => Promise<boolean>;
+    EndCanvasRemoval?: () => Promise<void>;
+    ClaimCanvas?: (id: string) => Promise<boolean>;
+    ReleaseCanvas?: (id: string) => Promise<void>;
+    SetCanvasTitle?: (id: string, title: string) => Promise<void>;
+    saveBeforeClose?: () => Promise<boolean>;
 	DepthComponentStatus?: (refresh: boolean) => Promise<DepthComponentState>;
 	DownloadDepthComponents?: () => Promise<DepthComponentState>;
 	PauseDepthComponentDownload?: () => Promise<DepthComponentState>;

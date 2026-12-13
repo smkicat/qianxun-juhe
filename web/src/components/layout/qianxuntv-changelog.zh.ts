@@ -1,6 +1,14 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.11",
+        changes: [
+            "Windows 版全新 MyGo 架构支持多窗口。在项目卡片的「更多操作」中选择「在新窗口打开」，可同时编辑不同画布。",
+            "重复打开同一画布会切回原窗口。关闭独立窗口前先保存，保存失败时保留窗口。",
+            "项目库切回时只重新读取发生变化或尚未确认的画布详情。修复旧项目超出首批 50 个后可能无法显示的问题。",
+        ],
+    },
+    {
         version: "v0.3.10",
         changes: [
             "全新 MyGo 架构的 Windows 版支持本机视频区域处理。选中已入库视频，打开「视频处理 → 裁切与打码」。",

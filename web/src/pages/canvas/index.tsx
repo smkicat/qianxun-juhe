@@ -20,6 +20,7 @@ import { exportCanvasProjects } from "@/lib/canvas/canvas-export";
 import { restoreCanvasArchive } from "@/lib/canvas/canvas-archive-restore";
 import { createCanvasLibraryFolder, deleteCanvasLibraryFolder, hydrateCanvasLibraryFolders, persistCanvasFolderCover, renameCanvasLibraryFolder } from "@/lib/canvas/canvas-folder-storage";
 import { reportOwnedMediaSave } from "@/services/desktop-media-save";
+import { getDesktopAppBinding } from "@/services/desktop-runtime";
 import { loadCanvasProjectForEditing, saveRemoteUserDataNow } from "@/services/local-workspace-sync";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
 import { usesBrowserLocalResourceStore } from "@/services/workspace-resource-storage";
@@ -40,6 +41,7 @@ const CanvasDeleteProjectsDialog = lazy(() => import("@/components/canvas/canvas
 export default function CanvasPage() {
     const canvasHealth = useSyncExternalStore(subscribeCanvasHydrationHealth,getCanvasHydrationHealth);
     const { message } = App.useApp();
+    const openWindow = typeof window !== "undefined" && getDesktopAppBinding()?.OpenCanvasWindow;
     const brandName = useAppearanceStore((state) => state.appearance.brandName);
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
@@ -73,10 +75,13 @@ export default function CanvasPage() {
     useEffect(() => {
         if (!hydrated || !isLocalWorkspaceMode()) return;
         void hydrateLocalCanvasProjectsFromBackend();
+        const refreshLibrary = () => { void hydrateLocalCanvasProjectsFromBackend(); };
+        if (openWindow) window.addEventListener("focus", refreshLibrary);
         void hydrateCanvasLibraryFolders().catch((error) => {
             message.error(error instanceof Error ? error.message : "文件夹列表读取失败");
         });
-    }, [hydrated, message]);
+        return () => window.removeEventListener("focus", refreshLibrary);
+    }, [hydrated, message, openWindow]);
     const [debouncedKeyword, setDebouncedKeyword] = useState("");
     useEffect(() => {
         const timer = window.setTimeout(() => setDebouncedKeyword(keyword.trim()), 250);
@@ -393,6 +398,9 @@ export default function CanvasPage() {
                                     setDeleteIds([project.id]);
                                 }}
                                 onClick={() => enterProject(project.id)}
+                                onOpenWindow={openWindow && !forwardedQuery ? () => {
+                                    void openWindow(project.id).catch(() => message.error("无法打开画布窗口，请重试"));
+                                } : undefined}
                                 onPrefetch={preloadProject}
                             />
                         ))}

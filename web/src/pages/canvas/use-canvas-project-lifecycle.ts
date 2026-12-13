@@ -16,7 +16,7 @@ import { listAddedSkills, type Skill } from "@/services/api/skills";
 import { forceOverwriteRemoteCanvasSync, hasRemoteUserDataSyncSession, loadCanvasProjectForEditing, saveRemoteUserDataNow, subscribeCanvasRefresh } from "@/services/local-workspace-sync";
 import { createWorkspaceCanvasProject, deleteWorkspaceCanvasProjects } from "@/services/workspace-project-repository";
 import { flushCanvasStorePersistence, useCanvasStore, type CanvasProject } from "@/stores/canvas/use-canvas-store";
-import { hasUnconfirmedCanvasEdits, holdExternalCanvasRevisionForEditor, scheduleLocalCanvasBackendSync, syncLocalCanvasProjectToBackend } from "@/services/local-workspace-repository";
+import { getUnconfirmedCanvasDiagnostic, hasUnconfirmedCanvasEdits, holdExternalCanvasRevisionForEditor, scheduleLocalCanvasBackendSync, syncLocalCanvasProjectToBackend } from "@/services/local-workspace-repository";
 import { isCanvasSubmitControlError } from "@/services/canvas-revision-conflict";
 import { assertUserScope, captureUserScope, userScopeMatches } from "@/lib/user-scope-guard";
 import { useCanvasHistoryStore } from "@/stores/canvas/use-canvas-history-store";
@@ -25,6 +25,7 @@ import { projectSyncProgress, useSyncProgressStore } from "@/stores/use-sync-pro
 import { readCanvasSyncDrafts } from "@/services/canvas-sync-drafts";
 import { useUserStore } from "@/stores/use-user-store";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
+import { getDesktopAppBinding } from "@/services/desktop-runtime";
 import type { CanvasAssistantSession, CanvasConnection, CanvasNodeData, ViewportTransform } from "@/types/canvas";
 import type { CanvasHistorySnapshot } from "./use-canvas-history";
 
@@ -105,6 +106,11 @@ export function useCanvasProjectLifecycle({
     const updateProject = useCanvasStore((state) => state.updateProject);
     const renameProject = useCanvasStore((state) => state.renameProject);
     const currentProject = useCanvasStore((state) => state.projects.find((project) => project.id === projectId));
+    useEffect(() => {
+        if (projectLoaded && currentProject) {
+            void getDesktopAppBinding()?.SetCanvasTitle?.(projectId, currentProject.title).catch(() => undefined);
+        }
+    }, [projectLoaded, projectId, currentProject?.title]);
     const [addedSkills, setAddedSkills] = useState<Skill[]>([]);
     const [loadError, setLoadError] = useState("");
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -190,7 +196,7 @@ export function useCanvasProjectLifecycle({
 
         const load = async () => {
             const cachedProject = useCanvasStore.getState().projects.find((p) => p.id === projectId);
-            if (!latest && !historyRestore && cachedProject) {
+            if (!latest && !historyRestore && cachedProject && !getDesktopAppBinding()?.ClaimCanvas) {
                 traceCanvasGraph("editor.load.cache", { cached: cachedProject });
                 // 本地已有该画布的持久化缓存：先以本地数据秒开渲染，彻底消除白屏与等待
                 applyRestoredProject(cachedProject);
@@ -464,6 +470,25 @@ export function useCanvasProjectLifecycle({
         await flushCanvasStorePersistence();
         if (localMode) await syncLocalCanvasProjectToBackend(projectId);
     }, [activeChatId, backgroundMode, canvasAppearance, chatSessions, connectionsRef, localMode, nodesRef, projectId, projectLoaded, showImageInfo, updateProject, viewportRef]);
+
+    useLayoutEffect(() => {
+        const desktop = getDesktopAppBinding();
+        if (!desktop?.ClaimCanvas || !projectLoaded) return;
+        desktop.saveBeforeClose = async () => {
+            try {
+                await persistLocalEdits();
+                const pending = getUnconfirmedCanvasDiagnostic(projectId);
+                if (!pending) return true;
+                message.warning(pending.reason === "pending" ? "仍有编辑正在保存，请稍后再关闭" : "有尚未确认的画布修改，请检查版本后再关闭");
+                return false;
+            } catch {
+                // Leave the editor and its recovery state intact on any failure.
+            }
+            message.error("画布尚未保存，请检查版本冲突或磁盘空间后重试");
+            return false;
+        };
+        return () => { delete desktop.saveBeforeClose; };
+    }, [message, persistLocalEdits, projectId, projectLoaded]);
 
     const reloadLatestCanvasProject = useCallback(async () => {
         await persistLocalEdits();

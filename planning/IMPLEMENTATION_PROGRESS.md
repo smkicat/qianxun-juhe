@@ -6,6 +6,16 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows 多窗口、保存与项目列表
+
+QTV-SHELL-003 复用同一进程的本机服务和 WebView2 配置。独立编辑器只接收画布 ID，原生宿主构造固定路由。项目卡片和直接路由共用同一窗口归属检查。删除画布期间禁止其他窗口同时取得编辑权，关闭独立窗口或从托盘退出前检查保存结果。
+
+- 初次联调发现显式保存成功后，旧自动保存计时器导致关闭检查误判。修复后只清除本次保存前已经安排且未被更新的计时器。若窗口仍有未确认改动则继续保留。
+- 本机 Windows 隐藏窗口 `TestFreshDesktop` 从项目菜单实际创建第二个原生窗口，检查标题、重复打开、直接链接、删除互斥和模拟保存拒绝。在主窗口执行视频处理，分别改动主画布标题与独立窗口节点，关闭后取得视频产物，重启核对两项改动。隐藏窗口验证了窗口归属与数量，未验证操作系统前台抢焦点。
+- 前端类型检查和 ESLint 通过。16 个测试文件共 151 项通过，含自动保存、操作日志、旧版本冲突和项目库读取。用 51 个模拟画布验证启动首批读取 50 个，随后只读取剩余一个，修改一个版本后仅重读这一份详情。
+- Go `internal/app` 五个创建审批用例通过。并发执行同一已批准请求只生成一个任务，失败回滚、过期执行配置和后续手动编辑保护也已核对。未用真实账号发起付费请求，双窗口审批界面、Mac 和崩溃恢复待验收。
+- 矩阵仍为 20 个模块、80 项，69 项局部验证、3 项历史记录、8 项明确缺口。
+
 ## 2026-12-13 · Windows v0.3.10 正式发布与验收
 
 [GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.10) 与[发行记录](../release/published-v0.3.10.json) 对应源码 `9bb635332ea3204894c7bc02d0ef9c0af5606648`。Windows x64 安装包 SHA256 为 `73cb50cd91fb2faf2861e0f6f564e4e1bd56e9b44d74b8584f2f711eeb6dc98a`。修正选区工具条后通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49057194011)、[导演台](https://github.com/smkicat/qianxun-juhe/actions/runs/49057194009)、[Windows 构建和安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49057209491)、[预发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49058521797)和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49058707468)。

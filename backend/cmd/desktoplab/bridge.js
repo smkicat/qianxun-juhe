@@ -4,10 +4,21 @@
     const desktop = {};
     for (const name of [
         "RuntimeConfig", "StorageSettings", "SaveOwnedMedia", "SaveOwnedArtifact",
+        "OpenCanvasWindow", "SetCanvasTitle",
+        "BeginCanvasRemoval", "EndCanvasRemoval",
         "DepthComponentStatus", "DownloadDepthComponents", "PauseDepthComponentDownload",
         "ReferenceStorageSettings", "SaveReferenceStorage", "TestReferenceStorage", "UploadReferenceMedia",
     ]) {
         desktop[name] = (...args) => window.mygo.call("DesktopApp." + name, ...args);
+    }
+    // Keep route changes ordered across quick navigation and React remounts.
+    let route = Promise.resolve();
+    for (const method of ["ClaimCanvas", "ReleaseCanvas"]) {
+        desktop[method] = id => {
+            const next = route.then(() => window.mygo.call("DesktopApp." + method, id));
+            route = next.catch(() => {});
+            return next;
+        };
     }
     window.go = { main: { DesktopApp: desktop } };
     // AppProviders owns both the workspace and independent canvas theme.

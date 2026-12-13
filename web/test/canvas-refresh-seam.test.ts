@@ -119,6 +119,7 @@ const {
     hasUnconfirmedCanvasEdits,
     refreshLocalCanvasProjectIfChanged,
     resetLocalCanvasBackendSaveState,
+    scheduleLocalCanvasBackendSync,
     syncLocalCanvasProjectToBackend,
 } = await import("@/services/local-workspace-repository");
 const { canvasExternalRevisionConflict, clearCanvasExternalRevisionConflict, useCanvasStore } = await import("@/stores/canvas/use-canvas-store");
@@ -176,6 +177,16 @@ beforeEach(() => {
 });
 
 describe("画布刷新接缝（服务端基线）", () => {
+    test("关闭窗口时显式提交已包含的自动保存不再阻止关闭", async () => {
+        await establishConfirmedBaseline();
+        useCanvasStore.getState().updateProject("c1", { title: "关闭前修改" });
+        scheduleLocalCanvasBackendSync("c1");
+        expect(hasUnconfirmedCanvasEdits("c1")).toBe(true);
+        await syncLocalCanvasProjectToBackend("c1");
+        expect(hasUnconfirmedCanvasEdits("c1")).toBe(false);
+        expect(server.posts).toHaveLength(1);
+    });
+
     test("刷新通知抛错仍完成投影，基线与 live 一致", async () => {
         await establishConfirmedBaseline();
         replaceServerDocument(canvas(4, { title: "外部新增内容" }));

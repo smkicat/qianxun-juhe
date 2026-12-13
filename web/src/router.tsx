@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation, useParams } from "react-router";
 
 import { createWorkspaceRouter } from "@/lib/app-routing";
@@ -7,6 +7,7 @@ import { loadAgentsPage, loadAssetsPage, loadCanvasPage, loadCanvasProjectPage, 
 import { CanvasRefreshShell } from "@/pages/canvas/canvas-refresh-shell";
 import RouteErrorPage from "@/pages/route-error";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
+import { getDesktopAppBinding } from "@/services/desktop-runtime";
 
 const AgentsPage = lazy(loadAgentsPage);
 const AssetsPage = lazy(loadAssetsPage);
@@ -37,6 +38,30 @@ function WorkspaceLayout() {
     const isCanvasProjectRoute = pathname.startsWith("/canvas/");
     const fallback = isCanvasProjectRoute ? <CanvasRefreshShell /> : <FullScreenLoader label="正在打开创作空间" detail="准备当前页面" />;
     return <Suspense fallback={fallback}><UserLayout><Outlet /></UserLayout></Suspense>;
+}
+
+// The host arbitrates direct links, history navigation and project cards
+// before the editor mounts and starts autosaving.
+function CanvasWindowRoute() {
+    const { id = "" } = useParams();
+    const desktop = getDesktopAppBinding();
+    const [access, setAccess] = useState<{ id: string; granted: boolean }>();
+    useEffect(() => {
+        if (!desktop?.ClaimCanvas) return;
+        let active = true;
+        void desktop.ClaimCanvas(id).then(granted => {
+            if (active) setAccess({ id, granted });
+        }, () => {
+            if (active) setAccess({ id, granted: false });
+        });
+        return () => {
+            active = false;
+            void desktop.ReleaseCanvas?.(id).catch(() => undefined);
+        };
+    }, [desktop, id]);
+    if (!desktop?.ClaimCanvas) return <CanvasProjectPage />;
+    if (access?.id !== id) return <CanvasRefreshShell />;
+    return access.granted ? <CanvasProjectPage /> : <Navigate to="/canvas" replace />;
 }
 
 function LocalAwareProjectRoute() {
@@ -131,7 +156,7 @@ export const router = createWorkspaceRouter([
                 element: <LocalAwareProjectRoute />,
             },
             { path: "/canvas", element: deferred(<CanvasPage />) },
-            { path: "/canvas/:id", element: <CanvasProjectPage /> },
+            { path: "/canvas/:id", element: <CanvasWindowRoute /> },
         ],
     },
     { path: "*", element: fullScreenDeferred(<NotFound />) },

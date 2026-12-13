@@ -100,6 +100,7 @@ func TestMain(m *testing.M) {
 }
 
 type Probe struct {
+	host      *workspace
 	result    chan string
 	started   time.Time
 	step      string
@@ -111,6 +112,78 @@ func (a *Probe) Scenario() map[string]string {
 }
 
 func (a *Probe) Theme() string { return string(mygo.Theme.Source()) }
+
+// Fixed commands only, compiled into the disposable native test binary.
+func (a *Probe) Child(action string) string {
+	var child *mygo.Window
+	var count int
+	mygo.RunOnMain(func() {
+		child = a.host.canvasOwner("lab-notes")
+		count = len(a.host.windows)
+	})
+	if child == nil || child == a.host.main {
+		return fmt.Sprintf("absent-%d", count)
+	}
+	if count != 2 {
+		return "duplicate"
+	}
+	var script string
+	switch action {
+	case "processing":
+		entries, err := os.ReadDir(a.host.dir)
+		if err != nil {
+			return "unavailable"
+		}
+		for _, entry := range entries {
+			if entry.IsDir() && strings.HasPrefix(entry.Name(), ".video-edit-") {
+				return "processing"
+			}
+		}
+		return "idle"
+	case "state":
+		if child.Title() != "分镜表 · 千寻聚合" {
+			return "loading"
+		}
+		script = `Boolean(document.querySelector('.canvas-editor-shell [data-node-id="lab-note"]') && window.go.main.DesktopApp.saveBeforeClose)`
+	case "edit":
+		script = `const find = async selector => {
+				for(let i=0; i<40; i++) {
+					const element=document.querySelector(selector);
+					if(element) return element;
+					await new Promise(resolve=>setTimeout(resolve,25));
+				}
+				throw new Error("missing control");
+			};
+			const title = await find('[data-node-id="lab-note"] button[aria-label^="编辑节点名称"]');
+			title.click();
+			const input=await find('input[aria-label="节点名称"]');
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"独立窗口修改");
+			input.dispatchEvent(new Event("input",{bubbles:true}));
+			await Promise.resolve();
+			input.dispatchEvent(new FocusEvent("focusout",{bubbles:true}));
+			return Boolean(await find('button[title="独立窗口修改"]'))`
+	case "reject":
+		script = `const app=window.go.main.DesktopApp;const save=app.saveBeforeClose;app.saveBeforeClose=async()=>{app.saveBeforeClose=save;return false};return true`
+	case "close":
+		child.Close()
+		if child.IsDestroyed() {
+			return "closed"
+		}
+		return "retained"
+	default:
+		return "unknown"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	value, err := child.Page().EvalContext(ctx, script)
+	if err != nil {
+		return "page-error"
+	}
+	if value == true {
+		return "ok"
+	}
+	return "not-ready"
+}
 
 func (a *Probe) Report(result string) {
 	select {
@@ -146,6 +219,7 @@ func runHost(step, dir string) error {
 		workspaceDir = filepath.Join(dir, "sample.mp4")
 	}
 	host := startWorkspace(workspaceDir)
+	app.host = host
 	defer host.close()
 	// No API, credentials or workspace content is served by this test stream.
 	stream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -168,8 +242,12 @@ func runHost(step, dir string) error {
 	watch := func(quit func()) {
 		select {
 		case result := <-app.result:
+			if strings.HasPrefix(result, "FAIL ") && regexp.MustCompile(`^[0-9A-Za-z =,._-]{1,320}$`).MatchString(result) {
+				fmt.Printf("LAB %s %s before quit\n", step, result)
+			}
 			status <- result
 		case <-time.After(75 * time.Second):
+			fmt.Println("LAB timeout waiting for", step)
 			status <- "FAIL host=timeout"
 		}
 		quit()

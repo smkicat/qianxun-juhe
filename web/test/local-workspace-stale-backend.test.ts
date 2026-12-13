@@ -121,8 +121,16 @@ export let remoteProject: any;
 export let remoteProjects: any[] = [];
 let failurePath = "";
 export const setRequestFailure = (path: string) => { failurePath=path; };
-export const setRemoteProject = (next: any) => { failurePath=""; remoteProject = next; remoteProjects = next ? [{ id: next.id }] : []; };
-export const http = { get: async (path: string) => { if(path===failurePath) throw new Error("read failed"); return path === "/canvas-projects" ? { projects: remoteProjects } : { project: remoteProject }; } };
+export const setRemoteProject = (next: any) => { failurePath=""; remoteProject = next; remoteProjects = next ? [{ id: next.id, revision: next.revision }] : []; };
+export const detailReads: string[] = [];
+export const setLibrary = (items: any[]) => { remoteProjects = items; detailReads.length = 0; };
+export const http = { get: async (path: string, options: any) => {
+  if(path===failurePath) throw new Error("read failed");
+  if(path==="/canvas-projects") return { projects: options?.params?.page ? remoteProjects.slice(0,50) : remoteProjects };
+  const id = path.split("/").pop();
+  detailReads.push(id);
+  return { project: remoteProjects.find(project => project.id===id && project.nodes) ?? remoteProject };
+} };
 `);
 const operationsPath = join(dir, "operations.ts");
 const journalPath = join(dir, "journal.ts");
@@ -189,6 +197,7 @@ writeFileSync(join(dir, "repository.ts"), repositorySource
 const repository: typeof import("../src/services/local-workspace-repository") = await import(join(dir, "repository.ts"));
 const store = await import(storePath);
 const request = await import(requestPath);
+const journal = await import(journalPath);
 
 const project = (overrides: Partial<Project> = {}): Project => ({
     id: "canvas-a",
@@ -208,12 +217,42 @@ const project = (overrides: Partial<Project> = {}): Project => ({
 });
 
 beforeEach(() => {
+    journal.resetCanvasOperationJournalMemory();
+    repository.resetLocalCanvasBackendSaveState();
     store.resetProjects([]);
     request.setRemoteProject(undefined);
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("local workspace stale backend protection", () => {
+    it("loads the older canvas beyond the preview page, then reads only a changed document", async () => {
+        const projects = Array.from({ length: 51 }, (_, i) => project({ id: "canvas-" + i, revision: 1 }));
+        request.setLibrary(projects);
+        expect(await repository.hydrateLocalCanvasProjectsFromBackend({ recentOnly: true })).toBe(true);
+        expect(store.projects).toHaveLength(50);
+        request.setLibrary(projects);
+        expect(await repository.hydrateLocalCanvasProjectsFromBackend()).toBe(true);
+        expect(request.detailReads).toEqual(["canvas-50"]);
+        expect(store.projects).toHaveLength(51);
+        request.setLibrary(projects.map(item => item.id === "canvas-12" ? { ...item, revision: 2, title: "已在另一个窗口修改" } : item));
+        expect(await repository.hydrateLocalCanvasProjectsFromBackend()).toBe(true);
+        expect(request.detailReads).toEqual(["canvas-12"]);
+        expect(store.projects.find((item: Project) => item.id === "canvas-12").title).toBe("已在另一个窗口修改");
+    });
+
+    it("reuses only confirmed matching revisions on refocus and refreshes newer edits", async () => {
+        const original = project({ revision: 3 });
+        store.resetProjects([original]);
+        request.setRemoteProject(original);
+        request.setRequestFailure("/canvas-projects/canvas-a");
+        expect(await repository.hydrateLocalCanvasProjectsFromBackend()).toBe(false);
+        store.recordCanvasDocumentBase(original);
+        expect(await repository.hydrateLocalCanvasProjectsFromBackend()).toBe(true);
+        request.setRemoteProject(project({ revision: 4, title: "另一窗口改名", updatedAt: "2026-09-22T09:00:00.000Z" }));
+        expect(await repository.hydrateLocalCanvasProjectsFromBackend()).toBe(true);
+        expect(store.projects[0].title).toBe("另一窗口改名");
+    });
+
     it("reports failed list/detail reads and retains cached projects until retry", async () => {
         const health = await import("../src/services/canvas-hydration-health");
         const local = project({nodes:[{id:"keep"}]});

@@ -573,8 +573,17 @@ function shouldKeepCanvasCommitIdentity(error: unknown) {
     return error.status === undefined && error.code === undefined;
 }
 
-export function syncLocalCanvasProjectToBackend(id: string, expectedScope?: CapturedUserScope): Promise<void> {
-    return syncLocalCanvasProject(id, expectedScope ?? captureUserScope());
+export async function syncLocalCanvasProjectToBackend(id: string, expectedScope?: CapturedUserScope): Promise<void> {
+    const expected = expectedScope ?? captureUserScope();
+    const key = saveKey(expected.userScope, id);
+    const scheduled = backendSaveTimers.get(key);
+    await syncLocalCanvasProject(id, expected);
+    // A successful explicit save covers the edit already scheduled at entry.
+    // A newer timer belongs to edits made while the write was in flight.
+    if (scheduled !== undefined && backendSaveTimers.get(key) === scheduled) {
+        clearTimeout(scheduled);
+        backendSaveTimers.delete(key);
+    }
 }
 
 function sameDocumentValue(left: unknown, right: unknown) {
@@ -761,28 +770,37 @@ export function openLocalCanvasProject(id: string) {
  * canonical store when it is available; IndexedDB remains the offline
  * fallback so a stopped backend never prevents the UI from opening.
  */
-export async function hydrateLocalCanvasProjectsFromBackend() {
+export async function hydrateLocalCanvasProjectsFromBackend(options?: { recentOnly?: boolean }) {
     const expected = captureUserScope();
     const scope = expected.userScope;
     const attempt=beginCanvasHydration();
     let failure="";
     try {
-        const response = await http.get<{ projects: Array<Pick<CanvasProject, "id">> }>("/canvas-projects", {
-            params: { page: 1, pageSize: 500, sort: "updated" },
-            expectedScope: expected,
-        });
-        const summaries = Array.isArray(response.projects) ? response.projects : [];
+        // The summary endpoint reads no node payloads and is not capped at
+        // the 50 preview cards returned by the paginated library endpoint.
+        const response = await http.get<{ projects: Array<Pick<CanvasProject, "id" | "revision">> }>("/canvas-projects", { expectedScope: expected });
+        const all = Array.isArray(response.projects) ? response.projects : [];
+        const summaries = options?.recentOnly ? all.slice(0, 50) : all;
         if (summaries.length === 0) return false;
-        const projects = (await Promise.all(summaries.map(async (summary) => {
-            const detail = await http.get<{ project: CanvasProject }>(`/canvas-projects/${encodeURIComponent(summary.id)}`, { expectedScope: expected });
-            if (!detail.project) throw new Error("项目内容未返回");
-            return detail.project;
-        }))).filter((project): project is CanvasProject => Boolean(project));
-        if (projects.length === 0) return false;
+        // A library focus after switching native windows needs fresh changes,
+        // not a full read of every document already confirmed in this window.
+        const local = new Map(useCanvasStore.getState().projects.map(project => [project.id, project.revision]));
+        const changed = summaries.filter(({ id, revision }) => {
+            if (!revision || local.get(id) !== revision || canvasDocumentBase(id, scope)?.revision !== revision) return true;
+            const journal = peekCanvasOperationJournal(id, scope);
+            return Boolean(journal?.pendingProjection || journal?.inFlight || canvasSubmitBlocked(id, scope));
+        });
+        if (!changed.length) return true;
+        const projects: CanvasProject[] = [];
+        const batchSize = 6;
+        for (let i = 0; i < changed.length; i += batchSize) {
+            if (!matchesDispatchGuard(expected)) return false;
+            const batch = changed.slice(i, i + batchSize);
+            projects.push(...await Promise.all(batch.map(item => readLocalCanvasProjectFromBackend(item.id, expected))));
+        }
         if (!matchesDispatchGuard(expected)) return false;
-        const current = useCanvasStore.getState().projects;
-        const byId = new Map(current.map((project) => [project.id, project]));
-        const existedIds = new Set(current.map((project) => project.id));
+        const updates = new Map<CanvasProject, CanvasProject>();
+        const additions: CanvasProject[] = [];
         for (const project of projects) {
             if (!matchesDispatchGuard(expected)) return false;
             try {
@@ -791,20 +809,22 @@ export async function hydrateLocalCanvasProjectsFromBackend() {
             } catch (error) {
                 if (!(error instanceof CanvasJournalError) && !(error instanceof CanvasProjectionError)) throw error;
             }
-            const applied = await applyBackendCanvasRead(byId.get(project.id), project, expected, existedIds.has(project.id));
-            if (existedIds.has(project.id) && !openLocalCanvasProject(project.id)) {
-                byId.delete(project.id);
-                continue;
-            }
-            byId.set(project.id, applied);
+            const current = openLocalCanvasProject(project.id);
+            if (!current && local.has(project.id)) continue;
+            const applied = await applyBackendCanvasRead(current, project, expected, Boolean(current));
+            if (current) updates.set(current, applied);
+            else additions.push(applied);
         }
         if (!matchesDispatchGuard(expected)) return false;
-        // A user may create a canvas while this older backend snapshot is
-        // loading. Keep projects added after `byId` was captured.
-        useCanvasStore.setState((state) => ({ projects: [
-            ...state.projects.filter((project) => !byId.has(project.id)),
-            ...byId.values(),
-        ] }));
+        // Replace only the same object we read. Keep concurrent edits and
+        // canvases added by another projection while details were loading.
+        useCanvasStore.setState((state) => {
+            const known = new Set(state.projects.map(project => project.id));
+            return { projects: [
+                ...state.projects.map(project => updates.get(project) ?? project),
+                ...additions.filter(project => !known.has(project.id)),
+            ] };
+        });
         await flushCanvasStorePersistence();
         return true;
     } catch (error) {
@@ -1071,6 +1091,14 @@ export async function deleteLocalCanvasProjects(ids: readonly string[]) {
     const snapshots = selected
         .map((id) => useCanvasStore.getState().openProject(id))
         .filter((project): project is CanvasProject => Boolean(project));
+    const desktop = typeof window !== "undefined" ? window.go?.main?.DesktopApp : undefined;
+    let finishRemoval: (() => Promise<void>) | undefined;
+    if (selected.length && desktop?.BeginCanvasRemoval && desktop.EndCanvasRemoval) {
+        if (!await desktop.BeginCanvasRemoval(selected)) {
+            throw new Error("画布正在其他窗口编辑或删除，请关闭对应画布或等待操作完成后再试");
+        }
+        finishRemoval = desktop.EndCanvasRemoval;
+    }
     for (const id of selected) canvasDeleting.add(saveKey(scope, id));
     try {
         await Promise.all(selected.map((id) => waitForCanvasBackendIdle(id, scope)));
@@ -1108,5 +1136,6 @@ export async function deleteLocalCanvasProjects(ids: readonly string[]) {
         return snapshots.filter((item) => deleted.includes(item.id));
     } finally {
         for (const id of selected) canvasDeleting.delete(saveKey(scope, id));
+        await finishRemoval?.();
     }
 }
