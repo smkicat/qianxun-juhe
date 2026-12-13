@@ -3,6 +3,8 @@ export type CanvasWorkspaceProjectRecord = {
     createdAt: string;
     updatedAt: string;
     workspaceProjectId?: string;
+    canvasTitle?: string;
+    libraryArchivedAt?: string;
 };
 
 /**
@@ -29,7 +31,7 @@ export function listCanvasWorkspaceProjectCanvases<T extends CanvasWorkspaceProj
 }
 
 export function listCanvasWorkspaceProjectRoots<T extends CanvasWorkspaceProjectRecord>(canvases: readonly T[]): T[] {
-    return groupCanvasWorkspaceProjects(canvases).map(({ root }) => root);
+    return groupCanvasWorkspaceProjects(canvases).filter(({ root }) => !root.libraryArchivedAt).map(({ root }) => root);
 }
 
 export function groupCanvasWorkspaceProjects<T extends CanvasWorkspaceProjectRecord>(canvases: readonly T[]) {
@@ -69,4 +71,32 @@ export function canvasIdsForWorkspaceProjects<T extends CanvasWorkspaceProjectRe
 function compareCanvasCreationOrder(left: CanvasWorkspaceProjectRecord, right: CanvasWorkspaceProjectRecord) {
     const created = left.createdAt.localeCompare(right.createdAt);
     return created || left.id.localeCompare(right.id);
+}
+
+const canvasNames = new Intl.Collator("zh-CN", { numeric: true, sensitivity: "base" });
+
+// Assign fallback numbers before sorting so a rename never renumbers siblings.
+export function workspaceCanvasOptions(canvases: readonly CanvasWorkspaceProjectRecord[]) {
+    return canvases.map((canvas, index) => ({
+        id: canvas.id,
+        title: canvas.canvasTitle?.trim() || `画布 ${index + 1}`,
+    })).sort((a, b) => canvasNames.compare(a.title, b.title));
+}
+
+export function nextWorkspaceCanvasTitle(canvases: readonly CanvasWorkspaceProjectRecord[]) {
+    const names = workspaceCanvasOptions(canvases).map(({ title }) => title);
+    let episode = 0;
+    let digits = 0;
+    for (const name of names) {
+        const match = /^第\s*(\d{1,8})\s*集$/.exec(name);
+        if (match && Number(match[1]) > episode) {
+            episode = Number(match[1]);
+            digits = match[1].startsWith("0") ? match[1].length : 0;
+        }
+    }
+    if (episode) return `第${String(episode + 1).padStart(digits, "0")}集`;
+    const used = new Set(names);
+    let number = names.length + 1;
+    while (used.has(`画布 ${number}`)) number++;
+    return `画布 ${number}`;
 }

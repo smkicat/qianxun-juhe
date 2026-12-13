@@ -5,6 +5,7 @@ import { beginCanvasHydration,finishCanvasHydration } from "./canvas-hydration-h
 import { commitCanvasDocument } from "@/services/api/operations";
 import { restoreCanvasHistory } from "@/services/api/workspace-data";
 import { notifyCanvasRefresh } from "@/services/local-workspace-sync";
+import { canvasIdsForWorkspaceProjects, canvasWorkspaceProjectId, nextWorkspaceCanvasTitle } from "@/lib/canvas/canvas-workspace-project";
 import { canvasBackendSubmitPaused, CanvasBackendSubmitPausedError, CanvasStaleScopeError, handleRejectedCanvasBackendSave, isCanvasRevisionConflict, isCanvasSubmitControlError, pauseCanvasBackendSubmit, resumeCanvasBackendSubmit } from "@/services/canvas-revision-conflict";
 import { CanvasJournalError, clearCanvasOperationJournal, clearCanvasPendingProjection, loadCanvasOperationJournal, newCanvasCommitOperationId, peekCanvasOperationJournal, recordConfirmedCanvasCommit, updateCanvasOperationJournal } from "@/services/canvas-operation-journal";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
@@ -47,9 +48,9 @@ function incompleteCanvasProjection(id: string, scope: string, identity: string 
     });
 }
 
-type LocalCanvasContent = Partial<Pick<CanvasProject, "nodes" | "connections" | "chatSessions" | "activeChatId">>;
+type LocalCanvasContent = Partial<Pick<CanvasProject, "canvasTitle" | "folderId" | "timeline" | "nodes" | "connections" | "chatSessions" | "activeChatId">>;
 type CanvasSaveSummary = Pick<CanvasProject, "id" | "title" | "createdAt" | "updatedAt" | "revision">;
-type CanvasDocumentPersistPatch = Partial<Pick<CanvasProject, "nodes" | "connections" | "timeline" | "chatSessions" | "activeChatId" | "appearance" | "backgroundMode" | "showImageInfo" | "title" | "canvasTitle" | "folderId" | "directorScenes">>;
+type CanvasDocumentPersistPatch = Partial<Pick<CanvasProject, "nodes" | "connections" | "timeline" | "chatSessions" | "activeChatId" | "appearance" | "backgroundMode" | "showImageInfo" | "title" | "canvasTitle" | "folderId" | "libraryArchivedAt" | "directorScenes">>;
 
 const backendSaveTails = new Map<string, Promise<void>>();
 const backendSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -371,8 +372,14 @@ async function applyBackendCanvasRead(
  */
 export function beginLocalCanvasProject(title: string, projectId?: string, initialContent?: LocalCanvasContent, workspaceProjectId?: string) {
     const expected = captureUserScope();
+    const siblings = workspaceProjectId ? useCanvasStore.getState().projects.filter((item) => canvasWorkspaceProjectId(item) === workspaceProjectId) : [];
+    const root = siblings.find((item) => item.id === workspaceProjectId) ?? siblings[0];
+    if (root?.libraryArchivedAt) throw new Error("请先恢复已归档的项目");
     const id = useCanvasStore.getState().createProject(title, projectId, workspaceProjectId);
-    if (initialContent) useCanvasStore.getState().updateProject(id, initialContent);
+    if (root || initialContent) useCanvasStore.getState().updateProject(id, {
+        ...(root && { folderId: root.folderId, canvasTitle: nextWorkspaceCanvasTitle(siblings) }),
+        ...initialContent,
+    });
     // The in-memory project is already usable. Do not make navigation depend
     // on an IndexedDB/localForage flush completing successfully; the store
     // keeps its pending write queue and will retry it on the next flush.
@@ -1082,6 +1089,40 @@ async function waitForCanvasBackendIdle(id: string, scope: string) {
     }
     const tail = backendSaveTails.get(key);
     if (tail) await tail.catch(() => undefined);
+}
+
+// Store a single marker on the root. Canvas contents, child revisions and
+// folder assignments are independent of the project's library visibility.
+export async function setCanvasProjectArchived(id: string, archived: boolean, revision: number | undefined, expected: CapturedUserScope) {
+    assertDispatchGuard(expected);
+    const ids = canvasIdsForWorkspaceProjects(useCanvasStore.getState().projects, [id]);
+    if (!ids.length) throw new Error("项目已不存在");
+    const desktop = typeof window !== "undefined" ? window.go?.main?.DesktopApp : undefined;
+    let release: (() => Promise<void>) | undefined;
+    if (desktop?.BeginCanvasRemoval && desktop.EndCanvasRemoval) {
+        if (!await desktop.BeginCanvasRemoval(ids)) throw new Error("请先关闭正在编辑此项目的其他画布窗口");
+        release = desktop.EndCanvasRemoval;
+    }
+    try {
+        await waitForCanvasBackendIdle(id, expected.userScope);
+        const current = await openLocalCanvasProjectFromBackend(id, expected);
+        assertDispatchGuard(expected);
+        if (!current || current.revision !== revision || Boolean(current.libraryArchivedAt) === archived) {
+            throw new Error("项目已变化，请在项目列表确认最新状态");
+        }
+        throwIfCanvasNotWritable(id, expected);
+        // The operations API preserves omitted keys. Send an explicit clear on restore.
+        const libraryArchivedAt = archived ? new Date().toISOString() : "";
+        await persistCanvasDocument(id, { libraryArchivedAt }, expected);
+        assertDispatchGuard(expected);
+        const saved = canvasDocumentBase(id, expected.userScope)?.snapshot;
+        if (!saved || (saved.libraryArchivedAt ?? "") !== libraryArchivedAt || saved.revision === revision) {
+            throw new Error("还未确认项目归档状态，请重新读取项目列表");
+        }
+        return { id, title: saved.title, revision: saved.revision, folderId: saved.folderId };
+    } finally {
+        await release?.();
+    }
 }
 
 export async function deleteLocalCanvasProjects(ids: readonly string[]) {

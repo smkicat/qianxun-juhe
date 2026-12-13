@@ -3,6 +3,30 @@
 
 import type { TimelineClip, TimelineTrack } from "@/types/timeline";
 
+// Only move clips on the selected track. Overlapping material may be intentional,
+// so never flatten it into a different sequence as a side effect of closing gaps.
+export function closeTimelineGaps(clips: TimelineClip[], selected: TimelineClip, rippleDelete: boolean) {
+    const track = clips.filter((clip) => clip.trackId === selected.trackId).sort((a, b) => a.startMs - b.startMs);
+    const positions = new Map<string, number>();
+    let previousEnd = 0;
+    let cursor = 0;
+    for (const clip of track) {
+        if (clip.startMs < previousEnd) throw new Error("此轨有重叠片段，请先调整重叠部分");
+        previousEnd = clip.startMs + clip.durationMs;
+        if (rippleDelete) {
+            if (clip.startMs >= selected.startMs + selected.durationMs) positions.set(clip.id, clip.startMs - selected.durationMs);
+        } else {
+            if (clip.startMs !== cursor) positions.set(clip.id, cursor);
+            cursor += clip.durationMs;
+        }
+    }
+    if (!rippleDelete && !positions.size) return clips;
+    return clips.filter((clip) => !rippleDelete || clip.id !== selected.id).map((clip) => {
+        const startMs = positions.get(clip.id);
+        return startMs === undefined ? clip : { ...clip, startMs };
+    });
+}
+
 export type PlacementResult = {
     startMs: number;
     fits: boolean;

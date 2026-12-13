@@ -67,6 +67,7 @@ export type CanvasNodeGenerationOptions = {
     clientOperationId?: string;
     controller?: AbortController;
     waitForTaskCapacity?: boolean;
+    onCapacityRejected?: () => void;
     context?: { conversationId?: string; messageId?: string };
     retryContext?: { retryOf: string; attemptGroupId: string; clientOperationId: string };
     onTaskUpdate?: (task: GenerationTask) => void;
@@ -457,6 +458,7 @@ export function useCanvasGenerationExecutor({
                             if (isGenerationCanceled(error)) return;
                             const failure = canvasGenerationFailureMetadata(error, { ...generationContext, mode });
                             if (options?.waitForTaskCapacity && isGenerationTaskCapacityError(error)) {
+                                options.onCapacityRejected?.();
                                 setNodes((current) =>
                                     current.map((node) => {
                                         if (node.id !== nodeId && !pendingNodeIds.includes(node.id)) return node;

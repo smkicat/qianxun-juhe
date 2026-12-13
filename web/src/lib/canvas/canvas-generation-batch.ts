@@ -1,6 +1,20 @@
 import type { CanvasGenerationBatch, CanvasGenerationBatchStatus } from "@/types/canvas";
 
-const TASK_CAPACITY_MESSAGE = /同时排队或运行的任务最多 \d+ 个/;
+const TASK_CAPACITY_MESSAGE = /同时排队或运行的任务(?:最多 \d+ 个|已达到上限)/;
+
+export function batchLimitKey(userId?: string) {
+    return `task-center-batch-limit.${userId ?? "anon"}`;
+}
+
+export function canvasBatchLimit(userId: string | undefined, ceiling: number) {
+    try {
+        const value = Number(window.localStorage.getItem(batchLimitKey(userId)));
+        if (Number.isInteger(value) && value > 0) return Math.min(ceiling, value);
+    } catch {
+        // Storage can be unavailable in the embedded browser.
+    }
+    return ceiling;
+}
 
 export function isGenerationTaskCapacityError(error: unknown) {
     return error instanceof Error && TASK_CAPACITY_MESSAGE.test(error.message);

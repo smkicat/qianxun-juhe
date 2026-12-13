@@ -131,6 +131,9 @@ export function useCanvasGenerationOrchestration({
 
     const { enqueueGenerationBatch, retryFailedBatchItems, stopRemainingBatchItems } = useCanvasGenerationBatches({
         projectId,
+        assets,
+        skills: addedSkills,
+        connectionsRef,
         projectLoaded,
         nodes,
         nodesRef,

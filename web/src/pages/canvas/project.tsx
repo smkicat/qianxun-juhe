@@ -82,7 +82,7 @@ import { CanvasFreeformEmptyState, CanvasLinkedProjectEmptyState, CanvasShortDra
 import { resolveCanvasEmptyStateKind } from "@/lib/canvas/canvas-starter";
 import { createCanvasNode, getInputSummary } from "@/lib/canvas/canvas-project-domain";
 import { connectDirectorReferenceNodes } from "@/lib/canvas/director/director-reference-assets";
-import { canvasWorkspaceProjectId, listCanvasWorkspaceProjectCanvases } from "@/lib/canvas/canvas-workspace-project";
+import { canvasWorkspaceProjectId, listCanvasWorkspaceProjectCanvases, workspaceCanvasOptions } from "@/lib/canvas/canvas-workspace-project";
 import { deleteWorkspaceCanvasProjects } from "@/services/workspace-project-repository";
 import { createLibTvAudioFixture, createLibTvEmptyTextFixture, createLibTvGeneratingFixture, createLibTvReadonlyDenseFixture, createLibTvStoryboardFixture, createLibTvTextFixture, createLibTvVideoConversionFixture, createLibTvVideoFixture, createLibTvVideoMergeFixture, createLibTvVideoSubtitleFixture } from "@/lib/canvas/canvas-libtv-fixture";
 import { libtvOriginalEdgeEndpoints } from "@/lib/canvas/libtv-original-edges";
@@ -216,10 +216,7 @@ function InfiniteCanvasPage() {
     );
     const workspaceProject = workspaceCanvases[0] || null;
     const canvasProjects = useMemo(
-        () => workspaceCanvases.map((project, index) => ({
-            id: project.id,
-            title: project.canvasTitle?.trim() || `画布 ${index + 1}`,
-        })),
+        () => workspaceCanvasOptions(workspaceCanvases),
         [workspaceCanvases],
     );
     const directorOnboardingScope = useUserStore((state) => state.user?.id?.trim() || "");

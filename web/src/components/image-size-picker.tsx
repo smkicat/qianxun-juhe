@@ -13,6 +13,7 @@ export function ImageSizePicker({ profile, size, quality, onChange }: { profile:
     const [chosenTier, setChosenTier] = useState<ImageResolutionTier>("1k");
     const [customPreset, setCustomPreset] = useState<ImageResolutionOption>();
     const [custom, setCustom] = useState("");
+    const [lockedRatio, setLockedRatio] = useState<number>();
     const [error, setError] = useState("");
     const qualityTier = IMAGE_RESOLUTIONS.find((value) => value === (quality || "").toLowerCase());
     const matches = (preset: ImageResolutionOption) => {
@@ -55,11 +56,30 @@ export function ImageSizePicker({ profile, size, quality, onChange }: { profile:
         (qualityTier && visibleTiers.includes(qualityTier) ? qualityTier : undefined) ||
         (visibleTiers.includes(chosenTier) ? chosenTier : visibleTiers[0]) ||
         "1k";
-    const choices = presets.filter((preset) => preset.tier === tier);
+    const choices = presets.filter((preset, index) => preset.tier === tier && presets.findIndex((other) =>
+        other.tier === tier && imagePresetValue(profile, other) === imagePresetValue(profile, preset)) === index);
+    const dimensions = custom.trim().match(/^(\d*)\s*[x×]\s*(\d*)$/i);
+    const widthDraft = dimensions ? dimensions[1] : String(active?.width ?? "");
+    const heightDraft = dimensions ? dimensions[2] : String(active?.height ?? "");
+    const canScale = Number(widthDraft) > 0 && Number(heightDraft) > 0;
+    const align = (value: number) => 16 * Math.max(1, Math.round(value / 16));
+    function changePixels(axis: "width" | "height", value: string) {
+        if (!/^\d{0,5}$/.test(value)) return;
+        let width = axis === "width" ? value : widthDraft;
+        let height = axis === "height" ? value : heightDraft;
+        if (lockedRatio && Number(value)) {
+            if (axis === "width") height = String(align(Number(value) / lockedRatio));
+            else width = String(align(Number(value) * lockedRatio));
+        }
+        setCustom(`${width}x${height}`);
+        setError("");
+    }
     const select = (preset: ImageResolutionOption) => {
         if (!available(preset.tier)) return;
         setChosenTier(preset.tier);
         setCustomPreset(preset);
+        setCustom("");
+        setLockedRatio(undefined);
         setError("");
         onChange(imagePresetValue(profile, preset), profile.size.parameter === "aspect_ratio" ? imageQualityForSelection(profile, preset.tier) : undefined);
     };
@@ -138,6 +158,8 @@ export function ImageSizePicker({ profile, size, quality, onChange }: { profile:
                     onClick={() => {
                         setError("");
                         onChange("auto");
+                        setCustom("");
+                        setLockedRatio(undefined);
                     }}
                 >
                     自动尺寸
@@ -167,9 +189,34 @@ export function ImageSizePicker({ profile, size, quality, onChange }: { profile:
                 <details className="image-size-custom">
                     <summary>自定义比例或尺寸</summary>
                     <div className="image-size-custom-input">
-                        <Input aria-label="自定义比例或尺寸" placeholder="16:9 或 1824x1024" value={custom} onChange={(event) => setCustom(event.target.value)} onPressEnter={applyCustom} />
-                        <Button onClick={applyCustom}>应用</Button>
+                        <Input aria-label="自定义比例或尺寸" placeholder="16:9 或 1824x1024" value={custom} onChange={(event) => { setCustom(event.target.value); setLockedRatio(undefined); setError(""); }} onPressEnter={applyCustom} />
+                        <Button aria-label="应用自定义尺寸" disabled={!custom.trim()} onClick={applyCustom}>应用</Button>
                     </div>
+                    {profile.size.parameter === "size" && (!custom || dimensions) && <>
+                        <div className="image-size-custom-input items-center">
+                            <Input aria-label="图像宽度" inputMode="numeric" placeholder="宽" value={widthDraft} onChange={(event) => changePixels("width", event.target.value)} onPressEnter={applyCustom} />
+                            <span>×</span>
+                            <Input aria-label="图像高度" inputMode="numeric" placeholder="高" value={heightDraft} onChange={(event) => changePixels("height", event.target.value)} onPressEnter={applyCustom} />
+                            <Button size="small" aria-pressed={Boolean(lockedRatio)} disabled={!canScale && !lockedRatio}
+                                onClick={() => setLockedRatio(lockedRatio ? undefined : Number(widthDraft) / Number(heightDraft))}>
+                                {lockedRatio ? "解锁比例" : "锁定比例"}
+                            </Button>
+                        </div>
+                        <div className="image-size-custom-input flex-wrap">
+                            <Button size="small" disabled={!canScale} onClick={() => {
+                                setCustom(`${heightDraft}x${widthDraft}`);
+                                if (lockedRatio) setLockedRatio(1 / lockedRatio);
+                                setError("");
+                            }}>交换宽高</Button>
+                            {[0.5, 1.5, 2].map((scale) => (
+                                <Button key={scale} size="small" disabled={!canScale} onClick={() => {
+                                    setCustom(`${align(Number(widthDraft) * scale)}x${align(Number(heightDraft) * scale)}`);
+                                    setError("");
+                                }}>{scale}×</Button>
+                            ))}
+                        </div>
+                        <p className="image-size-hint">缩放按 16 像素对齐，点击「应用」后生效。</p>
+                    </>}
                 </details>
             ) : null}
             {error ? (

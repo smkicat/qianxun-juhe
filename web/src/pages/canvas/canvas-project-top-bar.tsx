@@ -121,6 +121,8 @@ export function CanvasTopBar({
     const renameCanvasInputRef = useRef<HTMLInputElement>(null);
     const [renameCanvas, setRenameCanvas] = useState<{ id: string; title: string } | null>(null);
     const [canvasMenuOpen, setCanvasMenuOpen] = useState(false);
+    const [canvasSearch, setCanvasSearch] = useState("");
+    const matches = projectCanvases.filter(({ title }) => title.toLowerCase().includes(canvasSearch.trim().toLowerCase()));
     const [canvasActionMenuId, setCanvasActionMenuId] = useState<string | null>(null);
 
     const handleShortDramaGuideToggle = () => {
@@ -259,6 +261,7 @@ export function CanvasTopBar({
                         open={canvasMenuOpen}
                         onOpenChange={(open) => {
                             if (!open && canvasActionMenuId) return;
+                            if (!open) setCanvasSearch("");
                             setCanvasMenuOpen(open);
                         }}
                         popupRender={() => (
@@ -273,8 +276,23 @@ export function CanvasTopBar({
                                         <Plus className="size-6" />
                                     </button>
                                 </div>
+                                {projectCanvases.length > 1 && (
+                                    <input type="search" className="mx-3 mb-2 w-[calc(100%-1.5rem)] rounded-md border border-current/15 bg-transparent px-2 py-1.5 text-xs"
+                                        aria-label="搜索当前项目画布" placeholder="搜索画布或集数" value={canvasSearch}
+                                        onChange={(event) => setCanvasSearch(event.target.value)}
+                                        onKeyDown={(event) => {
+                                            event.stopPropagation();
+                                            if (event.nativeEvent.isComposing) return;
+                                            if (event.key === "Escape" || (event.key === "Enter" && matches.length === 1)) {
+                                                setCanvasMenuOpen(false);
+                                                setCanvasSearch("");
+                                                if (event.key === "Enter") onSwitchCanvas?.(matches[0].id);
+                                            }
+                                        }} />
+                                )}
                                 <div className="canvas-topbar-canvas-menu-list">
-                                    {projectCanvases.map((canvas, index) => {
+                                    {!matches.length && <div className="p-3 text-xs opacity-60">未找到画布</div>}
+                                    {matches.map((canvas, index) => {
                                         const selected = canvas.id === currentCanvasId;
                                         const actionsOpen = canvasActionMenuId === canvas.id;
                                         const canvasLabel = canvas.title || `画布 ${index + 1}`;
@@ -300,7 +318,7 @@ export function CanvasTopBar({
                                                         }}
                                                     />
                                                 ) : (
-                                                    <button type="button" className="canvas-topbar-canvas-menu-select" onClick={() => onSwitchCanvas?.(canvas.id)} aria-current={selected ? "page" : undefined}>
+                                                    <button type="button" className="canvas-topbar-canvas-menu-select" onClick={() => { setCanvasSearch(""); setCanvasMenuOpen(false); onSwitchCanvas?.(canvas.id); }} aria-current={selected ? "page" : undefined}>
                                                         <span>{canvasLabel}</span>
                                                     </button>
                                                 )}

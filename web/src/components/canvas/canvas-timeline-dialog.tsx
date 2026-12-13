@@ -17,7 +17,8 @@ import { CanvasTimelinePreview } from "./canvas-timeline-preview";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 import { buildTimelineFromNodes, isNodeInTimeline, syncTimelineSubtitleClips } from "@/lib/timeline/timeline-build";
-import { canPlaceAt, clampClipDurationByNeighbors, findNearestAvailablePlacement } from "@/lib/timeline/timeline-placement";
+import { canPlaceAt, clampClipDurationByNeighbors, closeTimelineGaps, findNearestAvailablePlacement } from "@/lib/timeline/timeline-placement";
+import { canRedo, canUndo, createEditorHistory, pushEditorHistory, redoEditorHistory, undoEditorHistory, type EditorHistory } from "@/lib/timeline/editor-history";
 import { computeSnap } from "@/lib/timeline/timeline-snap";
 import { DEFAULT_AUDIO_TRACK_ID, DEFAULT_VIDEO_TRACK_ID, normalizeTimelineProject } from "@/lib/timeline/timeline-tracks";
 import { formatTimelineTime, getTimelineTrackWidth, getFitTimelineZoom, zoomIn, zoomOut } from "@/lib/timeline/timeline-view";
@@ -90,7 +91,8 @@ export function CanvasTimelineDialog({
 }: CanvasTimelineDialogProps) {
     const { message } = App.useApp();
     const theme = canvasThemes[useActiveTheme()];
-    const [draft, setDraft] = useState<TimelineProject>(() => buildTimelineFromNodes([]));
+    const [history, setHistory] = useState<EditorHistory & { gesture?: DragState }>(() => createEditorHistory(buildTimelineFromNodes([])));
+    const draft = history.current;
     const [playheadMs, setPlayheadMs] = useState(0);
     const [zoomLevel, setZoomLevel] = useState(1);
     const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
@@ -128,7 +130,8 @@ export function CanvasTimelineDialog({
         initializedRef.current = true;
         const base = timeline ? normalizeTimelineProject(timeline) : buildTimelineFromNodes(nodes);
         const next = timeline ? syncTimelineSubtitleClips(base, nodes) : base;
-        setDraft(next);
+        dragRef.current = null;
+        setHistory(createEditorHistory(next));
         setPlayheadMs(0);
         setZoomLevel(1);
         setSelectedClipId(null);
@@ -186,19 +189,35 @@ export function CanvasTimelineDialog({
         };
     }, [open, ensureToolbarObserved]);
 
-    const applyDraft = (updater: (current: TimelineProject) => TimelineProject) => {
-        setDraft((current) => {
-            const next = updater(current);
+    const applyDraft = (updater: (current: TimelineProject) => TimelineProject, gesture: DragState = null) => {
+        setHistory((state) => {
+            const next = updater(state.current);
+            if (next === state.current) return state;
             const endMs = next.clips.reduce((max, clip) => Math.max(max, clip.startMs + clip.durationMs), 0);
-            return { ...next, durationMs: Math.max(endMs, 1_000) };
+            const current = { ...next, durationMs: Math.max(endMs, 1_000) };
+            if (gesture && gesture === state.gesture) return { ...state, current };
+            return { ...pushEditorHistory(state, current), gesture };
         });
     };
 
+    const navigateHistory = (direction: "undo" | "redo") => {
+        const next = direction === "undo" ? undoEditorHistory(history) : redoEditorHistory(history);
+        if (!next) return;
+        dragRef.current = null;
+        setPreviewPlaying(false);
+        setHistory(next);
+        setPlayheadMs((ms) => Math.min(ms, next.current.durationMs));
+        const selected = next.current.clips.find((clip) => clip.id === selectedClipId);
+        if (!selected || next.current.tracks.some((track) => track.id === selected.trackId && track.locked)) setSelectedClipId(null);
+    };
+
     const updateClip = (clipId: string, patch: Partial<TimelineClip>) => {
-        applyDraft((current) => ({
-            ...current,
-            clips: current.clips.map((clip) => (clip.id === clipId ? { ...clip, ...patch } : clip)),
-        }));
+        applyDraft((current) => {
+            const target = current.clips.find((clip) => clip.id === clipId);
+            if (!target || current.tracks.some((track) => track.id === target.trackId && track.locked)) return current;
+            if (Object.entries(patch).every(([key, value]) => target[key as keyof TimelineClip] === value)) return current;
+            return { ...current, clips: current.clips.map((clip) => clip.id === clipId ? { ...clip, ...patch } : clip) };
+        }, dragRef.current);
     };
 
     const updateSelectedMediaNumbers = (patch: Partial<TimelineClip>) => {
@@ -283,6 +302,7 @@ export function CanvasTimelineDialog({
         if (!clip) return;
         event.preventDefault();
         event.stopPropagation();
+        if (draft.tracks.some((track) => track.id === clip.trackId && track.locked)) return;
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
         setSelectedClipId(clipId);
         if (mode === "move") {
@@ -336,19 +356,26 @@ export function CanvasTimelineDialog({
             message.info("请先点击选中一个片段");
             return;
         }
-        applyDraft((current) => ({
-            ...current,
-            clips: current.clips.filter((clip) => clip.id !== selectedClipId),
-        }));
+        const target = draft.clips.find((clip) => clip.id === selectedClipId);
+        if (!target || draft.tracks.some((track) => track.id === target.trackId && track.locked)) return;
+        applyDraft((current) => ({ ...current, clips: current.clips.filter((clip) => clip.id !== selectedClipId) }));
         setSelectedClipId(null);
     };
 
-    const removeClip = (clipId: string) => {
-        applyDraft((current) => ({
-            ...current,
-            clips: current.clips.filter((clip) => clip.id !== clipId),
-        }));
-        if (selectedClipId === clipId) setSelectedClipId(null);
+    const tightenTrack = (rippleDelete: boolean) => {
+        const target = draft.clips.find((clip) => clip.id === selectedClipId);
+        if (!target || draft.tracks.some((track) => track.id === target.trackId && track.locked)) return;
+        try {
+            const clips = closeTimelineGaps(draft.clips, target, rippleDelete);
+            if (clips === draft.clips) return message.info("此轨已无空隙");
+            setPreviewPlaying(false);
+            applyDraft((current) => ({ ...current, clips }));
+            const endMs = clips.reduce((max, clip) => Math.max(max, clip.startMs + clip.durationMs), 0);
+            setPlayheadMs(clips.find((clip) => clip.id === selectedClipId)?.startMs ?? Math.min(target.startMs, endMs));
+            if (rippleDelete) setSelectedClipId(null);
+        } catch (error) {
+            message.warning(error instanceof Error ? error.message : "当前轨道无法调整");
+        }
     };
 
     const addNodeToTimeline = (targetNode: CanvasNodeData) => {
@@ -444,7 +471,9 @@ export function CanvasTimelineDialog({
 
     // 播放头处分割：把视频/音频片段切成两段，右段源内起点整体后移，保持源文件内容连续。
     const splitClipAtPlayhead = () => {
-        const clip = draft.clips.find((item) => (item.kind === "video" || item.kind === "audio") && playheadMs > item.startMs && playheadMs < item.startMs + item.durationMs);
+        const clip = draft.clips.find((item) => (!selectedClipId || item.id === selectedClipId) &&
+            (item.kind === "video" || item.kind === "audio") && playheadMs > item.startMs && playheadMs < item.startMs + item.durationMs &&
+            !draft.tracks.some((track) => track.id === item.trackId && track.locked));
         if (!clip) {
             message.info("请先将播放头移动到片段内部，再执行分割");
             return;
@@ -823,6 +852,15 @@ export function CanvasTimelineDialog({
                     <Button size="small" danger icon={<Trash2 className="size-3.5" />} disabled={!selectedClipId} onClick={deleteSelectedClip}>
                         删除片段
                     </Button>
+                    <Dropdown trigger={["click"]} disabled={saving || exporting} menu={{ items: [
+                        { key: "undo", label: "撤销", disabled: !canUndo(history), onClick: () => navigateHistory("undo") },
+                        { key: "redo", label: "重做", disabled: !canRedo(history), onClick: () => navigateHistory("redo") },
+                        { type: "divider" },
+                        { key: "ripple", label: "波纹删除（仅所选轨道）", disabled: !selectedMediaClip, onClick: () => tightenTrack(true) },
+                        { key: "compact", label: "收紧所选轨道全部空隙", disabled: !selectedMediaClip, onClick: () => tightenTrack(false) },
+                    ] }}>
+                        <Button size="small">编辑</Button>
+                    </Dropdown>
                 </div>
 
                 <CanvasTimelinePreview clips={draft.clips} nodes={nodes} playheadMs={playheadMs} playing={previewPlaying} theme={theme} onTogglePlay={() => setPreviewPlaying((value) => !value)} onPlayheadChange={setPlayheadMs} />
@@ -839,7 +877,14 @@ export function CanvasTimelineDialog({
                                         {track.kind === "video" ? "V" : track.kind === "audio" ? "A" : "S"}
                                     </span>
                                     <span className="min-w-0 flex-1 truncate text-xs">{track.label}</span>
-                                    {track.locked ? <Lock className="size-3 opacity-40" /> : <LockOpen className="size-3 opacity-40" />}
+                                    <button type="button" className="rounded p-1 opacity-70 hover:bg-foreground/10" disabled={saving || exporting}
+                                        aria-label={`${track.locked ? "解锁" : "锁定"}${track.label}`} aria-pressed={Boolean(track.locked)}
+                                        onClick={() => {
+                                            if (draft.clips.some((clip) => clip.id === selectedClipId && clip.trackId === track.id)) setSelectedClipId(null);
+                                            applyDraft((current) => ({ ...current, tracks: current.tracks.map((item) => item.id === track.id ? { ...item, locked: !item.locked } : item) }));
+                                        }}>
+                                        {track.locked ? <Lock className="size-3" /> : <LockOpen className="size-3" />}
+                                    </button>
                                 </div>
                             ))}
                     </div>

@@ -40,7 +40,10 @@ export function normalizeTimelineProject(timeline: Partial<TimelineProject> | nu
         seen.add(track.id);
         return true;
     });
-    const baseTracks = createDefaultTracks();
+    const baseTracks = createDefaultTracks().map((base) => {
+        const existing = deduped.find((track) => track.id === base.id);
+        return existing?.locked ? { ...base, locked: true } : base;
+    });
     const tracks = [...baseTracks, ...deduped.filter((track) => !baseTracks.some((base) => base.id === track.id))];
     const clips = Array.isArray(timeline?.clips) ? timeline.clips : [];
     const durationMs = clips.reduce((max, clip) => Math.max(max, clip.startMs + clip.durationMs), 0);

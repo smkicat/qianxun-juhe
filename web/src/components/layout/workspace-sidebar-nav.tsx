@@ -1,6 +1,7 @@
 import { ChevronRight, PanelLeft, Home, Plug, Plus, Settings2, HardDrive, Sun, Moon, UserRound } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { App } from "antd";
 
 import { BrandWordmark } from "@/components/brand/brand-logo";
 import { WorkspaceSidebarUpdate } from "@/components/layout/workspace-sidebar-update";
@@ -13,8 +14,10 @@ import { preloadWorkspaceRoute } from "@/lib/workspace-route-modules";
 import { useUserStore, type FeatureAvailability } from "@/stores/use-user-store";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useThemeStore } from "@/stores/use-theme-store";
-import { useCanvasStore } from "@/stores/canvas/use-canvas-store";
-import { groupCanvasWorkspaceProjects } from "@/lib/canvas/canvas-workspace-project";
+import { useCanvasStore, type CanvasProject } from "@/stores/canvas/use-canvas-store";
+import { canvasWorkspaceProjectId, groupCanvasWorkspaceProjects, listCanvasWorkspaceProjectCanvases, workspaceCanvasOptions } from "@/lib/canvas/canvas-workspace-project";
+import { captureUserScope, userScopeMatches } from "@/lib/user-scope-guard";
+import { createWorkspaceCanvasProject } from "@/services/workspace-project-repository";
 import { useProjectActivity } from "@/hooks/use-project-activity";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
 import { getDesktopAppBinding } from "@/services/desktop-runtime";
@@ -31,6 +34,7 @@ export type WorkspaceNavItem = {
     disabled?: boolean;
     action?: "search";
     children?: WorkspaceNavItem[];
+    workspace?: { root: CanvasProject; canvases: CanvasProject[] };
 };
 
 type WorkspaceNavGroup = {
@@ -222,7 +226,9 @@ function NavGroup({ group, activeId, onNavigate, onOpenSearch, collapsed }: { gr
     const content = (
         <div className="flex flex-col gap-2">
             {group.items.map((item) => (
-                <NavItem key={item.id} item={item} activeId={activeId} onSelect={onNavigate} onOpenSearch={onOpenSearch} collapsed={collapsed} />
+                item.workspace
+                    ? <ProjectBranch key={item.id} item={item} workspace={item.workspace} onNavigate={onNavigate} />
+                    : <NavItem key={item.id} item={item} activeId={activeId} onSelect={onNavigate} onOpenSearch={onOpenSearch} collapsed={collapsed} />
             ))}
         </div>
     );
@@ -245,31 +251,105 @@ function NavGroup({ group, activeId, onNavigate, onOpenSearch, collapsed }: { gr
     );
 }
 
+function ProjectBranch({ item, workspace, onNavigate }: {
+    item: WorkspaceNavItem;
+    workspace: NonNullable<WorkspaceNavItem["workspace"]>;
+    onNavigate: () => void;
+}) {
+    const { root, canvases } = workspace;
+    const [expanded, setExpanded] = useState(false);
+    const [search, setSearch] = useState("");
+    const [creating, setCreating] = useState(false);
+    const { message } = App.useApp();
+    const navigate = useNavigate();
+    const options = useMemo(() => expanded ? workspaceCanvasOptions(listCanvasWorkspaceProjectCanvases(canvases, root.id)) : [], [canvases, expanded, root.id]);
+    const matches = options.filter(({ title }) => title.toLowerCase().includes(search.trim().toLowerCase()));
+
+    async function addCanvas() {
+        if (creating) return;
+        const scope = captureUserScope();
+        setCreating(true);
+        try {
+            const { id } = await createWorkspaceCanvasProject("未命名画布", root.projectId, undefined, canvasWorkspaceProjectId(root));
+            if (!userScopeMatches(scope)) return;
+            onNavigate();
+            navigate("/canvas/" + encodeURIComponent(id));
+        } catch (error) {
+            if (userScopeMatches(scope)) message.error(error instanceof Error ? error.message : "新建画布失败");
+        } finally {
+            setCreating(false);
+        }
+    }
+
+    return (
+        <div className="min-w-0">
+            <div className="flex items-center rounded-lg text-foreground/70 hover:bg-surface-hover">
+                <button type="button" className="grid size-7 shrink-0 place-items-center rounded-md hover:bg-foreground/5"
+                    aria-label={`${expanded ? "收起" : "展开"}${item.title}的画布`} aria-expanded={expanded}
+                    onClick={() => setExpanded(!expanded)}>
+                    <ChevronRight className={cn("size-3.5", expanded && "rotate-90")} />
+                </button>
+                <Link to={item.to!} data-nav-id={item.id} title={[item.title, item.badge].filter(Boolean).join(" · ")}
+                    className="flex min-w-0 flex-1 items-center gap-1 py-2 text-sm hover:text-foreground" onClick={onNavigate}
+                    onPointerEnter={() => preloadWorkspaceRoute(item.to!)}>
+                    <span className="truncate">{item.title}</span>
+                    <span className="text-xs opacity-60">{canvases.length}</span>
+                </Link>
+                <button type="button" aria-label={`在${item.title}中新建画布`} disabled={creating} onClick={addCanvas}
+                    className="grid size-7 shrink-0 place-items-center rounded-md hover:bg-foreground/5">
+                    {creating ? "…" : <Plus className="size-3.5" />}
+                </button>
+            </div>
+            {item.badge && <div className="ml-7 text-xs text-primary">{item.badge}</div>}
+            {expanded && (
+                <div className="ml-3.5 border-l border-foreground/10 pl-3">
+                    {canvases.length > 1 && <input type="search" aria-label={`搜索${item.title}的画布`} placeholder="搜索画布或集数"
+                        className="my-1 w-full rounded-md border border-foreground/10 bg-transparent px-2 py-1.5 text-xs text-foreground"
+                        value={search} onChange={(event) => setSearch(event.target.value)} />}
+                    <div className="thin-scrollbar max-h-60 overflow-y-auto">
+                        {matches.map(({ id, title }) => (
+                            <Link key={id} title={title} to={"/canvas/" + encodeURIComponent(id)} onClick={onNavigate}
+                                className="block truncate rounded-md px-2 py-1.5 text-sm text-foreground/70 hover:bg-surface-hover hover:text-foreground">{title}</Link>
+                        ))}
+                        {!matches.length && <div className="py-2 text-xs text-foreground/50">未找到画布</div>}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
 function RecentProjects({ onNavigate, onOpenSearch }: { onNavigate: () => void; onOpenSearch: () => void }) {
+    const [showAll, setShowAll] = useState(false);
     const canvases = useCanvasStore((state) => state.projects);
     const hydrated = useCanvasStore((state) => state.hydrated);
     const { pathname } = useLocation();
     const recent = useMemo(() => {
         if (!hydrated) return [];
         return groupCanvasWorkspaceProjects(canvases)
+            .filter(({ root }) => !root.libraryArchivedAt)
             .map((group) => ({
                 ...group,
                 latest: group.canvases.reduce((a, b) => a.updatedAt > b.updatedAt ? a : b),
             }))
-            .sort((a, b) => b.latest.updatedAt.localeCompare(a.latest.updatedAt))
-            .slice(0, 5);
+            .sort((a, b) => b.latest.updatedAt.localeCompare(a.latest.updatedAt));
     }, [canvases, hydrated]);
     // The project library already refreshes the same cache while it is open.
     const { activityByRoot } = useProjectActivity(recent, !["/canvas", "/project", "/projects"].includes(pathname));
     if (!recent.length) return null;
-    const items = recent.map(({ root, latest }) => {
+    const items = (showAll ? recent : recent.slice(0, 5)).map(({ root, latest, canvases }) => {
         const activity = activityByRoot.get(root.id);
         const badges = [];
         if (activity?.running) badges.push(`${activity.running} 进行中`);
         if (activity?.pending) badges.push(`${activity.pending} 待确认`);
-        return { id: "recent:" + root.id, title: root.title || "未命名项目", to: "/canvas/" + encodeURIComponent(latest.id), badge: badges.join(" · ") || undefined };
+        return { id: "recent:" + root.id, title: root.title || "未命名项目", to: "/canvas/" + encodeURIComponent(latest.id), badge: badges.join(" · ") || undefined, workspace: { root, canvases } };
     });
-    return <NavGroup group={{ heading: "最近项目", items }} activeId="" collapsed={false} onNavigate={onNavigate} onOpenSearch={onOpenSearch} />;
+    return <>
+        <NavGroup group={{ heading: "最近项目", items }} activeId="" collapsed={false} onNavigate={onNavigate} onOpenSearch={onOpenSearch} />
+        {recent.length > 5 && <button type="button" className="shrink-0 px-3 py-2 text-left text-xs text-foreground/60 hover:text-foreground" onClick={() => setShowAll(!showAll)}>
+            {showAll ? "仅显示最近五项" : `显示全部 ${recent.length} 个项目`}
+        </button>}
+    </>;
 }
 
 export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExpand, onCollapse }: { collapsed: boolean; onNavigate: () => void; onOpenSearch: () => void; onExpand: () => void; onCollapse: () => void }) {

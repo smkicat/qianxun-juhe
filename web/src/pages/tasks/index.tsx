@@ -30,6 +30,7 @@ import { formatModelName, getTaskCanvasContext, isTaskFailed, providerCancelStat
 import { TaskStatusFilterBar, type TaskStatusFilter } from "./task-status-filter";
 import { localTaskHistoryFromProjects } from "@/lib/local-task-history";
 import { workspaceCapabilities } from "@/services/workspace-mode";
+import { batchLimitKey, canvasBatchLimit } from "@/lib/canvas/canvas-generation-batch";
 import { discoverBackendTasks, mergeTaskHistory } from "./task-discovery";
 
 type TaskKindFilter = "all" | "text" | "image" | "video";
@@ -71,6 +72,10 @@ export default function TasksPage() {
     const shortDramaEnabled = useUserStore((state) => state.features.shortDramaEnabled);
     const capabilities = workspaceCapabilities();
     const localMode = capabilities.local;
+    const taskCeiling = useUserStore((state) => state.runtimeLimits.activeTaskLimit);
+    const accountId = useUserStore((state) => state.user?.id);
+    const [batchLimit, setBatchLimit] = useState(() => canvasBatchLimit(accountId, taskCeiling));
+    useEffect(() => setBatchLimit(canvasBatchLimit(accountId, taskCeiling)), [accountId, taskCeiling]);
     const [form] = Form.useForm<CreateTaskInput & { operation: string }>();
     const { view: viewPreferenceKey, group: groupPreferenceKey } = preferenceKeys();
     const [domainProjects, setDomainProjects] = useState<ProjectSummary[]>([]);
@@ -457,6 +462,19 @@ export default function TasksPage() {
                         onReset={() => { setKeyword(""); setProjectFilter("all"); setKindFilter("all"); setModelFilter("all"); setStatusFilter("all"); setPage(1); }}
                         trailing={(
                             <div className="flex flex-wrap items-center gap-2.5">
+                                {localMode && taskCeiling > 0 && (
+                                    <label className="inline-flex items-center gap-2 text-xs text-foreground/70" title="限制当前画布批量图片与分镜生成的并发数。批量表和服务端有更低上限时，按较低值执行。">
+                                        画布批量并发
+                                        <Select aria-label="画布批量并发" className="w-20" value={batchLimit}
+                                            options={Array.from({ length: taskCeiling }, (_, index) => ({ value: index + 1, label: index + 1 }))}
+                                            onChange={(value) => {
+                                                writeTaskPreference(batchLimitKey(accountId), String(value));
+                                                const saved = canvasBatchLimit(accountId, taskCeiling);
+                                                setBatchLimit(saved);
+                                                if (saved !== value) message.error("并发设置保存失败");
+                                            }} />
+                                    </label>
+                                )}
                                 {viewMode === "list" ? (
                                     <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-foreground/55">
                                         <Switch size="sm" checked={groupEnabled} onChange={changeGroupEnabled} />
