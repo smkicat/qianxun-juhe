@@ -39,13 +39,13 @@ export async function editLocalVideo(resourceId: string, edit: VideoEdit, signal
     });
     signal.throwIfAborted();
     const times = edit.operation === "frames" ? [...new Set(edit.timesMs)].sort((a, b) => a - b) : [];
-    const kinds = edit.operation === "frames" ? times.map(() => "image") : edit.operation === "separate" ? ["video", "audio"] : ["video"];
-    if (!outputs?.length || outputs.length !== kinds.length || outputs.some((item, index) =>
-        !item.id || item.id === resourceId || item.size <= 0 || item.kind !== kinds[index] ||
+    const validCount = edit.operation === "frames" ? outputs?.length === times.length : edit.operation === "separate" ? outputs?.length >= 2 : outputs?.length === 1;
+    if (!outputs?.length || !validCount || outputs.some((item, index) =>
+        !item.id || item.id === resourceId || item.size <= 0 || item.kind !== (edit.operation === "frames" ? "image" : index === 0 ? "video" : "audio") ||
         !item.mimeType?.startsWith(item.kind + "/") || (item.kind !== "audio" && !(item.width > 0 && item.height > 0)) ||
         (item.kind === "image" ? item.timeMs !== times[index] : !(item.durationMs > 0)) ||
         ("regions" in edit && (item.width !== edit.sourceWidth || item.height !== edit.sourceHeight)) ||
-        (edit.operation === "separate" && item.hasAudio !== (index === 1)))) {
+        (edit.operation === "separate" && item.hasAudio !== (index > 0)))) {
         throw new Error("本机视频处理结果不完整，请重试");
     }
     return outputs.map((file) => ({

@@ -625,7 +625,7 @@ paths:
     post:
       tags: [resources]
       summary: 桌面端剪辑、画面裁切、区域遮挡与修补、按时间截帧或分离音视频
-      description: 只接收当前用户的本地资源 ID。trim 使用起止毫秒，crop 使用显示方向的偶数像素坐标和尺寸，frames 返回按时间排序去重的 PNG，separate 返回无声 MP4 和首条音轨的 WAV。返回 data.outputs，每项含 id、kind、mimeType、size、width、height、durationMs、hasAudio 和 timeMs。
+      description: 只接收当前用户的本地资源 ID。trim 使用起止毫秒，crop 使用显示方向的偶数像素坐标和尺寸，frames 返回按时间排序去重的 PNG，separate 首项为无声 MP4，后续按原片音频流顺序逐轨返回 WAV。返回 data.outputs，每项含 id、kind、mimeType、size、width、height、durationMs、hasAudio 和 timeMs。
       requestBody:
         required: true
         content:

@@ -6,6 +6,31 @@ import { modelCapabilityConfigFor } from "../src/lib/model-capabilities";
 import { assertVideoCapability } from "../src/services/api/video-validation";
 import * as imageStorage from "../src/services/image-storage";
 import { h3ResolvedReferenceOrder } from "../src/lib/h3-video";
+import { characterSpeechSettings } from "../src/lib/audio-generation";
+
+test("角色配音只朗读台词，保留表演指令且不使用视频样本或替换音色", async () => {
+    const profile = { voiceKey: "nova", sampleResourceId: "" };
+    const character = spyOn(projects, "getProjectCharacter").mockResolvedValue({
+        asset: { id: "a", title: "旁白" },
+        character: { versionId: "v", definition: { appearance: "穿灰色外套" }, representations: [{ resourceId: "photo", role: "front" }], voice: { profile, instructions: "轻声" } },
+    } as Awaited<ReturnType<typeof projects.getProjectCharacter>>);
+    const context: NodeGenerationContext = {
+        prompt: "天亮了。", characterReferences: [{ assetId: "a", nodeId: "n" }], referenceImages: [], referenceVideos: [], referenceAudios: [],
+        resolvedCharacterVersions: [], resolvedCharacterVoices: [], textCount: 1, imageCount: 0, videoCount: 0, audioCount: 0,
+    };
+    try {
+        const spoken = await hydrateNodeGenerationContext(context, "canvas", "project", "audio");
+        expect(spoken.prompt).toBe("天亮了。");
+        expect(spoken.referenceImages).toEqual([]);
+        const voice = spoken.resolvedCharacterVoices[0];
+        expect(characterSpeechSettings("gpt-4o-mini-tts", voice, "慢读")).toEqual({ audioVoice: "nova", audioInstructions: "轻声；慢读" });
+        expect(() => characterSpeechSettings("minimax-speech-2.8-hd", voice, "")).toThrow("音色");
+        profile.sampleResourceId = "audio-id";
+        await expect(hydrateNodeGenerationContext(context, "canvas", "project", "audio")).rejects.toThrow("视频声音样本");
+    } finally {
+        character.mockRestore();
+    }
+});
 
 test("stored character voice keeps duration through canvas hydration and preflight", async () => {
     const character = spyOn(projects, "getProjectCharacter").mockResolvedValue({

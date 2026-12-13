@@ -507,28 +507,6 @@ export async function hydrateNodeGenerationContext(context: NodeGenerationContex
     const { getProjectCharacter } = await import("@/services/api/projects");
     const { getResource, resourceFileUrl, resourceStorageKey } = await import("@/services/api/resources");
     const details = await Promise.all(context.characterReferences.map((reference) => getProjectCharacter(domainProjectId, reference.assetId)));
-    const remainingBudget = Math.max(0, (referenceLimits?.maxImages ?? 9) - referenceImages.length);
-    const selected = details.flatMap((detail, index) => {
-        const representation = preferredCharacterRepresentation(detail.character.representations);
-        return representation ? [{ ...representation, sourceNodeId: context.characterReferences[index]!.nodeId }] : [];
-    });
-    if (selected.length > remainingBudget) throw new Error(`当前模型参考图容量不足：角色至少需要 ${selected.length} 张主参考图`);
-    const usedResourceIds = new Set(selected.map((item) => item.resourceId));
-    const supplements = details.flatMap((detail, index) => detail.character.representations.filter((item) => {
-        if (!["front", "side", "back", "turnaround_sheet"].includes(item.role) || usedResourceIds.has(item.resourceId)) return false;
-        usedResourceIds.add(item.resourceId);
-        return true;
-    }).map((item) => ({ ...item, sourceNodeId: context.characterReferences[index]!.nodeId })));
-    const characterImages = [...selected, ...supplements].slice(0, Math.max(0, remainingBudget)).map((representation, index) => ({
-        id: `character-reference-${index + 1}`,
-        sourceNodeId: representation.sourceNodeId,
-        name: `character-reference-${index + 1}.png`,
-        type: "image/png",
-        dataUrl: "",
-        storageKey: resourceStorageKey(representation.resourceId),
-    } satisfies ReferenceImage));
-    referenceImages = [...referenceImages, ...characterImages];
-    const characterBlocks = details.map((detail) => compileCharacterReferencePrompt(detail.asset.title, detail.character.definition));
     const resolvedCharacterVersions = details.map((detail) => ({ assetId: detail.asset.id, versionId: detail.character.versionId }));
     const resolvedCharacterVoices = details.flatMap((detail): ResolvedCharacterVoice[] => {
         const voice = detail.character.voice;
@@ -551,6 +529,40 @@ export async function hydrateNodeGenerationContext(context: NodeGenerationContex
             instructions: [language && `语言与口音：${language}`, voiceAge && `声音年龄感：${voiceAge}`, timbre && `音色气质：${timbre}`, deliveryInstructions].filter(Boolean).join("；"),
         }];
     });
+    // 角色卡在配音时只提供音色与表演指令，形象图和人物设定不能进入台词。
+    if (mode === "audio") {
+        if (details.length !== 1) throw new Error("角色配音一次只能引用一个角色卡");
+        const voice = resolvedCharacterVoices[0];
+        if (!voice?.voiceKey || details[0].character.voiceStatus === "unavailable") {
+            throw new Error("请先在项目角色卡中绑定可用的配音音色");
+        }
+        if (voice.sampleResourceId || voice.voiceKey.startsWith("sample:")) {
+            throw new Error("当前角色绑定的是视频声音样本。请在角色卡中切换到「配音音色」后再生成台词");
+        }
+        return { ...context, referenceImages, resolvedCharacterVersions, resolvedCharacterVoices };
+    }
+    const remainingBudget = Math.max(0, (referenceLimits?.maxImages ?? 9) - referenceImages.length);
+    const selected = details.flatMap((detail, index) => {
+        const representation = preferredCharacterRepresentation(detail.character.representations);
+        return representation ? [{ ...representation, sourceNodeId: context.characterReferences[index]!.nodeId }] : [];
+    });
+    if (selected.length > remainingBudget) throw new Error(`当前模型参考图容量不足：角色至少需要 ${selected.length} 张主参考图`);
+    const usedResourceIds = new Set(selected.map((item) => item.resourceId));
+    const supplements = details.flatMap((detail, index) => detail.character.representations.filter((item) => {
+        if (!["front", "side", "back", "turnaround_sheet"].includes(item.role) || usedResourceIds.has(item.resourceId)) return false;
+        usedResourceIds.add(item.resourceId);
+        return true;
+    }).map((item) => ({ ...item, sourceNodeId: context.characterReferences[index]!.nodeId })));
+    const characterImages = [...selected, ...supplements].slice(0, Math.max(0, remainingBudget)).map((representation, index) => ({
+        id: `character-reference-${index + 1}`,
+        sourceNodeId: representation.sourceNodeId,
+        name: `character-reference-${index + 1}.png`,
+        type: "image/png",
+        dataUrl: "",
+        storageKey: resourceStorageKey(representation.resourceId),
+    } satisfies ReferenceImage));
+    referenceImages = [...referenceImages, ...characterImages];
+    const characterBlocks = details.map((detail) => compileCharacterReferencePrompt(detail.asset.title, detail.character.definition));
     const usedAudioResourceIds = new Set(context.referenceAudios.map((audio) => resourceIdFromStorageKey(audio.storageKey)).filter(Boolean));
     const voiceSamples: ResolvedCharacterVoice[] = [];
     // 视频模型接收声音样本；独立配音任务仍通过 voiceKey 选音色，不能把两种协议混用。

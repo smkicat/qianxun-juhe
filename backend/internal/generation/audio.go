@@ -22,14 +22,17 @@ func RunAudioTask(ctx context.Context, input Input) (map[string]interface{}, err
 	if music {
 		input.Config.AudioFormat = "mp3"
 	}
-	if _, ok := DeclarativeProtocolAdapterForContext(ctx, input.Config.InterfaceType); ok {
-		return RunDeclarativeProtocolTask(ctx, input)
-	}
-	if resolved, ok := input.Metadata["resolvedCharacterVersions"].([]interface{}); ok && len(resolved) > 0 {
+	if resolved, ok := input.Metadata["resolvedCharacterVersions"].([]any); ok && len(resolved) > 0 {
 		voiceKey := metadataString(input.Metadata, "resolvedCharacterVoiceKey")
-		if voiceKey == "" || strings.TrimSpace(input.Config.AudioVoice) != voiceKey {
+		if len(resolved) != 1 || voiceKey == "" || strings.TrimSpace(input.Config.AudioVoice) != voiceKey {
 			return nil, errors.New("角色配音缺少已解析的声音绑定")
 		}
+		if strings.HasPrefix(voiceKey, "sample:") || ResolvedAudioSpeechVoice(input.Config.Model, voiceKey) != voiceKey {
+			return nil, errors.New("当前模型无法使用角色绑定的声音，请为角色选择兼容的配音音色")
+		}
+	}
+	if _, ok := DeclarativeProtocolAdapterForContext(ctx, input.Config.InterfaceType); ok {
+		return RunDeclarativeProtocolTask(ctx, input)
 	}
 	format := defaultString(input.Config.AudioFormat, "mp3")
 	body := map[string]interface{}{

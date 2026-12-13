@@ -144,6 +144,18 @@ export function normalizeAudioVoiceValue(value: string, model?: string) {
     return OPENAI_SPEECH_VOICES.has(trimmed) ? trimmed : profile.defaultVoice;
 }
 
+export function characterSpeechSettings(model: string, voice: { voiceKey: string; instructions: string }, instructions: string) {
+    const profile = audioSpeechProfile(model);
+    if (!profile.showVoice) throw new Error("音乐模型不能为角色配音，请选择语音模型");
+    if (normalizeAudioVoiceValue(voice.voiceKey, model) !== voice.voiceKey) {
+        throw new Error("当前模型不支持角色绑定的音色，请更换语音模型或调整角色卡中的配音音色");
+    }
+    return {
+        audioVoice: voice.voiceKey,
+        audioInstructions: profile.showInstructions ? [voice.instructions, instructions].filter(Boolean).join("；") : "",
+    };
+}
+
 export function normalizeAudioFormatValue(value: string, model?: string) {
     const profile = audioSpeechProfile(model);
     const trimmed = String(value || "")

@@ -3,6 +3,7 @@ import { useCallback, useRef, type Dispatch, type SetStateAction } from "react";
 import { App } from "antd";
 
 import { buildNodeGenerationContext, hydrateNodeGenerationContext } from "@/components/canvas/canvas-node-generation";
+import { characterSpeechSettings } from "@/lib/audio-generation";
 import type { CanvasNodeGenerationMode } from "@/components/canvas/canvas-node-prompt-panel";
 import { buildEmotionImageArtifacts, emotionGenerationSize, emotionProviderMask, normalizeEmotionPromptForProvider, resolveEmotionEditPlan } from "@/lib/canvas/canvas-emotion";
 import { captureUserScope, userScopeMatches } from "@/lib/user-scope-guard";
@@ -129,6 +130,10 @@ export function useCanvasGenerationRetry({
                 else {
                     const baseContext = buildNodeGenerationContext(sourceNode.id, nodesRef.current, connectionsRef.current, retryContextPrompt, assets, promptOnly);
                     rawContext = await hydrateNodeGenerationContext(baseContext, projectId, domainProjectId, retryMode, retryMode === "video" && supportsVideoReferenceAudio(generationConfig), !promptOnly);
+                    if (retryMode === "audio" && rawContext.characterReferences.length) {
+                        const voice = rawContext.resolvedCharacterVoices[0];
+                        generationConfig = { ...generationConfig, ...characterSpeechSettings(generationConfig.model, voice, generationConfig.audioInstructions) };
+                    }
                 }
             } catch (error) {
                 const failure = generationFailureMetadata(error, retryPromptSource, sourceNodeReferenceImages(generationSourceNode));
@@ -170,18 +175,6 @@ export function useCanvasGenerationRetry({
                     message.error(error instanceof Error ? error.message : "项目画风与当前模型不兼容");
                     return;
                 }
-            }
-            if (retryMode === "audio" && context?.characterReferences.length) {
-                if (context.characterReferences.length !== 1) {
-                    message.error("角色配音一次只能引用一个角色卡");
-                    return;
-                }
-                const voice = context.resolvedCharacterVoices[0];
-                if (!voice) {
-                    message.error("角色尚未绑定可用声音，无法重试角色配音任务");
-                    return;
-                }
-                generationConfig = { ...generationConfig, audioVoice: voice.voiceKey, audioInstructions: [voice.instructions, generationConfig.audioInstructions].filter(Boolean).join("；") };
             }
             const isEmotionRetry = Boolean(node.metadata?.emotionEdit);
             if (isEmotionRetry && resolveModelRequestConfig(generationConfig, generationConfig.model).interfaceType !== "openai-image") {

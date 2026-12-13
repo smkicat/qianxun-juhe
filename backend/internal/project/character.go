@@ -16,13 +16,36 @@ import (
 
 var builtinVoiceNames = []string{"alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse", "marin", "cedar"}
 
+var minimaxSpeechVoices = []struct{ key, name string }{
+	{"male-qn-qingse", "青涩青年"},
+	{"male-qn-jingying", "精英青年"},
+	{"male-qn-badao", "霸道青年"},
+	{"male-qn-daxuesheng", "青年大学生"},
+	{"female-shaonv", "少女"},
+	{"female-yujie", "御姐"},
+	{"female-chengshu", "成熟女性"},
+	{"female-tianmei", "甜美女性"},
+	{"presenter_male", "男主持人"},
+	{"presenter_female", "女主持人"},
+	{"audiobook_male_1", "男有声书 1"},
+	{"audiobook_male_2", "男有声书 2"},
+	{"audiobook_female_1", "女有声书 1"},
+	{"audiobook_female_2", "女有声书 2"},
+}
+
 func (s *Service) ListVoiceProfiles(userID string) ([]VoiceProfileSummary, error) {
 	now := time.Now()
-	profiles := make([]model.VoiceProfile, 0, len(builtinVoiceNames))
+	profiles := make([]model.VoiceProfile, 0, len(builtinVoiceNames)+len(minimaxSpeechVoices))
 	for _, key := range builtinVoiceNames {
 		profiles = append(profiles, model.VoiceProfile{
 			ID: kernel.NewID(), UserID: userID, Name: strings.ToUpper(key[:1]) + key[1:], Provider: "openai_compatible", VoiceKey: key,
 			Language: "多语言", CompatibleModelsJSON: "[]", Status: "active", CreatedAt: now, UpdatedAt: now,
+		})
+	}
+	for _, voice := range minimaxSpeechVoices {
+		profiles = append(profiles, model.VoiceProfile{
+			ID: kernel.NewID(), UserID: userID, Name: voice.name, Provider: "minimax_speech", VoiceKey: voice.key,
+			CompatibleModelsJSON: "[]", Status: "active", CreatedAt: now, UpdatedAt: now,
 		})
 	}
 	if err := s.repo.EnsureVoiceProfiles(profiles); err != nil {

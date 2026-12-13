@@ -53,7 +53,7 @@ import { modelCapabilityConfigFor } from "@/lib/model-capabilities";
 import { defaultImageParamsForModel } from "@/lib/model-selection";
 import { navigateToSettings } from "@/lib/settings-navigation";
 import { storeGeneratedVideo } from "@/services/api/video";
-import { getMediaBlob, resolveMediaUrl, uploadMediaFile } from "@/services/file-storage";
+import { getMediaBlob, resolveMediaUrl, uploadMediaFile, type UploadedFile } from "@/services/file-storage";
 import { resolveImageUrl, uploadImage } from "@/services/image-storage";
 import { ensureCanvasNodeAsset } from "@/services/project-asset-sync";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
@@ -913,10 +913,11 @@ export function useCanvasMediaTools({
         const native = beginVideoEdit(node);
         const progress = startUploadStatus("音视频分离", "生成无声视频与音轨", 6, native?.cancel);
         try {
-            let uploadedVideo, uploadedAudio;
+            let uploadedVideo: UploadedFile;
+            let tracks: UploadedFile[];
             if (native) {
-                [uploadedVideo, uploadedAudio] = await native.run({ operation: "separate" });
-                progress.update("保存两个独立结果", 6);
+                [uploadedVideo, ...tracks] = await native.run({ operation: "separate" });
+                progress.update(`保存无声视频和 ${tracks.length} 条音轨`, 6);
             } else {
                 const source = { url: node.metadata?.content, storageKey: node.metadata?.storageKey };
                 const range = { startMs: params.startMs, endMs: params.endMs };
@@ -928,7 +929,7 @@ export function useCanvasMediaTools({
                     progress.update(status.phase === "reading" ? "读取视频资源" : "正在生成无声视频", status.phase === "encoding" ? 4 : 3);
                 });
                 progress.update("保存两个独立结果", 5);
-                [uploadedVideo, uploadedAudio] = await Promise.all([uploadMediaFile(mutedVideo, "video"), uploadMediaFile(audio, "audio")]);
+                [uploadedVideo, ...tracks] = await Promise.all([uploadMediaFile(mutedVideo, "video"), uploadMediaFile(audio, "audio")]);
             }
             const videoSpec = NODE_DEFAULT_SIZE[CanvasNodeType.Video];
             const audioSpec = NODE_DEFAULT_SIZE[CanvasNodeType.Audio];
@@ -938,12 +939,17 @@ export function useCanvasMediaTools({
                 videoAudioSourceNodeId: node.id, videoHasAudio: false,
             }));
             silentVideo.title = `${node.title || "视频"} · 无声视频`;
-            const audioNode = createCanvasNode(CanvasNodeType.Audio, { x: outputX + audioSpec.width / 2, y: node.position.y + videoSpec.height + 96 + audioSpec.height / 2 }, mediaResultMetadata("derived", {
-                ...audioMetadata(uploadedAudio), prompt: `从「${node.title || "视频"}」提取的声音`, status: NODE_STATUS_SUCCESS,
-                audioExtractSourceNodeId: node.id, audioExtractStartMs: params.startMs, audioExtractEndMs: native ? uploadedAudio.durationMs : params.endMs,
-            }));
-            audioNode.title = `${node.title || "视频"} · 音轨`;
-            const outputs = [silentVideo, audioNode];
+            const audioNodes = tracks.map((track, index) => {
+                const label = tracks.length === 1 ? "音轨" : `音轨 ${index + 1}`;
+                const y = node.position.y + videoSpec.height + 96 + audioSpec.height / 2 + index * (audioSpec.height + 36);
+                const audioNode = createCanvasNode(CanvasNodeType.Audio, { x: outputX + audioSpec.width / 2, y }, mediaResultMetadata("derived", {
+                    ...audioMetadata(track), prompt: `从「${node.title || "视频"}」提取的${label}`, status: NODE_STATUS_SUCCESS,
+                    audioExtractSourceNodeId: node.id, audioExtractStartMs: params.startMs, audioExtractEndMs: native ? track.durationMs : params.endMs,
+                }));
+                audioNode.title = `${node.title || "视频"} · ${label}`;
+                return audioNode;
+            });
+            const outputs = [silentVideo, ...audioNodes];
             if (native) await native.bind(outputs);
             const outputIds = new Set(outputs.map((item) => item.id));
             const links = outputs.map((item) => ({ id: nanoid(), fromNodeId: node.id, toNodeId: item.id }));
@@ -959,7 +965,7 @@ export function useCanvasMediaTools({
                 if (outputs.some((output) => !savedAssets.get(output.id))) throw new Error("分离结果尚未确认保存，请重试；不要将当前节点视为已保存的成品");
             }
             progress.done("已生成并保存无声视频和独立音轨");
-            message.success("已生成并保存无声视频和独立音轨，原视频已保留");
+            message.success(`已保存无声视频和 ${tracks.length} 条独立音轨，原视频已保留`);
         } catch (error) {
             if (native?.signal.aborted) return progress.done("已取消音视频分离");
             const details = error instanceof Error ? error.message : "音频提取失败";

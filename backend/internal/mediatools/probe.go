@@ -15,6 +15,7 @@ type MediaMetadata struct {
 	VideoCodec         string
 	Width, Height      int
 	DurationMs         int64
+	AudioStreams       int
 	HasAudio, HasVideo bool
 }
 
@@ -76,6 +77,7 @@ func ProbeVideoContainer(ctx context.Context, path, formats string) (MediaMetada
 	for _, stream := range parsed.Streams {
 		if stream.CodecType == "audio" {
 			facts.HasAudio = true
+			facts.AudioStreams++
 		}
 		if stream.CodecType == "video" {
 			facts.HasVideo = true

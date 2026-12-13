@@ -4,6 +4,7 @@ import { useCallback, useRef, type Dispatch, type SetStateAction } from "react";
 import { App } from "antd";
 
 import { buildNodeGenerationContext, hydrateNodeGenerationContext } from "@/components/canvas/canvas-node-generation";
+import { characterSpeechSettings } from "@/lib/audio-generation";
 import type { CanvasNodeGenerationMode } from "@/components/canvas/canvas-node-prompt-panel";
 import { isGenerationCanceled } from "@/lib/canvas/canvas-project-generation";
 import { buildConfirmedGenerationConfig } from "./canvas-assistant-proposal-execution";
@@ -300,16 +301,8 @@ export function useCanvasGenerationExecutor({
                             return;
                         }
                         if (mode === "audio" && generationContext.characterReferences.length) {
-                            if (generationContext.characterReferences.length !== 1) {
-                                reportError(new Error("角色配音一次只能引用一个角色卡"));
-                                return;
-                            }
                             const voice = generationContext.resolvedCharacterVoices[0];
-                            if (!voice) {
-                                reportError(new Error("角色尚未绑定可用声音，无法创建角色配音任务"));
-                                return;
-                            }
-                            generationConfig = { ...generationConfig, audioVoice: voice.voiceKey, audioInstructions: [voice.instructions, generationConfig.audioInstructions].filter(Boolean).join("；") };
+                            generationConfig = { ...generationConfig, ...characterSpeechSettings(generationConfig.model, voice, generationConfig.audioInstructions) };
                         }
                         if (!effectivePrompt && (mode === "text" || mode === "audio")) {
                             reportError(new Error("请输入生成内容"));

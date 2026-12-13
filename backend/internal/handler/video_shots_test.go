@@ -39,7 +39,7 @@ func TestDesktopVideoShots(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "original.mp4")
-	cmd := exec.Command(bin, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=320x180:d=1[r];color=c=blue:s=320x180:d=1[b];color=c=green:s=320x180:d=1[g];[r][b][g]concat=n=3:v=1:a=0,drawbox=x=240:y=0:w=80:h=180:c=white:t=fill,drawbox=x=90:y=80:w=20:h=20:c=white:t=fill", "-f", "lavfi", "-i", "sine=duration=3", "-c:v", "libx264", "-c:a", "aac", path)
+	cmd := exec.Command(bin, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=320x180:d=1[r];color=c=blue:s=320x180:d=1[b];color=c=green:s=320x180:d=1[g];[r][b][g]concat=n=3:v=1:a=0,drawbox=x=240:y=0:w=80:h=180:c=white:t=fill,drawbox=x=90:y=80:w=20:h=20:c=white:t=fill", "-f", "lavfi", "-i", "sine=duration=3", "-f", "lavfi", "-i", "sine=frequency=880:duration=2", "-map", "0:v", "-map", "1:a", "-map", "2:a", "-c:v", "libx264", "-c:a", "aac", path)
 	mediatools.HideConsole(cmd)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("fixture: %v %s", err, output)
@@ -234,9 +234,9 @@ func TestDesktopVideoShots(t *testing.T) {
 	require.True(t, trim[0].HasAudio)
 	require.InDelta(t, 600, trim[0].DurationMs, 45)
 	require.Greater(t, pixel(edit(trim[0].ID, editing.VideoEdit{Operation: "frames", TimesMs: []int64{0}}, 200)[0])[2], uint32(50000))
-	pair := edit(source.ID, editing.VideoEdit{Operation: "separate"}, 200)
-	require.Len(t, pair, 2)
-	require.False(t, pair[0].HasAudio)
+	separated := edit(source.ID, editing.VideoEdit{Operation: "separate"}, 200)
+	require.Len(t, separated, 3)
+	require.False(t, separated[0].HasAudio)
 	packets := func(data []byte) []byte {
 		t.Helper()
 		cmd := exec.Command(bin, "-v", "error", "-i", "pipe:0", "-map", "0:v:0", "-c:v", "copy", "-f", "h264", "pipe:1")
@@ -247,12 +247,15 @@ func TestDesktopVideoShots(t *testing.T) {
 		require.NotEmpty(t, encoded)
 		return encoded
 	}
-	require.Equal(t, packets(original), packets(read(pair[0].ID)))
-	require.Equal(t, "audio", pair[1].Kind)
-	require.InDelta(t, 3000, pair[1].DurationMs, 50)
-	require.Equal(t, "RIFF", string(read(pair[1].ID)[:4]))
-	edit(pair[0].ID, editing.VideoEdit{Operation: "separate"}, 422)
-	edit(pair[1].ID, editing.VideoEdit{Operation: "separate"}, 404)
+	require.Equal(t, packets(original), packets(read(separated[0].ID)))
+	require.Equal(t, "audio", separated[1].Kind)
+	require.InDelta(t, 3000, separated[1].DurationMs, 50)
+	require.Equal(t, "RIFF", string(read(separated[1].ID)[:4]))
+	require.Equal(t, "audio", separated[2].Kind)
+	require.InDelta(t, 2000, separated[2].DurationMs, 50)
+	require.Equal(t, "RIFF", string(read(separated[2].ID)[:4]))
+	edit(separated[0].ID, editing.VideoEdit{Operation: "separate"}, 422)
+	edit(separated[1].ID, editing.VideoEdit{Operation: "separate"}, 404)
 	edit(path, editing.VideoEdit{Operation: "separate"}, 404)
 	for _, spec := range []editing.VideoEdit{
 		{Operation: "trim", StartMs: -1, EndMs: 1000}, {Operation: "trim", EndMs: 3001},

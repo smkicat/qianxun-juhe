@@ -104,7 +104,13 @@ func TestProjectAssetFinalization(t *testing.T) {
 	require.Equal(t, unit["id"], earlier[0].(object)["unitId"])
 	require.Equal(t, float64(1), earlier[0].(object)["version"])
 	profiles := call("ui", "GET", "/api/voice-profiles", nil, 200)["profiles"].([]any)
-	require.NotEmpty(t, profiles)
+	voices := make(map[string]string)
+	for _, entry := range profiles {
+		profile := entry.(object)
+		voices[profile["voiceKey"].(string)] = profile["provider"].(string)
+	}
+	require.Equal(t, "openai_compatible", voices["nova"])
+	require.Equal(t, "minimax_speech", voices["female-yujie"])
 	call("ui", "PUT", characterPath+"/voice", object{"voiceProfileId": profiles[0].(object)["id"], "instructions": "新版音色"}, 200)
 	workspace := call("ui", "GET", base+"/units/"+unit["id"].(string)+"/workspace", nil, 200)
 	references := workspace["shotReferences"].([]any)

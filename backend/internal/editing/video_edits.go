@@ -55,7 +55,7 @@ func (s ShotSource) Edit(ctx context.Context, dir string, edit VideoEdit) ([]Edi
 	width, height := s.Info.Width, s.Info.Height
 	filter := "pad=ceil(iw/2)*2:ceil(ih/2)*2"
 	video := filepath.Join(dir, "edited.mp4")
-	audio := filepath.Join(dir, "audio.wav")
+	var audioPaths []string
 	switch edit.Operation {
 	case "frames":
 		if len(edit.TimesMs) < 1 || len(edit.TimesMs) > 30 {
@@ -119,7 +119,7 @@ func (s ShotSource) Edit(ctx context.Context, dir string, edit VideoEdit) ([]Edi
 		}
 		filter = graph.String()
 	case "separate":
-		if !s.Info.HasAudio {
+		if s.Info.AudioStreams == 0 {
 			return nil, errors.New("原视频没有音轨，无法分离")
 		}
 	default:
@@ -137,7 +137,12 @@ func (s ShotSource) Edit(ctx context.Context, dir string, edit VideoEdit) ([]Edi
 		height += height % 2
 	}
 	if edit.Operation == "separate" {
-		args = append(args, "-an", video, "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1", "-vn", "-c:a", "pcm_s16le", audio)
+		args = append(args, "-an", video)
+		for i := range s.Info.AudioStreams {
+			path := filepath.Join(dir, fmt.Sprintf("audio-%02d.wav", i+1))
+			audioPaths = append(audioPaths, path)
+			args = append(args, "-map", fmt.Sprintf("0:a:%d", i), "-map_metadata", "-1", "-map_chapters", "-1", "-vn", "-c:a", "pcm_s16le", path)
+		}
 	} else {
 		args = append(args, "-map", "0:a:0?", "-c:a", "aac", "-t", fmt.Sprintf("%.3f", float64(duration)/1000), video)
 	}
@@ -153,10 +158,10 @@ func (s ShotSource) Edit(ctx context.Context, dir string, edit VideoEdit) ([]Edi
 		return nil, errors.New("生成视频的画面、音轨或时长不符合预期")
 	}
 	outputs := []EditedFile{{Path: video, Kind: "video", Info: info}}
-	if edit.Operation == "separate" {
+	for i, audio := range audioPaths {
 		track, err := mediatools.ProbeLocal(ctx, audio)
-		if err != nil || !track.HasAudio || track.HasVideo || track.DurationMs <= 0 {
-			return nil, errors.New("独立音轨校验失败")
+		if err != nil || track.AudioStreams != 1 || track.HasVideo || track.DurationMs <= 0 {
+			return nil, fmt.Errorf("第 %d 条独立音轨校验失败", i+1)
 		}
 		outputs = append(outputs, EditedFile{Path: audio, Kind: "audio", Info: track})
 	}
