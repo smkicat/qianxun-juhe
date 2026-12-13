@@ -152,6 +152,9 @@ func (r *Repository) ConfirmProjectCharacterCandidate(candidate *model.ProjectAs
 }
 
 func saveCharacterVersion(tx *gorm.DB, asset *model.Asset, version *model.AssetVersion, representations []model.AssetRepresentation, voice *model.CharacterVoiceBinding) error {
+	if err := requireEditableAsset(tx, asset.UserID, asset.ID); err != nil {
+		return err
+	}
 	if err := tx.Create(version).Error; err != nil {
 		return err
 	}
@@ -165,7 +168,7 @@ func saveCharacterVersion(tx *gorm.DB, asset *model.Asset, version *model.AssetV
 			return err
 		}
 	}
-	result := tx.Model(&model.Asset{}).Where("id = ? AND user_id = ?", asset.ID, asset.UserID).Updates(map[string]any{
+	result := editableAsset(tx, asset.UserID, asset.ID).Updates(map[string]any{
 		"kind": asset.Kind, "category": asset.Category, "status": asset.Status, "primary_version_id": asset.PrimaryVersionID,
 		"title": asset.Title, "payload_json": asset.PayloadJSON, "updated_at": asset.UpdatedAt,
 	})

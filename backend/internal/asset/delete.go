@@ -105,6 +105,9 @@ func (s *Service) DeleteUserAssetWithResources(userID string, assetID string, ex
 	if err != nil {
 		return err
 	}
+	if asset.Status == model.AssetVersionStatusLocked {
+		return kernel.WrapAppError(kernel.CodeConflict, "素材已定稿，请先在项目资产中手动解锁", repository.ErrAssetFinalized)
+	}
 	if expected != "" && string(asset.Status) != expected {
 		return TrashStatusConflict()
 	}

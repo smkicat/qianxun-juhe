@@ -13,6 +13,24 @@ describe("workflow shot asset references", () => {
         expect(context.referenceImages[1]?.storageKey).toBe("resource:character-cover");
     });
 
+    test("a pinned version never borrows the current character's cover or voice", () => {
+        const project = detail();
+        const current = project.assets.find(asset => asset.id === "asset-character")!;
+        const reference = project.shotReferences.find(item => item.assetVersionId === current.primaryVersionId)!;
+        reference.asset = current;
+        reference.assetVersionId = "first-version";
+        reference.referencedVersion = { id: reference.assetVersionId, assetId: current.id, version: 1, representations: [] };
+        const missing = buildShotAssetReferenceContext(project, "shot-1");
+        expect(missing.referenceImages.map(image => image.id)).not.toContain(current.id);
+        expect(missing.referenceAudios).toEqual([]);
+        const firstCover = { id: "first", resourceId: "old-cover", mediaType: "image", role: "primary" };
+        reference.referencedVersion.character = { ...current.character!, versionId: reference.assetVersionId, representations: [firstCover] };
+        reference.referencedVersion.representations = [firstCover];
+        const bound = buildShotAssetReferenceContext(project, "shot-1");
+        expect(bound.referenceImages[1]?.storageKey).toBe("resource:old-cover");
+        expect(bound.resolvedCharacterVersions).toEqual([{ assetId: current.id, versionId: reference.assetVersionId }]);
+    });
+
     test("resolves asset tokens to the submitted reference image order", () => {
         const context = buildShotAssetReferenceContext(detail(), "shot-1");
         const [scene, character] = context.mentionReferences;

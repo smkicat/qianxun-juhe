@@ -80,7 +80,12 @@
             await waitFor(() => document.querySelector(".app-workspace-theme-action"));
             document.querySelector(".app-workspace-theme-action").click();
             await waitFor(() => dark() === (step === "create"));
+            stage = "theme-sidebar-hit";
+            const home = nav("home");
+            const bounds = home.getBoundingClientRect();
+            check(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)?.closest("a") === home);
         }
+        await checkCharacterVersions(step, api);
         const colors = [];
         for (const [route, name] of [
             ["project", "搜索项目"],
@@ -465,7 +470,69 @@
         stage = "protocol";
         const protocol = await events("/lab.events");
         const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved outline_locate=ok starter=ok export_mp4=ok" : "source_export=ok";
-        await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok projects=4 video=ended " + mediaCheck + " loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
+        await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok versions=ok projects=4 video=ended " + mediaCheck + " loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
+    }
+    async function checkCharacterVersions(step, api) {
+        const click = async (name) => {
+            const find = () => [...document.querySelectorAll("button,a")].find(el => el.offsetWidth &&
+                (el.getAttribute("aria-label") === name || el.textContent.replace(/\s/g, "") === name.replace(/\s/g, "")));
+            await waitFor(find);
+            const control = find();
+            if (name !== "短剧工作台") return control.click();
+            const rect = control.getBoundingClientRect();
+            const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+            check(hit?.closest("button,a") === control);
+            hit.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+            hit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+        };
+        stage = "series-entry";
+        await click("短剧工作台");
+        await waitFor(() => document.querySelector(".project-library-page"));
+        const key = "lab-character-version";
+        if (step === "create") {
+            stage = "series-fixture";
+            const { project } = await api("/projects", { name: "短剧验收", type: "short-drama", aspectRatio: "9:16", sourceType: "blank" }, "POST");
+            const path = "/projects/" + project.id;
+            const { unit } = await api(path + "/units", { title: "第一集", sourceText: "候车" }, "POST");
+            const { asset } = await api(path + "/characters", { name: "阿明", definition: { appearance: "蓝衣" } }, "POST");
+            await api(path + "/shots", { title: "开场", unitId: unit.id, durationMs: 3000, description: "走进车站", position: 1 }, "POST");
+            const { shot } = await api(path + "/shots", { title: "站台告别", unitId: unit.id, durationMs: 3000, description: "挥手告别", position: 2 }, "POST");
+            await api(path + "/shots/" + shot.id + "/assets", { assetVersionId: asset.primaryVersionId, role: "reference" }, "POST");
+            localStorage.setItem(key, JSON.stringify({ path, unit: unit.id, asset: asset.id, version: asset.primaryVersionId, shot: shot.id }));
+        }
+        const fixture = JSON.parse(localStorage.getItem(key));
+        const character = fixture.path + "/characters/" + fixture.asset;
+        location.hash = "#" + fixture.path + "/assets";
+        if (step === "create") {
+            stage = "character-lock";
+            await click("定稿 阿明 v1");
+            await click("确认定稿");
+            await waitFor(() => document.querySelector('button[aria-label="编辑 阿明"]')?.disabled);
+            check((await api(character)).asset.status === "locked");
+        } else if (step === "edit") {
+            stage = "character-protected";
+            const change = { name: "阿明", definition: { appearance: "绿衣" } };
+            let rejected = false;
+            try {
+                await api(character, change, "PATCH");
+            } catch {
+                rejected = lastStatus === 409;
+            }
+            check(rejected);
+            stage = "character-unlock";
+            await click("解锁 阿明 v1");
+            await click("确认解锁");
+            await waitFor(() => document.querySelector('button[aria-label="定稿 阿明 v1"]'));
+            check((await api(character, change, "PATCH")).asset.currentVersion === 2);
+        } else {
+            stage = "character-pinned";
+            await click("1 个镜头用旧版");
+            await click("查看镜头");
+            await waitFor(() => [...document.querySelectorAll("h2")].some(el => el.textContent.includes("站台告别")));
+            const workspace = await api(fixture.path + "/units/" + fixture.unit + "/workspace");
+            const ref = workspace.shotReferences.find(item => item.shotId === fixture.shot);
+            check(ref.assetVersionId === fixture.version && ref.referencedVersion.character.definition.appearance === "蓝衣");
+        }
     }
     const timer = setTimeout(() => probe.Report("FAIL timeout=" + stage + " status=" + lastStatus), 50000);
     run()

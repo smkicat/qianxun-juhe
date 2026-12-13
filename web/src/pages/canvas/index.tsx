@@ -61,6 +61,7 @@ export default function CanvasPage() {
     const folders = useCanvasStore((state) => state.folders);
     const moveProjectsToFolder = useCanvasStore((state) => state.moveProjectsToFolder);
     const userId = useUserStore((state) => state.user?.id);
+    const shortDramaEnabled = useUserStore((state) => state.features.shortDramaEnabled);
     const sessionHydrated = useUserStore((state) => state.hydrated);
     // The sync layer is the source of truth: it also recognizes the synthetic
     // local identity, which protects the library from stale session state after
@@ -287,6 +288,7 @@ export default function CanvasPage() {
                 actions={(
                     <div className="libtv-project-actions">
                     <ExpandableSearch value={keyword} placeholder="搜索项目" onChange={setKeyword} />
+                    {shortDramaEnabled && <Button onClick={() => navigate("/projects/series")}>短剧工作台</Button>}
                     <Button icon={<Upload />} disabled={!hydrated} onClick={() => inputRef.current?.click()}>导入画布</Button>
                     <Button icon={<Trash2 />} onClick={() => setHistoryOpen(true)}>回收站</Button>
                     <Button icon={<FolderPlus />} disabled={!hydrated} onClick={() => {

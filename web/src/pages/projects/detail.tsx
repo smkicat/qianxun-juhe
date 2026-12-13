@@ -172,7 +172,7 @@ function ProjectWorkspaceHeader({ detail, projectId, activeView, unitId, stage, 
     return (
         <header className="project-workspace-header">
             <div className="project-workspace-identity">
-                <Link to="/projects" className="project-workspace-back" aria-label="返回项目列表">
+                <Link to="/projects/series" className="project-workspace-back" aria-label="返回项目列表">
                     <ArrowLeft />
                     <span className="sr-only">返回</span>
                 </Link>

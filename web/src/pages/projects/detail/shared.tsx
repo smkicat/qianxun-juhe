@@ -29,6 +29,7 @@ const statusLabels: Record<string, string> = {
     completed: "已完成",
     review: "待审核",
     confirmed: "已确认",
+    locked: "已定稿",
     pending: "待处理",
     pending_confirmation: "待确认",
     running: "进行中",

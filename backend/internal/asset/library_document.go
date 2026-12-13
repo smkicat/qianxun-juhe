@@ -69,6 +69,9 @@ func AssetFromJSON(userID string, raw json.RawMessage) (model.Asset, error) {
 	}
 	category := model.NormalizeAssetCategory(model.AssetCategory(payload.Category), payload.Kind)
 	status := model.AssetVersionStatus(strings.TrimSpace(payload.Status))
+	if status == model.AssetVersionStatusLocked {
+		return model.Asset{}, kernel.BadAuthRequest("定稿状态只能在项目资产中设置")
+	}
 	if status == "" {
 		status = model.AssetVersionStatusConfirmed
 	}

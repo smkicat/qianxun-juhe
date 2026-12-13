@@ -63,6 +63,9 @@ func mapProjectWriteError(err error) error {
 	if err == nil {
 		return nil
 	}
+	if errors.Is(err, repository.ErrAssetFinalized) {
+		return kernel.WrapAppError(kernel.CodeConflict, "素材已定稿，请先在桌面端的项目资产中手动解锁", err)
+	}
 	if errors.Is(err, repository.ErrProjectRevisionConflict) {
 		return kernel.WrapAppError(kernel.CodeConflict, "项目已被其他操作更新，请重新加载后再保存", err)
 	}
@@ -408,7 +411,7 @@ func (s *Service) DeleteProject(userID string, id string) error {
 		if errors.Is(err, repository.ErrProjectHasActiveTasks) {
 			return kernel.BadAuthRequest("项目仍有进行中的生成任务，请等待任务完成或取消后再删除")
 		}
-		return err
+		return mapProjectWriteError(err)
 	}
 	return nil
 }

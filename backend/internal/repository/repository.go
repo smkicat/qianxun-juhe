@@ -1019,13 +1019,22 @@ func (r *Repository) AssetsForUserIDs(userID string, ids []string) ([]model.Asse
 }
 
 func (r *Repository) UpsertAsset(asset *model.Asset) error {
-	result := r.db.Model(&model.Asset{}).
-		Where("id = ? AND user_id = ?", asset.ID, asset.UserID).
+	if asset.Status == model.AssetVersionStatusLocked {
+		return ErrAssetFinalized
+	}
+	result := editableAsset(r.db, asset.UserID, asset.ID).
 		Updates(map[string]any{"folder_id": asset.FolderID, "kind": asset.Kind, "category": asset.Category, "status": asset.Status, "primary_version_id": asset.PrimaryVersionID, "title": asset.Title, "payload_json": asset.PayloadJSON, "updated_at": asset.UpdatedAt})
 	if result.Error != nil || result.RowsAffected > 0 {
 		return result.Error
 	}
-	return r.db.Create(asset).Error
+	// A concurrent lock may have won after the library's preflight.
+	if err := r.db.Create(asset).Error; err != nil {
+		if errors.Is(requireEditableAsset(r.db, asset.UserID, asset.ID), ErrAssetFinalized) {
+			return ErrAssetFinalized
+		}
+		return err
+	}
+	return nil
 }
 
 func (r *Repository) DeleteAsset(userID string, id string) error {
@@ -1046,13 +1055,34 @@ func (r *Repository) FindExpiredArchivedAssets(cutoff time.Time, limit int) ([]m
 
 func (r *Repository) ReplaceAssets(userID string, assets []model.Asset) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Delete(&model.Asset{}, "user_id = ?", userID).Error; err != nil {
+		var locked []model.Asset
+		if err := tx.Where("user_id = ? AND status = ?", userID, model.AssetVersionStatusLocked).Find(&locked).Error; err != nil {
 			return err
 		}
-		if len(assets) == 0 {
+		pinned := make(map[string]string, len(locked))
+		for _, item := range locked {
+			pinned[item.ID] = item.PayloadJSON
+		}
+		writable := make([]model.Asset, 0, len(assets))
+		for _, item := range assets {
+			if payload, ok := pinned[item.ID]; ok {
+				if item.PayloadJSON != payload {
+					return ErrAssetFinalized
+				}
+				continue
+			}
+			if item.Status == model.AssetVersionStatusLocked {
+				return ErrAssetFinalized
+			}
+			writable = append(writable, item)
+		}
+		if err := tx.Where("user_id = ? AND (status IS NULL OR status <> ?)", userID, model.AssetVersionStatusLocked).Delete(&model.Asset{}).Error; err != nil {
+			return err
+		}
+		if len(writable) == 0 {
 			return nil
 		}
-		return tx.Create(&assets).Error
+		return tx.Create(&writable).Error
 	})
 }
 
@@ -1295,6 +1325,15 @@ func (r *Repository) DeleteProject(userID string, id string, canvasUpdates []mod
 		}
 		if err := tx.Where("project_id = ?", id).Delete(&model.WorkflowInstance{}).Error; err != nil {
 			return err
+		}
+		var lockedCount int64
+		if err := tx.Table("project_asset_links AS links").Joins("JOIN assets ON assets.id = links.asset_id").
+			Where("links.project_id = ? AND assets.user_id = ? AND assets.status = ?", id, userID, model.AssetVersionStatusLocked).
+			Count(&lockedCount).Error; err != nil {
+			return err
+		}
+		if lockedCount != 0 {
+			return ErrAssetFinalized
 		}
 		if err := tx.Where("project_id = ?", id).Delete(&model.ProjectAssetLink{}).Error; err != nil {
 			return err
@@ -1685,7 +1724,10 @@ func (r *Repository) LinkProjectAsset(asset *model.Asset, version *model.AssetVe
 				return err
 			}
 		}
-		result := tx.Model(&model.Asset{}).Where("id = ? AND user_id = ?", asset.ID, asset.UserID).Updates(map[string]any{
+		if err := requireEditableAsset(tx, asset.UserID, asset.ID); err != nil {
+			return err
+		}
+		result := editableAsset(tx, asset.UserID, asset.ID).Updates(map[string]any{
 			"category": asset.Category, "status": asset.Status, "primary_version_id": asset.PrimaryVersionID, "updated_at": asset.UpdatedAt,
 		})
 		if result.Error != nil {
@@ -1700,7 +1742,16 @@ func (r *Repository) LinkProjectAsset(asset *model.Asset, version *model.AssetVe
 }
 
 func (r *Repository) DeleteProjectAssetLink(projectID string, assetID string) error {
-	return r.db.Delete(&model.ProjectAssetLink{}, "project_id = ? AND asset_id = ?", projectID, assetID).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var project model.Project
+		if err := tx.Select("user_id").First(&project, "id = ?", projectID).Error; err != nil {
+			return err
+		}
+		if err := requireEditableAsset(tx, project.UserID, assetID); err != nil {
+			return err
+		}
+		return tx.Delete(&model.ProjectAssetLink{}, "project_id = ? AND asset_id = ?", projectID, assetID).Error
+	})
 }
 
 func (r *Repository) ProjectAssetShotReferenceCount(projectID string, assetID string) (int64, error) {
@@ -1730,7 +1781,14 @@ func (r *Repository) AssetReferenceCount(assetID string) (int64, error) {
 }
 
 func (r *Repository) UpdateAssetDomain(asset *model.Asset) error {
-	return r.db.Model(&model.Asset{}).Where("id = ? AND user_id = ?", asset.ID, asset.UserID).Updates(map[string]any{"category": asset.Category, "status": asset.Status, "primary_version_id": asset.PrimaryVersionID, "updated_at": asset.UpdatedAt}).Error
+	if asset.Status == model.AssetVersionStatusLocked {
+		return ErrAssetFinalized
+	}
+	result := editableAsset(r.db, asset.UserID, asset.ID).Updates(map[string]any{"category": asset.Category, "status": asset.Status, "primary_version_id": asset.PrimaryVersionID, "updated_at": asset.UpdatedAt})
+	if result.Error == nil && result.RowsAffected == 0 {
+		return requireEditableAsset(r.db, asset.UserID, asset.ID)
+	}
+	return result.Error
 }
 
 func (r *Repository) AssetVersions(assetID string) ([]model.AssetVersion, error) {
@@ -1783,7 +1841,16 @@ func (r *Repository) AssetVersionForProject(projectID string, versionID string) 
 }
 
 func (r *Repository) CreateAssetVersion(version *model.AssetVersion) error {
-	return r.db.Create(version).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var asset model.Asset
+		if err := tx.Select("status").First(&asset, "id = ?", version.AssetID).Error; err != nil {
+			return err
+		}
+		if asset.Status == model.AssetVersionStatusLocked {
+			return ErrAssetFinalized
+		}
+		return tx.Create(version).Error
+	})
 }
 
 func (r *Repository) ProjectShots(projectID string) ([]model.Shot, error) {
@@ -2117,7 +2184,7 @@ func (r *Repository) ConfirmProjectAssetCandidate(candidate *model.ProjectAssetC
 			if err := tx.Create(version).Error; err != nil {
 				return err
 			}
-		} else if err := tx.First(&model.Asset{}, "id = ? AND user_id = ?", asset.ID, asset.UserID).Error; err != nil {
+		} else if err := requireEditableAsset(tx, asset.UserID, asset.ID); err != nil {
 			return err
 		}
 		if err := tx.Where("project_id = ? AND asset_id = ?", link.ProjectID, link.AssetID).FirstOrCreate(link).Error; err != nil {

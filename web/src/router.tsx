@@ -18,6 +18,7 @@ const NotFound = lazy(() => import("@/pages/not-found"));
 const PluginsPage = lazy(() => import("@/pages/plugins"));
 const EagleLibraryPage = lazy(() => import("@/pages/plugins/eagle"));
 const ProjectDetailPage = lazy(loadProjectDetailPage);
+const ShortDramaProjectsPage = lazy(() => import("@/pages/projects"));
 const SettingsPage = lazy(loadSettingsPage);
 const TestVoiceRecording = lazy(() => import("@/pages/test-voice-recording"));
 const UserLayout = lazy(() => import("@/layouts/user-layout"));
@@ -39,10 +40,10 @@ function WorkspaceLayout() {
 }
 
 function LocalAwareProjectRoute() {
-    const { projectId } = useParams();
-    const localMode = isLocalWorkspaceMode();
-    if (localMode && projectId) return <Navigate to={`/canvas/${projectId}`} replace />;
-    return deferred(<ProjectDetailPage />);
+    const { projectId, view, chapterId, unitId } = useParams();
+    // A bare legacy project link names a canvas. Explicit views address a local short-drama project.
+    if (isLocalWorkspaceMode() && projectId && !view && !chapterId && !unitId) return <Navigate to={`/canvas/${projectId}`} replace />;
+    return <RequireFeature feature="shortDramaEnabled">{deferred(<ProjectDetailPage />)}</RequireFeature>;
 }
 
 function LegacyProjectAliasRoute() {
@@ -100,6 +101,10 @@ export const router = createWorkspaceRouter([
             {
                 path: "/projects",
                 element: deferred(<CanvasPage />),
+            },
+            {
+                path: "/projects/series",
+                element: <RequireFeature feature="shortDramaEnabled">{deferred(<ShortDramaProjectsPage />)}</RequireFeature>,
             },
             // LibTV 使用单数 `/project` 作为项目库入口；直接渲染本地项目库，
             // 保留原始 URL，避免像素复刻时出现一次重定向造成的布局/加载闪烁。

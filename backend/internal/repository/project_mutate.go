@@ -571,6 +571,9 @@ func (r *Repository) CreateProjectAssetVersionAndBump(userID, projectID string, 
 		if _, err := requireActiveProjectTx(tx, userID, projectID); err != nil {
 			return err
 		}
+		if err := requireEditableAsset(tx, userID, asset.ID); err != nil {
+			return err
+		}
 		var linked int64
 		if err := tx.Model(&model.ProjectAssetLink{}).Where("project_id = ? AND asset_id = ?", projectID, asset.ID).Count(&linked).Error; err != nil {
 			return err
@@ -588,7 +591,7 @@ func (r *Repository) CreateProjectAssetVersionAndBump(userID, projectID string, 
 		}
 		asset.PrimaryVersionID = version.ID
 		asset.Status = model.AssetVersionStatusDraft
-		result := tx.Model(&model.Asset{}).Where("id = ? AND user_id = ?", asset.ID, asset.UserID).Updates(map[string]any{
+		result := editableAsset(tx, userID, asset.ID).Updates(map[string]any{
 			"primary_version_id": asset.PrimaryVersionID, "status": asset.Status, "updated_at": asset.UpdatedAt,
 		})
 		if result.Error != nil {
@@ -613,7 +616,10 @@ func (r *Repository) UpdateProjectAssetCategoryAndBump(userID, projectID string,
 		if linked == 0 {
 			return gorm.ErrRecordNotFound
 		}
-		result := tx.Model(&model.Asset{}).Where("id = ? AND user_id = ?", asset.ID, asset.UserID).Updates(map[string]any{
+		if err := requireEditableAsset(tx, userID, asset.ID); err != nil {
+			return err
+		}
+		result := editableAsset(tx, userID, asset.ID).Updates(map[string]any{
 			"category": asset.Category, "updated_at": asset.UpdatedAt,
 		})
 		if result.Error != nil {
@@ -629,6 +635,9 @@ func (r *Repository) UpdateProjectAssetCategoryAndBump(userID, projectID string,
 func (r *Repository) MoveProjectAssetActive(userID, projectID, assetID, folderID string, position int) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if _, err := requireActiveProjectTx(tx, userID, projectID); err != nil {
+			return err
+		}
+		if err := requireEditableAsset(tx, userID, assetID); err != nil {
 			return err
 		}
 		if folderID != "" {
@@ -652,6 +661,9 @@ func (r *Repository) MoveProjectAssetActive(userID, projectID, assetID, folderID
 func (r *Repository) UnlinkProjectAssetAndBump(userID, projectID, assetID string) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if _, err := requireActiveProjectTx(tx, userID, projectID); err != nil {
+			return err
+		}
+		if err := requireEditableAsset(tx, userID, assetID); err != nil {
 			return err
 		}
 		var references int64
@@ -846,7 +858,7 @@ func (r *Repository) ConfirmProjectAssetCandidateActive(userID string, candidate
 			if err := tx.Create(version).Error; err != nil {
 				return err
 			}
-		} else if err := tx.First(&model.Asset{}, "id = ? AND user_id = ?", asset.ID, asset.UserID).Error; err != nil {
+		} else if err := requireEditableAsset(tx, userID, asset.ID); err != nil {
 			return err
 		}
 		if err := tx.Where("project_id = ? AND asset_id = ?", link.ProjectID, link.AssetID).FirstOrCreate(link).Error; err != nil {
@@ -1109,6 +1121,9 @@ func (r *Repository) DeleteShotAssetReferenceActive(userID, projectID, shotID, r
 }
 
 func saveCharacterVersionCAS(tx *gorm.DB, expectedPrimaryVersionID string, asset *model.Asset, version *model.AssetVersion, representations []model.AssetRepresentation, voice *model.CharacterVoiceBinding) error {
+	if err := requireEditableAsset(tx, asset.UserID, asset.ID); err != nil {
+		return err
+	}
 	if err := tx.Create(version).Error; err != nil {
 		return err
 	}
@@ -1122,7 +1137,7 @@ func saveCharacterVersionCAS(tx *gorm.DB, expectedPrimaryVersionID string, asset
 			return err
 		}
 	}
-	query := whereExpectedPointer(tx.Model(&model.Asset{}).Where("id = ? AND user_id = ?", asset.ID, asset.UserID), "primary_version_id", expectedPrimaryVersionID)
+	query := whereExpectedPointer(editableAsset(tx, asset.UserID, asset.ID), "primary_version_id", expectedPrimaryVersionID)
 	result := query.Updates(map[string]any{
 		"kind": asset.Kind, "category": asset.Category, "status": asset.Status, "primary_version_id": asset.PrimaryVersionID,
 		"title": asset.Title, "payload_json": asset.PayloadJSON, "updated_at": asset.UpdatedAt,

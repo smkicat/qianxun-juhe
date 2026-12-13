@@ -234,7 +234,7 @@ func (r *Repository) MoveUserAssetsToFolder(userID string, assetIDs []string, fo
 }
 
 func (r *Repository) AssignUserAssetFolder(userID, assetID, folderID, payloadJSON string, expectedPayloadJSON string, now time.Time) (bool, error) {
-	result := r.db.Model(&model.Asset{}).Where("id = ? AND user_id = ? AND payload_json = ?", assetID, userID, expectedPayloadJSON).Updates(map[string]any{
+	result := editableAsset(r.db, userID, assetID).Where("payload_json = ?", expectedPayloadJSON).Updates(map[string]any{
 		"folder_id": folderID, "payload_json": payloadJSON, "updated_at": now,
 	})
 	if result.Error != nil {
@@ -298,7 +298,10 @@ func assignAssetFolder(tx *gorm.DB, userID string, item model.Asset, folderID st
 		if err != nil {
 			return err
 		}
-		result := tx.Model(&model.Asset{}).Where("id = ? AND user_id = ? AND payload_json = ?", current.ID, userID, current.PayloadJSON).Updates(map[string]any{
+		if current.Status == model.AssetVersionStatusLocked {
+			return ErrAssetFinalized
+		}
+		result := editableAsset(tx, userID, current.ID).Where("payload_json = ?", current.PayloadJSON).Updates(map[string]any{
 			"folder_id": folderID, "payload_json": payloadJSON, "updated_at": now,
 		})
 		if result.Error != nil {

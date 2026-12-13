@@ -108,6 +108,7 @@ func (s *Service) ProjectUnitWorkspace(userID string, projectID string, unitID s
 		})
 	}
 	result.ShotReferences = make([]ShotAssetReference, 0, len(shotReferences))
+	earlierCards := make(map[string]*CharacterCardSummary)
 	for _, reference := range shotReferences {
 		version, exists := versionByID[reference.AssetVersionID]
 		if !exists {
@@ -121,11 +122,22 @@ func (s *Service) ProjectUnitWorkspace(userID string, projectID string, unitID s
 		if representations == nil {
 			representations = []CharacterRepresentationSummary{}
 		}
+		// Preserve the live card for the library. Older references carry their
+		// own definition, images and voice together in the version snapshot.
+		if asset.Character != nil && asset.Character.VersionID != version.ID {
+			if earlierCards[version.ID] == nil {
+				card, err := s.characterVersionCard(userID, &version, representations)
+				if err != nil {
+					return UnitWorkspace{}, err
+				}
+				earlierCards[version.ID] = &card
+			}
+		}
 		result.ShotReferences = append(result.ShotReferences, ShotAssetReference{
 			ShotAssetReference: reference,
 			Asset:              asset,
 			ReferencedVersion: ShotAssetReferenceVersion{
-				ID: version.ID, AssetID: version.AssetID, Version: version.Version, Representations: representations,
+				ID: version.ID, AssetID: version.AssetID, Version: version.Version, Representations: representations, Character: earlierCards[version.ID],
 			},
 		})
 	}
@@ -169,6 +181,24 @@ func (s *Service) ProjectAssetsPage(userID string, projectID string, page int, p
 	}
 	if err := group.Wait(); err != nil {
 		return AssetPage{}, err
+	}
+	// Resolve pinned older references once for the page, never one query per card.
+	versioned := make([]string, 0, len(summaries))
+	byID := make(map[string]*AssetSummary, len(summaries))
+	for i := range summaries {
+		if summaries[i].VersionCount > 1 {
+			versioned = append(versioned, summaries[i].ID)
+			byID[summaries[i].ID] = &summaries[i]
+		}
+	}
+	earlier, err := s.repo.EarlierProjectAssetShots(userID, projectID, versioned)
+	if err != nil {
+		return AssetPage{}, err
+	}
+	for _, shot := range earlier {
+		if asset := byID[shot.AssetID]; asset != nil {
+			asset.EarlierShots = append(asset.EarlierShots, shot)
+		}
 	}
 	categoryRows, folderRows, err := s.repo.ProjectAssetFacets(projectID)
 	if err != nil {

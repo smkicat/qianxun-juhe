@@ -143,7 +143,9 @@ export const AnimatedThemeToggler = ({ children, className, duration = 400, vari
         const root = document.documentElement;
         const canvasMounted = Boolean(document.querySelector("[data-canvas-world-layer]"));
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (canvasMounted || reducedMotion || typeof document.startViewTransition !== "function") {
+        // WebView2 hit-tests the snapshot instead of the sidebar during a page-wide reveal.
+        const desktop = window.location.origin === "http://mygo.localhost";
+        if (desktop || canvasMounted || reducedMotion || typeof document.startViewTransition !== "function") {
             root.dataset.themeSwitching = "true";
             flushSync(applyTheme);
             requestAnimationFrame(() => delete root.dataset.themeSwitching);

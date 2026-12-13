@@ -272,6 +272,17 @@ func (s *Service) UpdateProjectAsset(userID string, projectID string, assetID st
 	return s.assetSummary(userID, projectID, asset)
 }
 
+func (s *Service) SetProjectAssetFinalized(userID, projectID, assetID string, req FinalizeAssetRequest) error {
+	if req.Locked == nil || strings.TrimSpace(req.VersionID) == "" || req.UpdatedAt.IsZero() {
+		return kernel.BadAuthRequest("请确认定稿操作并提供当前素材版本和更新时间")
+	}
+	err := s.repo.SetProjectAssetFinalized(userID, projectID, assetID, req.VersionID, req.UpdatedAt, *req.Locked)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return kernel.BadAuthRequest("当前项目中没有这个素材版本")
+	}
+	return mapProjectWriteError(err)
+}
+
 func (s *Service) CreateProjectAssetVersion(userID string, projectID string, assetID string, req CreateAssetVersionRequest) (model.AssetVersion, error) {
 	if _, err := s.Active(userID, projectID); err != nil {
 		return model.AssetVersion{}, err
@@ -476,6 +487,12 @@ func (s *Service) assetSummary(userID string, projectID string, asset *model.Ass
 	}
 	storageKey, previewText, source, durationMs := projectAssetPreview(asset.PayloadJSON)
 	summary := AssetSummary{ID: asset.ID, Title: asset.Title, MediaType: asset.Kind, Category: asset.Category, Status: asset.Status, PrimaryVersionID: asset.PrimaryVersionID, VersionCount: len(versions), Usages: usages, FolderID: link.FolderID, Position: link.Position, StorageKey: storageKey, PreviewText: previewText, DurationMs: durationMs, UpdatedAt: asset.UpdatedAt, Source: source}
+	for _, version := range versions {
+		if version.ID == asset.PrimaryVersionID {
+			summary.CurrentVersion = version.Version
+			break
+		}
+	}
 	if asset.Category == model.AssetCategoryCharacter && asset.PrimaryVersionID != "" {
 		card, cardErr := s.characterCard(userID, asset)
 		if cardErr != nil {

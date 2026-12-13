@@ -64,6 +64,8 @@ export type ProjectAsset = {
     status: string;
     primaryVersionId?: string;
     versionCount: number;
+    currentVersion?: number;
+    earlierShots?: Array<{ assetId: string; shotId: string; unitId: string; unitTitle: string; title: string; position: number; version: number }>;
     usages: string[];
     folderId?: string;
     position: number;
@@ -214,6 +216,7 @@ export type ShotAssetReference = {
         assetId: string;
         version: number;
         representations: CharacterRepresentation[];
+        character?: CharacterCardSummary;
     };
 };
 
@@ -518,6 +521,17 @@ export function updateProjectAssetFolder(projectId: string, folderId: string, in
 
 export function deleteProjectAssetFolder(projectId: string, folderId: string) {
     return http.delete<{ id: string }>(`/projects/${encodeURIComponent(projectId)}/asset-folders/${encodeURIComponent(folderId)}`);
+}
+
+export function setProjectAssetFinalized(projectId: string, asset: ProjectAsset, locked: boolean, expectedScope: CapturedUserScope) {
+    if (!projectId.trim() || !asset.id.trim() || !asset.primaryVersionId?.trim() || !asset.updatedAt) {
+        throw new Error("素材版本信息不完整，请刷新后重试");
+    }
+    return http.put<{ locked: boolean; versionId: string }>(
+        `/desktop/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(asset.id)}/finalization`,
+        { locked, versionId: asset.primaryVersionId, updatedAt: asset.updatedAt },
+        { expectedScope },
+    );
 }
 
 export function createProjectAssetVersion(projectId: string, assetId: string, input: { prompt?: string; definitionJson?: string; note?: string }) {

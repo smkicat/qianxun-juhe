@@ -9,6 +9,7 @@ import (
 
 	"infinite-canvas/backend/internal/kernel"
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/repository"
 
 	"gorm.io/gorm"
 )
@@ -205,6 +206,9 @@ func (s *Service) BindProjectCharacterVoice(userID string, projectID string, ass
 		}
 		return CharacterDetail{}, kernel.BadAuthRequest("角色资产不可用")
 	}
+	if asset.Status == model.AssetVersionStatusLocked {
+		return CharacterDetail{}, mapProjectWriteError(repository.ErrAssetFinalized)
+	}
 	var profile *model.VoiceProfile
 	sampleResourceID := strings.TrimSpace(req.SampleResourceID)
 	if sampleResourceID != "" {
@@ -294,6 +298,9 @@ func (s *Service) prepareNextCharacterVersion(asset *model.Asset, name string, d
 	if asset == nil {
 		return model.Asset{}, model.AssetVersion{}, nil, nil, kernel.BadAuthRequest("角色资产不可用")
 	}
+	if asset.Status == model.AssetVersionStatusLocked {
+		return model.Asset{}, model.AssetVersion{}, nil, nil, mapProjectWriteError(repository.ErrAssetFinalized)
+	}
 	current, err := s.repo.AssetVersion(asset.PrimaryVersionID)
 	if err != nil || current == nil {
 		if err != nil {
@@ -378,18 +385,27 @@ func (s *Service) characterCard(userID string, asset *model.Asset) (CharacterCar
 	if err != nil {
 		return CharacterCardSummary{}, err
 	}
-	definition := map[string]any{}
-	if err := json.Unmarshal([]byte(version.DefinitionJSON), &definition); err != nil {
-		return CharacterCardSummary{}, err
+	if version.AssetID != asset.ID {
+		return CharacterCardSummary{}, kernel.BadAuthRequest("角色版本不属于此素材")
 	}
 	stored, err := s.repo.AssetRepresentations(version.ID)
 	if err != nil {
 		return CharacterCardSummary{}, err
 	}
 	representations := make([]CharacterRepresentationSummary, 0, len(stored))
-	roles := make(map[string]bool, len(stored))
 	for _, representation := range stored {
 		representations = append(representations, CharacterRepresentationSummary{ID: representation.ID, ResourceID: representation.ResourceID, MediaType: representation.MediaType, Role: representation.Role})
+	}
+	return s.characterVersionCard(userID, version, representations)
+}
+
+func (s *Service) characterVersionCard(userID string, version *model.AssetVersion, representations []CharacterRepresentationSummary) (CharacterCardSummary, error) {
+	definition := map[string]any{}
+	if err := json.Unmarshal([]byte(version.DefinitionJSON), &definition); err != nil {
+		return CharacterCardSummary{}, err
+	}
+	roles := make(map[string]bool, len(representations))
+	for _, representation := range representations {
 		roles[representation.Role] = true
 	}
 	visualStatus := "missing"

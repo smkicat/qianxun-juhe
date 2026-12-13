@@ -185,6 +185,9 @@ func (l *Library) prepareOwnedAssetWrite(userID string, item model.Asset) (exist
 		return 0, false, existingErr
 	}
 	creating = isNotFound(existingErr)
+	if existing != nil && existing.Status == model.AssetVersionStatusLocked {
+		return 0, false, kernel.WrapAppError(kernel.CodeConflict, "素材已定稿，请先在项目资产中手动解锁", repository.ErrAssetFinalized)
+	}
 	if existing != nil && existing.PayloadJSON != item.PayloadJSON {
 		if err := l.GuardCanvasReferences(userID, item); err != nil {
 			return 0, false, err

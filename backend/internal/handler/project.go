@@ -738,6 +738,29 @@ func RegisterProjectRoutes(r *gin.RouterGroup, svc *app.Service) {
 		}
 		ok(c, gin.H{"asset": asset})
 	})
+	// This route is deliberately outside the external business catalog.
+	r.PUT("/desktop/projects/:id/assets/:assetId/finalization", func(c *gin.Context) {
+		if _, external := externalBusiness(c); external || strings.TrimSpace(c.GetHeader("X-Beeftv-Client")) != "" || !trustedDesktopUI(c) {
+			fail(c, http.StatusForbidden, app.Forbidden("仅允许在桌面界面手动定稿或解锁"))
+			return
+		}
+		user, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+		var req app.FinalizeAssetRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+		if err := svc.SetProjectAssetFinalized(user.ID, c.Param("id"), c.Param("assetId"), req); err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"locked": *req.Locked, "versionId": req.VersionID})
+	})
 	r.POST("/projects/:id/assets/:assetId/versions", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
 		if err != nil {

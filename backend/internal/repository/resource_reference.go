@@ -330,6 +330,9 @@ func (r *Repository) DeleteAssetAndResources(userID string, assetID string, reso
 		if err := tx.Where("id = ? AND user_id = ?", assetID, userID).First(&asset).Error; err != nil {
 			return err
 		}
+		if asset.Status == model.AssetVersionStatusLocked {
+			return ErrAssetFinalized
+		}
 		if expected != "" && string(asset.Status) != expected {
 			return ErrAssetExpectedStatusMismatch
 		}

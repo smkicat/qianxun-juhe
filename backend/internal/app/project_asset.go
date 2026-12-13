@@ -13,6 +13,7 @@ const (
 type LinkProjectAssetRequest = localproject.LinkProjectAssetRequest
 type UpdateProjectAssetRequest = localproject.UpdateProjectAssetRequest
 type CreateAssetVersionRequest = localproject.CreateAssetVersionRequest
+type FinalizeAssetRequest = localproject.FinalizeAssetRequest
 type ProjectAssetFilter = localproject.ProjectAssetFilter
 type ConfirmProjectAssetCandidateRequest = localproject.ConfirmProjectAssetCandidateRequest
 
@@ -34,6 +35,10 @@ func (s *Service) UnlinkProjectAsset(userID string, projectID string, assetID st
 
 func (s *Service) UpdateProjectAsset(userID string, projectID string, assetID string, req UpdateProjectAssetRequest) (ProjectAssetSummary, error) {
 	return s.projectDomain().UpdateProjectAsset(userID, projectID, assetID, req)
+}
+
+func (s *Service) SetProjectAssetFinalized(userID, projectID, assetID string, req FinalizeAssetRequest) error {
+	return s.projectDomain().SetProjectAssetFinalized(userID, projectID, assetID, req)
 }
 
 func (s *Service) CreateProjectAssetVersion(userID string, projectID string, assetID string, req CreateAssetVersionRequest) (model.AssetVersion, error) {

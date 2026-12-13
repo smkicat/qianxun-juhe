@@ -6,6 +6,14 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · 本机短剧工作台与主题切换验收
+
+从「项目」打开短剧工作台，使用同一套角色和素材定稿操作。共享素材的定稿状态跨项目生效，旧版镜头列表按当前用户和项目过滤。旧镜头保留引用时的图片、角色设定与声音，当前角色卡仍展示最新设定。素材版本和更新时间有变化时拒绝过期的定稿或解锁请求。外部调用不能操作定稿。未增设数据表或迁移旧数据。
+
+本机 Windows 实测浅深色切换约 250 毫秒后，按钮中心仍命中 HTML 根节点。仅设置过渡层忽略指针无效。MyGo 窗口改为直接切换主题，沿用原配色。桌面验收通过元素坐标检查侧栏和短剧工作台按钮，覆盖新建、编辑、重开三轮的定稿、解锁与第二个镜头定位。单独验证从空列表新建短剧和角色。未执行付费生成。
+
+运行 `go test -json -count=1 ./internal/asset ./internal/project ./internal/repository ./internal/handler ./internal/app`，顶层测试 1,229 项通过、6 项跳过，涵盖旧版引用、跨项目隔离、外部调用限制和其他写入路径。跳过项涉及链接与路径别名、内置工具、HTTP/3 实际交付和完整业务集成。本轮修复测试退出时 SQLite 连接未释放的问题。前端类型检查、ESLint 和 17 个文件的 83 项测试通过。本机 `TestFreshDesktop` 在 PATH 仅含 Windows 系统目录时通过，包含无效工作区、主题、首击、组件、项目、视频及 MP4 导出检查。
+
 ## 2026-12-13 · Windows v0.3.8 正式发布与验收
 
 [GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.8) 的标签、源码和安装包对应 `aa1bfeaf74729be159075eae6589ad1ff03fc2d5`。已通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49044276065)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49044276082)、[Windows 构建与新装](https://github.com/smkicat/qianxun-juhe/actions/runs/49044294016)、[预览核验](https://github.com/smkicat/qianxun-juhe/actions/runs/49045259574) 和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49045453508)。[发布与校验回执](../release/published-v0.3.8.json) 中的安装包 SHA256 为 `a6c1b206ceb67200925ed8f7e2aae9bee00208568a6865d78d726889a00ddf47`。

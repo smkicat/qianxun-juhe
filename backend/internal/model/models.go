@@ -119,7 +119,9 @@ const (
 	AssetVersionStatusDraft     AssetVersionStatus = "draft"
 	AssetVersionStatusReview    AssetVersionStatus = "review"
 	AssetVersionStatusConfirmed AssetVersionStatus = "confirmed"
-	AssetVersionStatusArchived  AssetVersionStatus = "archived"
+	// Locked is a manual hold on the asset, never a mutation of its immutable versions.
+	AssetVersionStatusLocked   AssetVersionStatus = "locked"
+	AssetVersionStatusArchived AssetVersionStatus = "archived"
 
 	WorkflowStatusActive    WorkflowStatus = "active"
 	WorkflowStatusCompleted WorkflowStatus = "completed"

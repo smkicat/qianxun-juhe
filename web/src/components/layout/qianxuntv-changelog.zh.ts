@@ -1,6 +1,15 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.9",
+        changes: [
+            "MyGo 新架构开放本机短剧工作台。从「项目」进入，创建短剧并管理角色、章节和镜头。",
+            "切换浅深色后可立即点击侧栏和工作台按钮，Windows 桌面版已移除会挡住点击的全屏过渡动画。",
+            "在「角色与资产」确认定稿。共享同一素材的项目共用定稿状态，修改或移除前需要在桌面端解锁。",
+            "升版后可查看仍引用旧版的镜头。旧镜头保留绑定版本的形象、设定和声音。",
+        ],
+    },
+    {
         version: "v0.3.8",
         changes: [
             "MyGo 新架构修复未单独安装 FFmpeg 的电脑可能无法导出 MP4 的问题。",
