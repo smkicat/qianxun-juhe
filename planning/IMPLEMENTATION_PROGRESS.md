@@ -6,6 +6,35 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.10 正式发布与验收
+
+[GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.10) 与[发行记录](../release/published-v0.3.10.json) 对应源码 `9bb635332ea3204894c7bc02d0ef9c0af5606648`。Windows x64 安装包 SHA256 为 `73cb50cd91fb2faf2861e0f6f564e4e1bd56e9b44d74b8584f2f711eeb6dc98a`。修正选区工具条后通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49057194011)、[导演台](https://github.com/smkicat/qianxun-juhe/actions/runs/49057194009)、[Windows 构建和安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49057209491)、[预发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49058521797)和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49058707468)。
+
+Windows 构建机通过原生窗口创建、编辑、重开和无效工作区测试，含选区处理、尾帧保存、短剧定稿、主题切换、首页首次点击、组件检测和 MP4 导出。通过空目录安装、86 个协议包及 CLI 握手检查。本机核对下载包 SHA256、18,040 条清单、原图标、媒体组件、依赖声明、插件 CRC 与 18 个助手源码文件。补测前端类型、ESLint 及 5 个文件 33 项用例。另在 966 × 574 的窄窗口通过手动展开侧栏后按坐标点击项目、首页、项目的专项测试。未在本机运行下载的安装器、替换使用中的版本、登录真实账号、下载深度模型或调用付费模型。
+
+[官网下载中心](https://qianxunjuhe.com/downloads) Windows 两个入口均为 v0.3.10，安装包与源码经 HTTPS 全量 SHA256 和 Range 206 验证。目录清单 SHA256 为 `a449c5bbd6156ff40d286bbc1438c903ae471443ed2cdb0cfdf1d86ab7245bcb`。核验目录、链接、更新源和使用情况后移除分发站 v0.3.9 两个文件 238,808,354 字节，保留 v0.3.10 两个文件 238,823,531 字节、v0.2.4 七个文件 1,017,406,739 字节。分发根目录全部文件共 2,693,483,724 字节。GitHub latest、Wails 更新源及两种 Mac 预览包继续保留 v0.2.4。网站通用升级文案仍有旧版提示，MyGo 要选择新空目录，不迁移旧数据。
+
+使用安装包的同一前端运行 `python scripts/measure-desktop-navigation.py --ui <解包的 ui 目录> --runs 3 --reopen`。每种宿主各三个新 SSD 工作区，单位为毫秒。列依次为到达首页、后端、文档可交互、导航至首页挂载、首次点项目及后续三次切换。阶段可能重叠，最后四列以内容挂载为准。MyGo 新建和重开中位耗时各少 33 毫秒，重开首次点击均为 31 毫秒，重复切换 MyGo 多 2 毫秒。小样本不代表完整绘制或大型项目的速度。
+
+```text
+wails fresh 1 2577 744 125 2170 35 16 16 17
+wails reopen 1 1547 366 64 1146 28 11 12 18
+mygo fresh 1 1905 854 533 1457 33 21 16 15
+mygo reopen 1 1524 456 218 1175 31 13 16 27
+mygo fresh 2 1848 799 490 1411 37 12 13 17
+mygo reopen 2 1519 484 289 1157 38 14 13 13
+wails fresh 2 1938 696 114 1535 31 14 16 15
+wails reopen 2 1552 378 107 1198 31 11 16 11
+wails fresh 3 1910 743 122 1528 29 16 19 12
+wails reopen 3 1718 433 143 1416 31 12 14 15
+mygo fresh 3 1935 901 566 1475 34 13 14 21
+mygo reopen 3 1505 474 204 1130 28 13 15 22
+wails fresh median_ms 1938 743 122 1535 31 16
+wails reopen median_ms 1552 378 107 1198 31 12
+mygo fresh median_ms 1905 854 533 1457 34 15
+mygo reopen median_ms 1519 474 218 1157 31 14
+```
+
 ## 2026-12-13 · 选区工具条可点击范围
 
 首次 GitHub Windows 构建在 `region-submit` 检查未通过，没有发布该候选。隔离窗口将视频放低到画布 y=365，复现可见高度 634 像素、按钮上缘 675 像素，按钮中心无法命中。已入库视频的工具条改为根据画布可见边界定位，空间不足时向上或移到侧面。按同样窗口与视频位置复测，点击坐标命中确认按钮，处理两处选区，保存新节点并确认没有覆盖已截取的尾帧。非桌面裁切保留原控制条。
