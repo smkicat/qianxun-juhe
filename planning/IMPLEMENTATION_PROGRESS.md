@@ -6,6 +6,37 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · Windows v0.3.8 正式发布与验收
+
+[GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.8) 的标签、源码和安装包对应 `aa1bfeaf74729be159075eae6589ad1ff03fc2d5`。已通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49044276065)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49044276082)、[Windows 构建与新装](https://github.com/smkicat/qianxun-juhe/actions/runs/49044294016)、[预览核验](https://github.com/smkicat/qianxun-juhe/actions/runs/49045259574) 和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49045453508)。[发布与校验回执](../release/published-v0.3.8.json) 中的安装包 SHA256 为 `a6c1b206ceb67200925ed8f7e2aae9bee00208568a6865d78d726889a00ddf47`。
+
+Windows Server 2022 验证随包媒体运行时、空目录安装、86 个协议包和 CLI 握手。原生窗口测试将 PATH 限制为 Windows 系统目录，移除媒体路径覆盖，时间线导出和解码通过。保留首页首击、主题、深度组件检测、拆镜、剪辑、大纲和创意建项目回归。本机下载未签名安装器并核对 SHA256、文件清单、原图标、媒体组件、依赖声明、插件 CRC 和清单及 18 个助手文件。未在本机运行下载的安装器或替换 v0.3.1。没有使用真实账号、下载深度模型或执行付费生成。
+
+[下载中心](https://qianxunjuhe.com/downloads) 的 Windows 镜像及 GitHub 链接均指向 v0.3.8。安装包与源码均通过 HTTPS 全量 SHA256 和 Range 206 测试，目录清单 SHA256 为 `1dd7157452462365bd80613aba9b78452f625187e0e39c38d8b547a92f2610dd`。核对目录、引用、更新源和文件占用后，移除分发站 v0.3.7 两个文件共 238,776,017 字节，保留 v0.3.8 两个文件 238,780,669 字节、v0.2.4 七个文件 1,017,406,739 字节。分发根目录全部文件合计 2,693,440,889 字节。旧版签名更新源、GitHub latest 及两种 Mac 预览包维持 v0.2.4。官网下载页通用升级提示沿用旧版文案，MyGo 需安装到新空目录，不迁移数据。
+
+### 双宿主同机对照
+
+使用同一套 v0.3.8 前端，执行 `python scripts/measure-desktop-navigation.py --ui <解包的 ui 目录> --runs 3 --reopen`。SSD 三组空工作区，单位为毫秒。列依次为到达首页、后端、文档可交互、开始导航到首页挂载、首次点项目和后续切换。各阶段可能重叠，以页面内容挂载为准。MyGo 重开到首页的中位数少用 129 毫秒，首次点击项目多用 5 毫秒。用户感受到的完整显示时间还与绘制及工程大小有关。
+
+```text
+wails fresh 1 2091 667 95 1671 27 12 10 9
+wails reopen 1 1590 384 122 1214 22 10 14 11
+mygo fresh 1 1794 770 499 1415 24 9 11 12
+mygo reopen 1 1566 445 212 1236 26 12 9 10
+mygo fresh 2 1789 776 495 1411 27 13 9 12
+mygo reopen 2 1461 437 214 1137 28 12 9 45
+wails fresh 2 1823 688 116 1446 25 10 12 16
+wails reopen 2 1596 372 113 1292 27 9 10 9
+wails fresh 3 1917 664 128 1553 32 10 11 10
+wails reopen 3 1559 355 78 1223 22 10 13 10
+mygo fresh 3 1984 834 572 1626 22 12 10 13
+mygo reopen 3 1457 447 183 1094 27 11 12 14
+wails fresh median_ms 1917 667 116 1553 27 10
+wails reopen median_ms 1590 372 113 1223 22 10
+mygo fresh median_ms 1794 776 499 1415 24 12
+mygo reopen median_ms 1461 445 212 1137 27 12
+```
+
 ## 2026-12-13 · v0.3.8 时间线导出与转写预处理
 
 v0.3.7 的原生剪辑与抽帧已经会查找安装包内的媒体工具，但时间线探测仍调用系统 ffprobe。在没有全局 ffprobe 时，合成片联测的本机渲染任务失败，提示“媒体探测依赖未安装”。转写前的音频转换也只查系统 FFmpeg。两处改用 mediatools 的统一解析和隐藏控制台入口。先前单独验证过的编码结果没有覆盖这条干净安装路径。
