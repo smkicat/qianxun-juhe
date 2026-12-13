@@ -6,7 +6,15 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
-## 2026-12-13 · Windows 本机界面验收与时间线修订（未发布）
+## 2026-12-13 · Windows MyGo v0.3.14 发布验收
+
+本次为 GitHub 分发，使用 [Windows 安装记录](../release/published-v0.3.14.json) 中的提交和文件摘要。v0.3.13 及更早的 MyGo 版需从 [GitHub 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.14) 手动下载。Windows 安装包未签名，安装到新空目录，原项目留在旧目录。保留 Wails 更新源和 macOS 预览版。
+
+- Go 仅选含有效 Windows 安装包元数据的正式版本。侧栏手动检查显示进度、最新版本或可重试的错误。发现新版先显示版本号、包大小和说明，确认后由系统浏览器下载。程序不会自行启动安装器。
+- 本机临时 MyGo 窗口访问真实 GitHub 版本列表，手动检查和关闭「已是最新版本」通过。浏览器模拟检查失败、重试、发现新版、稍后再说和明确下载，覆盖浅色展开与深色折叠。没有向用户安装目录写入。
+- 修正时间线回填函数更名和 8K 档位的旧测试后，[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49085146553)、[导演工作台](https://github.com/smkicat/qianxun-juhe/actions/runs/49085146536)、[Windows 原生构建和全新安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49085154597)、[预发布校验](https://github.com/smkicat/qianxun-juhe/actions/runs/49086277832) 均通过。本机从预发布页下载并解包安装器，核验 SHA256、原图标、86 个插件、媒体组件和 CLI。临时验收目录已移除。
+
+## 2026-12-13 · Windows 本机界面验收与时间线修订（v0.3.14）
 
 在当前源码上临时构建 Vite 资源与 MyGo 原生测试宿主。使用全新临时工作区、随包 FFmpeg 和 FFprobe、合成的 6 秒有声视频。测试程序退出后移除临时构建和测试工作区。本次没有替换已安装程序、读取用户工程或提交付费生成。
 

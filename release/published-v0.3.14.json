@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "version": "v0.3.14",
+  "commit": "2b07c7b4945fbdf6d6f70a528af46a4d9fca93bc",
+  "releaseId": 480210626,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.14-source.tar.gz",
+      "size": 77560874,
+      "sha256": "fbe57ea13d068f5d2b326ed93c4e04f573487d6dc10fc493d37732f6d3fc09ce",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.14/QianxunJuhe-v0.3.14-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.14/QianxunJuhe-v0.3.14-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.14-windows-amd64-setup.exe",
+      "size": 161443991,
+      "sha256": "b3d74d143c734b66d71329536d9953e59d901c144e381bcc51493df4012f5cf8",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.14/QianxunJuhe-v0.3.14-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.14/QianxunJuhe-v0.3.14-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installationEnvironment": "GitHub Actions windows-2022, clean NSIS /S install",
+    "localCheck": "Downloaded installer digest and CRC, extracted executable, CLI, original icon, plugin count, native and WASM media checksums. No changes to installed user applications.",
+    "archivedMainSHA256": "e94109e10c022a52c8515e4aa70f58ccd9a4f16721cd734bcb0880fb9c761b74",
+    "archivedCLISHA256": "f7275e1f014e8507338037139a97412e4e09f469f3959a664d45e1dbfdf6739a",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "mediaRuntimeFilesVerified": true,
+    "webView2NativeTest": "TestFreshDesktop in Windows build job",
+    "productionLoginVerified": false,
+    "newPaidModelCalls": 0,
+    "verifiedQualityRun": 49085146553,
+    "verifiedDirectorRun": 49085146536,
+    "verifiedNativeBuildRun": 49085154597,
+    "verifiedPreviewRun": 49086277832,
+    "localMyGoManualCheck": "In an isolated WebView2 workspace the native GitHub check returned idle, the manual latest-version dialog opened and closed.",
+    "updateDialogBrowserTests": "Light expanded and dark collapsed, failed check, retry, defer, explicit browser download (mock release responses).",
+    "inPlaceUpgrade": false
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}
