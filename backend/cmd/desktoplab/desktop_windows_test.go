@@ -117,8 +117,13 @@ func (a *Probe) Theme() string { return string(mygo.Theme.Source()) }
 func (a *Probe) Child(action string) string {
 	var child *mygo.Window
 	var count int
+	id, title := "lab-notes", "分镜表 · 千寻聚合"
+	if strings.HasPrefix(action, "sibling-") {
+		id, title = "lab-draft", "备用画布 · 千寻聚合"
+		action = strings.TrimPrefix(action, "sibling-")
+	}
 	mygo.RunOnMain(func() {
-		child = a.host.canvasOwner("lab-notes")
+		child = a.host.canvasOwner(id)
 		count = len(a.host.windows)
 	})
 	if child == nil || child == a.host.main {
@@ -141,7 +146,7 @@ func (a *Probe) Child(action string) string {
 		}
 		return "idle"
 	case "state":
-		if child.Title() != "分镜表 · 千寻聚合" {
+		if child.Title() != title {
 			return "loading"
 		}
 		script = `Boolean(document.querySelector('.canvas-editor-shell [data-node-id="lab-note"]') && window.go.main.DesktopApp.saveBeforeClose)`

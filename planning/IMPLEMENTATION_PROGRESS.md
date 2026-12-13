@@ -6,6 +6,45 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · 两处新窗口入口与画布副本
+
+核对旧版画布菜单后，将顶部「切换画布 → 在新窗口打开」接到与项目卡片相同的 MyGo 接口。网页环境继续使用原有路径。原生标题栏优先显示画布名。修复同项目下重命名和创建副本只刷入页面缓存，另一个窗口无法及时读取的问题。
+
+Windows 原生测试从「项目」卡片和顶部画布菜单分别打开独立窗口，验证同项目下的子画布改名、标题、重复打开、关闭和重启后名称保留。补充隔离工作区实测「复制画布」，从 Go 服务读回独立 ID、所属项目、名称与节点正文，原画布名称保持不变。前端类型、ESLint 及 16 个文件 151 项测试通过。
+
+## 2026-12-13 · Windows v0.3.11 GitHub 发布
+
+[GitHub 正式版](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.11) 与[验收记录](../release/published-v0.3.11.json) 对应源码 `1b82ccfdc054b246d6cd7d4d15fc3d10f2165c08`。Windows 安装包 SHA256 为 `2812c28139533bf402126ffacb673e5294435034781ced311bb765e5af71c587`。通过[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49062310766)、[导演台](https://github.com/smkicat/qianxun-juhe/actions/runs/49062310756)、[Windows 构建与空目录安装](https://github.com/smkicat/qianxun-juhe/actions/runs/49062328758)、[预发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49063726182)和[正式发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49063907383)。
+
+原生 `windows=ok` 覆盖「项目」卡片多窗口入口。发布后核对旧版时发现画布内部的「切换画布」菜单仍调用浏览器弹窗，被桌面宿主拒绝。该版本可从项目卡片打开独立窗口，未将 v0.3.11 同步到官网下载中心。官网继续提供 v0.3.10，等待两个入口都通过验收后切换。
+
+使用 v0.3.11 的同一前端执行 `python scripts/measure-desktop-navigation.py --ui <解包的 ui 目录> --runs 3 --reopen`。各阶段可能重叠，列依次为到达首页、后端、文档可交互、导航到首页挂载、首次点项目和后续三次切换，单位毫秒。
+
+```text
+wails fresh 1 2141 703 203 1774 26 11 16 14
+wails reopen 1 1565 348 111 1234 33 13 14 14
+mygo fresh 1 1854 787 539 1480 29 12 14 16
+mygo reopen 1 1479 437 221 1140 28 13 14 19
+mygo fresh 2 1810 747 507 1454 29 12 15 17
+mygo reopen 2 1449 439 213 1120 26 12 13 18
+wails fresh 2 1844 715 118 1475 28 13 13 15
+wails reopen 2 1661 347 95 1341 28 13 12 10
+wails fresh 3 1846 694 132 1470 28 11 15 13
+wails reopen 3 1567 372 107 1234 28 13 13 21
+mygo fresh 3 1786 768 485 1407 31 13 17 18
+mygo reopen 3 1535 470 237 1177 26 13 16 15
+wails fresh median_ms 1846 703 132 1475 28 13
+wails reopen median_ms 1567 348 107 1234 28 13
+mygo fresh median_ms 1810 768 507 1454 29 15
+mygo reopen median_ms 1479 439 221 1140 26 14
+```
+
+## 2026-12-13 · 项目库请求计数与账号模拟回归
+
+- 在 v0.3.11 同提交的 Windows WebView2 隔离工作区通过 API 新建 51 张空画布。打开项目库并搜索最早一张，通过资源计时记录实际详情请求。第一次读取 51 份，模拟窗口重新获得焦点后未变化时 0 份，从 API 修改最早一张画布的名称后只读取 1 份，搜索结果显示新名称。仅计画布详情，不包含摘要和其他资源请求。
+- QTV-ACCOUNT-002、004 及 QTV-SERVICE-003 在 `internal/beefapi` 运行 12 个模拟用例，核对账号切换、设备断开、授权拒绝与过期、重启确认、账户页面地址和余额数据隔离。`bun test test/qianxun-account-overview.test.tsx` 两项通过，检查积分、人民币抵扣券、不可用值和四个记录入口。`TestRegisterDesktopCanvasAPIExcludesHostedOnlyRoutes` 通过，桌面注册路由没有暴露插件管理入口。未改动认证或结算逻辑，没有真实账号、站点撤销、改密或付费验收。
+- 20 个模块 80 个 ID 中，72 项已有局部验证，8 项存在明确缺口。本轮已复测原先仅有历史证据的三个项目中的部分场景，尚未通过全部验收条件。
+
 ## 2026-12-13 · Windows 多窗口、保存与项目列表
 
 QTV-SHELL-003 复用同一进程的本机服务和 WebView2 配置。独立编辑器只接收画布 ID，原生宿主构造固定路由。项目卡片和直接路由共用同一窗口归属检查。删除画布期间禁止其他窗口同时取得编辑权，关闭独立窗口或从托盘退出前检查保存结果。

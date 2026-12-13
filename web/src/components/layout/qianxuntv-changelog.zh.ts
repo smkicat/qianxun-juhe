@@ -1,6 +1,13 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.12",
+        changes: [
+            "全新 MyGo 架构的多窗口功能已接入顶部「切换画布」菜单。点另一张画布右侧的省略号，选择「在新窗口打开」。",
+            "原生标题栏优先显示画布名，重命名和复制后会保存到本机工作区。",
+        ],
+    },
+    {
         version: "v0.3.11",
         changes: [
             "Windows 版全新 MyGo 架构支持多窗口。在项目卡片的「更多操作」中选择「在新窗口打开」，可同时编辑不同画布。",

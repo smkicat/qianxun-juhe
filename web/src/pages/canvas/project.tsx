@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Dispatch, MouseEvent as ReactMouseEvent, SetStateAction } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { appHref } from "@/lib/app-routing";
+import { getDesktopAppBinding } from "@/services/desktop-runtime";
 import { isLocalWorkspaceMode } from "@/services/workspace-mode";
 import { queryGenerationTask } from "@/services/api/task-center";
 import { useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
@@ -106,7 +107,7 @@ import { CanvasRefreshShell } from "./canvas-refresh-shell";
 import type { CanvasImageEmotionPayload } from "@/components/canvas/canvas-node-emotion-panel";
 import { CanvasEmotionWorkspace } from "@/components/canvas/canvas-emotion-workspace";
 import { removeCanvasDrawing } from "@/lib/canvas/canvas-drawing-storage";
-import { persistCanvasTimeline, refreshLocalCanvasProjectIfChanged } from "@/services/local-workspace-repository";
+import { persistCanvasDocument, persistCanvasTimeline, refreshLocalCanvasProjectIfChanged, syncLocalCanvasProjectToBackend } from "@/services/local-workspace-repository";
 import { CanvasUploadModal } from "@/components/canvas/canvas-upload-modal";
 import { syncLocalCanvasSnapshot } from "@/services/local-workspace-sync";
 import { useCanvasConnectionController } from "./use-canvas-connection-controller";
@@ -641,6 +642,18 @@ function InfiniteCanvasPage() {
         }, 260);
     }, [focusFixtureOnNarrowViewport, nodes, projectId, projectLoaded, readOnly, saveCanvasProject, searchParams, setNodes]);
 
+    const saveCanvasCopy = useCallback(async (id: string) => {
+        const scope = captureUserScope();
+        try {
+            await flushCanvasStorePersistence();
+            if (getDesktopAppBinding()?.OpenCanvasWindow) await syncLocalCanvasProjectToBackend(id, scope);
+            return userScopeMatches(scope);
+        } catch {
+            if (userScopeMatches(scope)) message.error("画布副本尚未保存，请检查本地工作区");
+            return false;
+        }
+    }, [message]);
+
     const duplicateCurrentProject = useCallback(async () => {
         if (!currentProject) return;
         const now = new Date().toISOString();
@@ -657,18 +670,34 @@ function InfiniteCanvasPage() {
             activeChatId: activeChatIdRef.current,
             viewport: viewportRef.current,
         });
-        await flushCanvasStorePersistence();
-        navigate(`/canvas/${id}`);
-    }, [currentProject, importCanvasProject, navigate]);
+        if (await saveCanvasCopy(id)) navigate(`/canvas/${id}`);
+    }, [currentProject, importCanvasProject, navigate, saveCanvasCopy]);
 
     const openCanvasInNewWindow = useCallback((canvasId: string) => {
+        const openWindow = getDesktopAppBinding()?.OpenCanvasWindow;
+        if (openWindow) {
+            if (canvasId === projectId) {
+                message.info("当前画布已在此窗口打开");
+                return;
+            }
+            void openWindow(canvasId).catch(() => message.error("无法打开画布窗口，请重试"));
+            return;
+        }
         window.open(appHref(`/canvas/${canvasId}`), "_blank", "noopener,noreferrer");
-    }, []);
+    }, [message, projectId]);
 
     const renameCanvasFromMenu = useCallback(async (canvasId: string, canvasTitle: string) => {
-        updateProject(canvasId, { canvasTitle });
-        await flushCanvasStorePersistence();
-        message.success("画布已重命名");
+        try {
+            if (getDesktopAppBinding()?.OpenCanvasWindow) {
+                await persistCanvasDocument(canvasId, { canvasTitle });
+            } else {
+                updateProject(canvasId, { canvasTitle });
+                await flushCanvasStorePersistence();
+            }
+            message.success("画布已重命名");
+        } catch {
+            message.error("画布名称尚未保存，请核对版本后重试");
+        }
     }, [message, updateProject]);
 
     const duplicateCanvasFromMenu = useCallback(async (canvasId: string) => {
@@ -687,7 +716,7 @@ function InfiniteCanvasPage() {
         } : source;
         const fallbackTitle = canvasProjects.find((canvas) => canvas.id === canvasId)?.title || "画布";
         const now = new Date().toISOString();
-        importCanvasProject({
+        const copyId = importCanvasProject({
             ...sourceSnapshot,
             canvasTitle: `${sourceSnapshot.canvasTitle?.trim() || fallbackTitle} 副本`,
             revision: 0,
@@ -695,9 +724,8 @@ function InfiniteCanvasPage() {
             createdAt: now,
             updatedAt: now,
         }, canvasWorkspaceProjectId(sourceSnapshot));
-        await flushCanvasStorePersistence();
-        message.success("画布副本已创建");
-    }, [canvasProjects, importCanvasProject, message, projectId]);
+        if (await saveCanvasCopy(copyId)) message.success("画布副本已创建");
+    }, [canvasProjects, importCanvasProject, message, projectId, saveCanvasCopy]);
 
     const [deletingCanvas, setDeletingCanvas] = useState<{ id: string; scope: CapturedUserScope } | null>(null);
     const deleteCanvasFromMenu = useCallback((id: string) => setDeletingCanvas({ id, scope: captureUserScope() }), []);

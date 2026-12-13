@@ -108,9 +108,10 @@ export function useCanvasProjectLifecycle({
     const currentProject = useCanvasStore((state) => state.projects.find((project) => project.id === projectId));
     useEffect(() => {
         if (projectLoaded && currentProject) {
-            void getDesktopAppBinding()?.SetCanvasTitle?.(projectId, currentProject.title).catch(() => undefined);
+            const title = currentProject.canvasTitle?.trim() || currentProject.title;
+            void getDesktopAppBinding()?.SetCanvasTitle?.(projectId, title).catch(() => undefined);
         }
-    }, [projectLoaded, projectId, currentProject?.title]);
+    }, [projectLoaded, projectId, currentProject?.canvasTitle, currentProject?.title]);
     const [addedSkills, setAddedSkills] = useState<Skill[]>([]);
     const [loadError, setLoadError] = useState("");
     const [loadAttempt, setLoadAttempt] = useState(0);

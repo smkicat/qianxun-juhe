@@ -255,7 +255,7 @@
             });
             await api("/canvas-projects/lab-empty", { project: { ...base, id: "lab-empty", title: "空画布" } });
             await api("/canvas-projects/lab-notes", { project: { ...base, id: "lab-notes", title: "分镜表", nodes: [note] } });
-            await api("/canvas-projects/lab-draft", { project: { ...base, id: "lab-draft", title: "未提交草稿", nodes: [{ ...note, metadata: { content: "仅保存在本机" } }] } });
+            await api("/canvas-projects/lab-draft", { project: { ...base, id: "lab-draft", title: "未提交草稿", workspaceProjectId: "lab-empty", canvasTitle: "原始名称", nodes: [{ ...note, metadata: { content: "仅保存在本机" } }] } });
         }
         stage = "read";
         const { project } = await api(path);
@@ -304,6 +304,7 @@
         if (step === "edit") await checkWindows(api, host, url.split("/")[3]);
         if (step === "reopen") {
             stage = "windows-reopen";
+            check((await api("/canvas-projects/lab-draft")).project.canvasTitle === "备用画布");
             check((await api("/canvas-projects/lab-notes")).project.nodes[0].title === "独立窗口修改");
             check((await api("/canvas-projects/lab-empty")).project.title === "主窗口修改");
         }
@@ -513,7 +514,7 @@
         check(loop === "split");
         stage = "protocol";
         const protocol = await events("/lab.events");
-        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved regions=saved outline_locate=ok starter=ok export_mp4=ok" : "source_export=ok windows=ok";
+        const mediaCheck = step === "create" ? "video_edits=ok" : step === "reopen" ? "canvas_tail_frame=saved regions=saved outline_locate=ok starter=ok export_mp4=ok" : "source_export=ok windows=ok sibling=ok";
         await probe.Report("PASS react_ms=" + boot + " search=" + colors.join(",") + " depth=" + variant + " cli=" + (cli === "required" ? "ok" : "unchecked") + " nav=ok versions=ok projects=4 video=ended " + mediaCheck + " loop=" + loop + " protocol=" + protocol + " seek_ms=" + timings.join(","));
     }
     async function checkWindows(api, host, resourceId) {
@@ -593,6 +594,38 @@
         check(await host.saveBeforeClose());
         check((await api("/canvas-projects/lab-notes")).project.nodes[0].title === "独立窗口修改");
         check((await api("/canvas-projects/lab-empty")).project.title === "主窗口修改");
+        stage = "windows-sibling-menu";
+        document.querySelector('button[aria-label="切换画布"]').click();
+        const original = () => document.querySelector('button[aria-label="画布操作：原始名称"]');
+        await poll(original);
+        original().click();
+        stage = "windows-sibling-rename";
+        const renameItem = () => [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent.trim() === "重命名画布");
+        await poll(renameItem);
+        renameItem().click();
+        const titleField = () => document.querySelector('input[aria-label="重命名画布：原始名称"]');
+        await poll(titleField);
+        const field = titleField();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "备用画布");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        await Promise.resolve();
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        await poll(async () => (await api("/canvas-projects/lab-draft")).project.canvasTitle === "备用画布");
+        stage = "windows-sibling-entry";
+        const options = () => document.querySelector('button[aria-label="画布操作：备用画布"]');
+        await poll(options);
+        options().click();
+        await poll(menu);
+        menu().click();
+        await poll(async () => {
+            const state = await child("sibling-state");
+            stage = "windows-sibling-" + state;
+            return state === "ok";
+        });
+        check(await host.OpenCanvasWindow("lab-draft") === "focused");
+        check(await child("sibling-close") === "closed");
+        check(await child("sibling-state") === "absent-1");
+        check(location.hash === "#/canvas/lab-empty");
     }
 
     async function checkCharacterVersions(step, api) {
