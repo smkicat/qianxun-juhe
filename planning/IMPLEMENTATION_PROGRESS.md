@@ -6,6 +6,16 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 2026-12-13 · 版本对比开发版（未包含在 v0.3.13）
+
+视频版本由静态封面改成可播放预览。前两个版本随对比窗口加载，其余按需打开。在本机浏览器中渲染对比窗口并载入两段测试视频，从第一段的 1.125 秒对齐第二段，点击 B 版后主版本回调、定位回调均收到 B。未验证跨窗口保存，未接入自动审片。
+
+## 2026-12-13 · Windows v0.3.13 正式发布
+
+[正式版与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.13) 对应提交 `23f5fc2a394ec45336896541c6cd8fc9582e9eed`。[安装与文件记录](../release/published-v0.3.13.json) 包含安装包和源码的 SHA256、主程序和 CLI 摘要。GitHub [Windows 打包](https://github.com/smkicat/qianxun-juhe/actions/runs/49069851413)、[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/49069841021)、[导演台](https://github.com/smkicat/qianxun-juhe/actions/runs/49069840992)、[预发布](https://github.com/smkicat/qianxun-juhe/actions/runs/49070929911) 与[转正式版](https://github.com/smkicat/qianxun-juhe/actions/runs/49071055505) 均已成功。GitHub Windows Server 2022 执行空目录安装及原生窗口创建、编辑、重开和无效工作区检查。本机只解包验证了文件清单、原图标、媒体组件、86 个插件、18 个助手文件与许可声明，临时目录随操作清除，未替换用户安装。没有发起付费生成，未重复双宿主测速。
+
+[下载中心](https://qianxunjuhe.com/downloads) 的两个 Windows 链接分别为本站镜像和 GitHub。镜像完整读取及 Range 206 均通过，目录摘要为 `1853719ff5188dc48ca0393171c0071bf949eeff8d79b6e81b06e83f77099be9`。核对部署锁、运行进程、符号链接、原版更新源和文件清单后，移除 v0.3.12 的 2 个旧分发文件共 238,846,122 字节。分发站保留 2 版，v0.3.13 两个文件 238,891,602 字节，v0.2.4 七个文件 1,017,406,739 字节。含组件的整个分发目录共 2,693,551,861 字节。Mac 仍为 v0.2.4 预览版。网站通用升级提示未随本次桌面发布部署。MyGo 应使用新目录，不迁移旧数据。
+
 ## 2026-12-13 · Windows v0.3.13 候选
 
 合并创作工具入口、项目角色配音和音视频分离。角色卡可以在配音音色与视频参考样本间选择，音频生成和重试不再附带形象图和人物设定。Windows 本机用已有 `TestDesktopVideoShots` 验证双音轨视频分离后视频码流保持原样，两个 WAV 分别约 3 秒和 2 秒。角色声音用例验证台词、表演指令、样本及不兼容音色。未调用在线生成或翻译服务。原有前端检查仍要求技能库跳转首页，已改为检查本地技能入口和示例市场隔离。
