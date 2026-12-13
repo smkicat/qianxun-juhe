@@ -445,6 +445,7 @@ func TestDeleteAndAdmissionDoNotDropQueuedTaskMaterial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanupSQLiteFixture(t, db)
 	if err := database.MigrateLocalSchema(db); err != nil {
 		t.Fatal(err)
 	}
@@ -637,6 +638,7 @@ func TestDeleteAssetAndResourcesConcurrentRestoreKeepsActiveAsset(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanupSQLiteFixture(t, db)
 	if err := database.MigrateLocalSchema(db); err != nil {
 		t.Fatal(err)
 	}

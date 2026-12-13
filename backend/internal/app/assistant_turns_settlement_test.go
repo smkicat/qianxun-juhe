@@ -68,6 +68,7 @@ func TestFinalizeKeepsSnapshotWhenReceiptQueryFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { closeDB(t, reopenedDB) })
 	reopened := NewLocal(repository.New(reopenedDB), dir)
 	record, readErr := reopened.loadAssistantTurn(turnID)
 	if readErr != nil {

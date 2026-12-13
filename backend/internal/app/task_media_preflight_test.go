@@ -17,6 +17,7 @@ func TestCreateTaskMediaTransportAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { closeDB(t, db) })
 	if err := db.AutoMigrate(database.LocalModels()...); err != nil {
 		t.Fatal(err)
 	}

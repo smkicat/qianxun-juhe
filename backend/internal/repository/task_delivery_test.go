@@ -75,6 +75,7 @@ func TestCommitOwnedGenerationDeliveryPreservesEditedMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanupSQLiteFixture(t, db)
 	if err := db.AutoMigrate(&model.Task{}, &model.Result{}, &model.Asset{}, &model.AssetVersion{}, &model.AssetRepresentation{}, &model.Resource{}); err != nil {
 		t.Fatal(err)
 	}
@@ -112,6 +113,7 @@ func TestCommitOwnedGenerationDeliveryRejectsForeignAsset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanupSQLiteFixture(t, db)
 	if err := db.AutoMigrate(&model.Task{}, &model.Result{}, &model.Asset{}, &model.AssetVersion{}, &model.AssetRepresentation{}, &model.Resource{}); err != nil {
 		t.Fatal(err)
 	}

@@ -14,6 +14,19 @@ import (
 	"gorm.io/gorm"
 )
 
+func cleanupSQLiteFixture(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	pool, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := pool.Close(); err != nil {
+			t.Errorf("close test database: %v", err)
+		}
+	})
+}
+
 func TestTaskAdmissionWithinCreationTransactionRollsBack(t *testing.T) {
 	repo, db := newAdmissionRepo(t)
 	pool, err := db.DB()
@@ -21,7 +34,6 @@ func TestTaskAdmissionWithinCreationTransactionRollsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	pool.SetMaxOpenConns(1)
-	t.Cleanup(func() { _ = pool.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	rollback := errors.New("approval receipt failed")
@@ -50,6 +62,7 @@ func newAdmissionRepo(t *testing.T) (*Repository, *gorm.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanupSQLiteFixture(t, db)
 	if err := db.AutoMigrate(
 		&model.Task{}, &model.TaskLog{}, &model.Result{}, &model.TaskTextDelta{},
 		&model.Resource{}, &model.UserDailyUploadUsage{}, &model.UserUploadReservation{},

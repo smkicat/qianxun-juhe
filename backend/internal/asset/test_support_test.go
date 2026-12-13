@@ -81,6 +81,19 @@ func (r *readySaveFailRepo) SaveResource(resource *model.Resource) error {
 	return r.Repository.SaveResource(resource)
 }
 
+func cleanupSQLiteFixture(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	pool, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := pool.Close(); err != nil {
+			t.Errorf("close test database: %v", err)
+		}
+	})
+}
+
 func newTestDomain(t *testing.T) (*Service, *repository.Repository, string) {
 	t.Helper()
 	dataDir := t.TempDir()
@@ -88,11 +101,7 @@ func newTestDomain(t *testing.T) (*Service, *repository.Repository, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sqlDB, err := db.DB()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	cleanupSQLiteFixture(t, db)
 	if err := db.AutoMigrate(&model.Resource{}, &model.UserDailyUploadUsage{}, &model.UserUploadReservation{}); err != nil {
 		t.Fatal(err)
 	}

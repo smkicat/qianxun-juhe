@@ -29,6 +29,7 @@ func newTaskScopeRepoAt(t *testing.T, path string) (*Repository, *gorm.DB, strin
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanupSQLiteFixture(t, db)
 	if err := db.AutoMigrate(
 		&model.Task{},
 		&model.TaskTextDelta{},
@@ -38,6 +39,7 @@ func newTaskScopeRepoAt(t *testing.T, path string) (*Repository, *gorm.DB, strin
 		&model.CanvasUnitLink{},
 		&model.Project{},
 		&model.ProjectUnit{},
+		&model.Asset{},
 		&model.ProjectAssetLink{},
 		&model.ProjectAssetFolder{},
 		&model.ProjectAssetCandidate{},
@@ -68,6 +70,7 @@ func reopenTaskScopeRepo(t *testing.T, db *gorm.DB, path string) (*Repository, *
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanupSQLiteFixture(t, reopened)
 	return New(reopened), reopened
 }
 
