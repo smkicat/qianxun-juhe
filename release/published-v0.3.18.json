@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "version": "v0.3.18",
+  "commit": "4ce3064552ab4bf5758ae9daafd47f4acd20f35d",
+  "releaseId": 488177614,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.18-source.tar.gz",
+      "size": 77568781,
+      "sha256": "3eaeff16c6a612ca6b30149bbeb4a900917d4a29375abada1bca616b08ae36ac",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.18/QianxunJuhe-v0.3.18-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.18/QianxunJuhe-v0.3.18-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.18-windows-amd64-setup.exe",
+      "size": 161465959,
+      "sha256": "546c820a706be4a587dcae6c173f3a4af2c106ea4ced239c6bc21c8c5a749e52",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.18/QianxunJuhe-v0.3.18-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.18/QianxunJuhe-v0.3.18-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "archivedMainSHA256": "644d43facfb6d038f2e0a4a6550f01ebb8cfb791f938915ecc9eaf3606c1ce6d",
+    "archivedCLISHA256": "5df032dbfd4719c9b3aab078645ec86f812ffc9b11658ba10fc7059f19a30a1b",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "mediaRuntimeFilesVerified": true,
+    "programBytes": 427875176,
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installationEnvironment": "GitHub Actions windows-2022 and local Windows temporary NSIS /S install",
+    "verifiedNativeBuildRun": 50333013677,
+    "verifiedQualityRun": 50332994661,
+    "verifiedDirectorRun": 50332994489,
+    "verifiedPreviewRun": 50339575034,
+    "sourceArchiveCommitVerified": true,
+    "webView2NativeTest": "TestFreshDesktop in Windows build job",
+    "localCheck": "Verified checkout form class, selection CSS and v0.3.18 in installed frontend assets.",
+    "productionLoginVerified": false,
+    "newPendingOrders": 0,
+    "newPaidModelCalls": 0,
+    "newPayments": 0,
+    "inPlaceUpgrade": false
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}

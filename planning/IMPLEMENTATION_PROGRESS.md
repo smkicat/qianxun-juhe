@@ -8,7 +8,9 @@
 
 ## Windows MyGo v0.3.18 充值选中样式
 
-将本机已验证的充值选中样式纳入客户端源码。金额和支付方式分别显示蓝框、底色与对勾，保留键盘焦点提示。已在浅色和深色模式下验证切换及悬停效果。待 GitHub Actions 构建和发布校验。
+将本机已验证的充值选中样式纳入客户端源码。金额和支付方式分别显示蓝框、底色与对勾，保留键盘焦点提示。已在浅色和深色模式下验证切换及悬停效果。
+
+[Windows 构建](https://github.com/smkicat/qianxun-juhe/actions/runs/50333013677)、[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50332994661)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50332994489) 和 [预发布校验](https://github.com/smkicat/qianxun-juhe/actions/runs/50339575034) 均通过。下载并核对安装包、源码、校验文件和构建提交。用官方安装包在本机临时空目录安装，确认充值选中样式、组件、版本、原图标、媒体文件和 86 个协议包随包分发。临时目录已清理，未覆盖使用中的工作区。详见[发布记录](../release/published-v0.3.18.json)。
 
 ## Windows MyGo v0.3.17 客户端内扫码充值
 
