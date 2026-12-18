@@ -10,7 +10,7 @@ test("model settings expose third-party setup while account settings retain thei
     const channels = renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter><ChannelSettingsPane /></MemoryRouter></QueryClientProvider>);
     expect(channels).toContain("添加模型服务");
     const account = renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter><ChannelSettingsPane accountOnly /></MemoryRouter></QueryClientProvider>);
-    expect(account).toContain("账号与登录");
+    expect(account).toContain("个人中心");
     expect(account).not.toContain("添加模型服务");
 });
 

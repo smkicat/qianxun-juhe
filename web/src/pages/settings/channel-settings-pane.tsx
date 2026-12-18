@@ -331,7 +331,7 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
         <Form layout="vertical" requiredMark={false}>
             {Object.entries(deleteFailures).map(([id, detail]) => <Alert key={id} type="error" showIcon title={detail} action={<Button onClick={() => void deleteChannel(id)}>重试删除</Button>} />)}
             <PageHeader
-                title={accountOnly ? "账号与登录" : localMode ? "本地模型渠道" : "个人渠道"}
+                title={accountOnly ? "个人中心" : localMode ? "本地模型渠道" : "个人渠道"}
                 actions={accountOnly ? undefined : (
                     <div className="settings-pane-header-actions flex w-full gap-2 sm:w-auto sm:shrink-0">
                     {onOpenDiagnostics ? <Button className="h-10 flex-1 sm:h-8 sm:flex-none" icon={<Bug className="size-4" />} onClick={onOpenDiagnostics}>问题诊断</Button> : null}
@@ -344,7 +344,7 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
                     </div>
                 )}
             />
-            {accountOnly ? <p className="mb-6 text-sm leading-6 text-foreground/70">登录后会持续保持登录。修改密码、退出登录或撤销授权后，需要重新登录。退出不会删除本机项目，仍可编辑和导出。</p> : null}
+            {accountOnly && !beefConnection?.hasCredential ? <p className="mb-6 text-sm leading-6 text-foreground/70">登录后可查看余额、扫码充值或邀请好友。退出登录不会删除本机项目，仍可编辑和导出。</p> : null}
             {accountOnly ? <QianxunAccountOverview /> : null}
             {!accountOnly && onOpenRunningHub ? (
                 <section className="settings-section mb-3">
@@ -402,7 +402,7 @@ export function ChannelSettingsPane({ accountOnly = false, onOpenDiagnostics, on
                                                 onCancel={() => void runBeefAction(cancelBeefAPIConnection, "无法取消连接")}
                                                 onRetry={() => void runBeefAction(retryBeefConnection, "无法重新连接")}
                                                 onDisconnect={() => void runBeefAction(disconnectBeefAPIConnection, "无法退出登录")}
-                                                onWallet={() => {
+                                                onWallet={accountOnly ? undefined : () => {
                                                     void openBeefAPIWallet().catch((error) => message.error(error instanceof Error ? error.message : "无法打开千寻账户"));
                                                 }}
                                             />
@@ -726,7 +726,7 @@ export function BeefAPIConnectionActions({
     onCancel: () => void;
     onRetry: () => void;
     onDisconnect: () => void;
-    onWallet: () => void;
+    onWallet?: () => void;
 }) {
     const copyText = useCopyText();
     const state = connection?.state || "disconnected";
@@ -771,9 +771,9 @@ export function BeefAPIConnectionActions({
     if (state === "connected") {
         return (
             <>
-                <Button className={buttonClass} size="small" onClick={onWallet}>
+                {onWallet && <Button className={buttonClass} size="small" onClick={onWallet}>
                     打开千寻账户
-                </Button>
+                </Button>}
                 <Button className={buttonClass} size="small" loading={busy} onClick={onDisconnect}>
                     退出登录
                 </Button>

@@ -127,6 +127,44 @@ func TestAccountPageDestinationsAreAllowlistedWithoutSecrets(t *testing.T) {
 	}
 }
 
+func TestInvitationsBoundToCurrentDevice(t *testing.T) {
+	dir := t.TempDir()
+	secret, err := encryptSecret(dir, "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveState(dir, persistedState{Status: StateConnected, AuthorizationOrigin: ProductionOrigin, ProviderBaseURL: ProductionOrigin, EncryptedAPIKey: secret, Account: &Account{ID: "42"}, TokenID: "9", Acked: true, CatalogOK: true}); err != nil {
+		t.Fatal(err)
+	}
+	const good = `{"success":true,"data":{"campaign":{"active":true,"managed":true,"inviter":7,"invitee":8},"stats":{"code":"ABC+9","blocked":false},"records":{"total":0,"items":[]},"link":"https://evil.invalid/"}}`
+	body, device := good, "9"
+	svc, err := New(Options{DataDir: dir, HTTPClient: &http.Client{Transport: brandTransport(func(r *http.Request) (*http.Response, error) {
+		if r.Method != "GET" || r.URL.String() != ProductionOrigin+"/v1/qianxuntv/connection/invitations?page=2&status=issued" || r.Header.Get("Authorization") != "Bearer fixture" {
+			t.Fatal("unexpected invitations request")
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"X-Qianxun-Account": {"42"}, "X-Qianxun-Device": {device}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	view, err := svc.Invitations(t.Context(), 2, "issued")
+	if err != nil || view.Link != ProductionOrigin+"/sign-up?aff=ABC%2B9" || view.AccountID != "42" || view.TokenID != "9" {
+		t.Fatal("incorrect referral link or identity", err)
+	}
+	for _, b := range []string{strings.Replace(good, `"active":true`, `"active":false`, 1), strings.Replace(good, `"blocked":false`, `"blocked":true`, 1)} {
+		body = b
+		v, err := svc.Invitations(t.Context(), 2, "issued")
+		if err != nil || v.Link != "" || v.Stats.Code != "" || v.Records == nil {
+			t.Fatal("blocked or inactive invitation exposed a code or hid history", err)
+		}
+	}
+	body, device = good, "8"
+	if v, err := svc.Invitations(t.Context(), 2, "issued"); err == nil || v != nil {
+		t.Fatal("cross-device referral")
+	}
+}
+
 func TestTopUpHistoryIsDeviceScoped(t *testing.T) {
 	dir := t.TempDir()
 	secret, err := encryptSecret(dir, "test-device-credential")

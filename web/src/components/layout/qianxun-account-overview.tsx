@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, Popover } from "antd";
+import { App, Button, Popover, Tabs } from "antd";
 import { ArrowUpRight, LoaderCircle, RefreshCw, Wallet } from "lucide-react";
 import { Link } from "react-router";
 import { canResume, QianxunCheckout } from "./qianxun-checkout";
+import { QianxunInvitations } from "./qianxun-invitations";
 
 import { getBeefAPIConnection, getQianxunAccountOverview, getQianxunTopUps, loginProgressLabel, openQianxunAccountPage, type QianxunAccountPage, type QianxunTopUp } from "@/services/api/beefapi-connection";
 
@@ -142,7 +143,24 @@ export function QianxunAccountOverview(props: { compact?: boolean }) {
         {connected && <p className="mt-3 mb-0 text-xs leading-5 text-foreground/70">扫码付款后，余额与充值记录会自动更新。</p>}
         {showHistory && accountId && tokenId ? <TopUpHistory accountId={accountId} tokenId={tokenId} openCheckout={openCheckout} /> : null}
     </section>;
-    if (!props.compact) return <div className="settings-section mb-4 p-4">{content}{modal}</div>;
+    if (!props.compact) {
+        if (!connected || !accountId || !tokenId) return null;
+        const user = connection.data?.account;
+        return <div className="settings-section mb-4 p-4">
+            <div className="flex items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground/10 text-base font-semibold" aria-hidden="true">{Array.from(user?.display_name || user?.username || "千")[0]}</span>
+                <div className="min-w-0">
+                    <strong className="block truncate">{user?.display_name || user?.username || "千寻用户"}</strong>
+                    <span className="select-text text-xs text-foreground/60">ID {accountId}</span>
+                </div>
+            </div>
+            <Tabs key={accountId + ":" + tokenId} destroyOnHidden items={[
+                { key: "wallet", label: "我的钱包", children: content },
+                { key: "invitations", label: "邀请推广", children: <QianxunInvitations accountId={accountId} tokenId={tokenId} /> },
+            ]} />
+            {modal}
+        </div>;
+    }
     return <><Popover open={popoverOpen} trigger="click" placement="bottomRight" onOpenChange={setPopoverOpen} content={<div className="max-h-[70vh] w-80 max-w-[calc(100vw-3rem)] overflow-y-auto">{content}</div>}>
         <Button size="small" className="!h-8 !max-w-[22rem]" aria-label={progress || "千寻账户余额与记录"} icon={progress ? <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" /> : <Wallet className="size-4 shrink-0" />}>
             <span className="max-w-60 truncate text-xs">{progress || (wallet ? `${points} · 抵扣券 ${vouchers}` : "账户余额与记录")}</span>

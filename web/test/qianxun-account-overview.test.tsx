@@ -36,7 +36,7 @@ test("account panels show matching account balances and offer all four record de
     expect(render()).not.toContain("153 积分");
     client.setQueryData(["qianxun-connection"], { state: "disconnected", hasCredential: false });
     const disconnected = render();
-    expect(disconnected).toContain("登录千寻账号后查看余额");
+    expect(disconnected).not.toContain("邀请推广");
     expect(disconnected).not.toContain("￥7.92");
     expect(disconnected).not.toContain("刷新充值记录");
     client.clear();

@@ -85,6 +85,33 @@ export function getQianxunTopUps(signal?: AbortSignal) {
     return http.get<{ accountId: string; tokenId: string; items: QianxunTopUp[] }>("/beefapi/topups", { signal });
 }
 
+type InvitationBalance = Record<"face" | "remaining" | "used" | "frozen" | "recovered" | "expired", string>;
+export type InvitationOverview = {
+    accountId: string;
+    tokenId: string;
+    link?: string;
+    campaign: { managed: boolean; active: boolean; title: string; rules: string; days: number; ends: number; inviter: number; invitee: number };
+    stats?: {
+        code?: string;
+        blocked: boolean;
+        access: { reason: string; until: number };
+        totals: { count: number; issued: number; pending: number; review: number };
+        balance: InvitationBalance;
+    };
+    records?: {
+        total: number;
+        items: {
+            id: number; incoming: boolean; inviter_name: string; invitee_name: string;
+            created_at: number; status: string;
+            rewards: { balance: InvitationBalance; revoked: boolean; expires: number }[] | null;
+        }[];
+    };
+};
+
+export function getQianxunInvitations(page: number, status: string, signal: AbortSignal) {
+    return http.get<InvitationOverview>("/beefapi/invitations", { params: { page, status: status || undefined }, signal, timeout: 18_000 });
+}
+
 export function getQianxunAccountOverview(signal?: AbortSignal) {
     return http.get<QianxunAccountOverview>("/beefapi/account", { signal });
 }

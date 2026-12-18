@@ -42,7 +42,7 @@ test("local workspace bootstrap is the product startup contract", () => {
     expect(userSession).not.toContain("installRemoteUserDataAutoSync");
     expect(userSession).not.toContain("syncRemoteUserData");
     expect(userSession).not.toContain("getModelCatalogForSession");
-    expect(sidebarNav).toContain('title: "账号与登录"');
+    expect(sidebarNav).toContain('title: "个人中心"');
     expect(sidebarNav).toContain('to: "/settings?section=account"');
     expect(sidebarNav).not.toContain('title: "退出登录"');
     expect(imageStorage).toContain("const localRuntime = isLocalRuntimeMode();");

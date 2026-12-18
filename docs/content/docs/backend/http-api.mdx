@@ -37,6 +37,7 @@ Wails 和浏览器开发模式共用同一套 `127.0.0.1` HTTP 合同。路由�
 | --- | --- |
 | `/workspace/*` | 本地工作区启动和模型配置 |
 | `GET /beefapi/topups` | 当前设备绑定账号的在线充值记录。Go 请求 `GET /v1/qianxuntv/connection?include_topups=true`，核对账号和设备后返回最近 30 天内最多 20 笔收银台订单。金额以人民币分计，时间为 Unix 秒。缺少记录接口时返回错误，已支持但无订单时返回空列表。 |
+| `GET /beefapi/invitations` | 仅可信桌面界面。使用设备授权访问网关 `GET /v1/qianxuntv/connection/invitations`。支持 `page` 和 `status`，每页 10 条。核对设备及账号后返回活动、抵扣券与邀请记录，分享链接由 Go 使用已验证的站点和邀请码构造。 |
 | `POST /beefapi/checkout` | 仅可信桌面 UI，传 `accountId`、`tokenId` 和 `action`。`methods` 获取扫码渠道，`create` 传 `amount_cents`、`payment_method`、`request_id`（同一订单复用 UUID v4），`status` 和 `reconcile` 传 `trade_no` 查询本地订单状态或请求网关主动查单。付款码仅对有效待支付订单返回。 |
 | `POST /beefapi/connection/open-account` | `page` 支持 `wallet`、`usage`、`tasks` 和 `transactions`。 |
 | `/beefapi/connection*` | 内置 BeefAPI 企业连接：开始、状态、取消、断开；`POST /beefapi/connection/models` 使用已保存凭据刷新并持久化模型目录与报价，成功后移除当前账号目录中已不存在的模型（其他自定义渠道不受影响）；不接受客户端报价，页面收不到密钥 |

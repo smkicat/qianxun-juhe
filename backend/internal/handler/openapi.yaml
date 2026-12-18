@@ -151,6 +151,22 @@ paths:
       responses:
         "200":
           description: 信封 data 包含 accountId、tokenId 和 items，订单字段为 trade_no、payment_method、amount_cents、status 和 created_at（秒）
+  /beefapi/invitations:
+    get:
+      tags: [beefapi]
+      summary: 查询当前授权设备所属账号的邀请活动、抵扣券统计及脱敏邀请记录
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 10000000, default: 1 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [review, pending, issued, rejected] }
+      responses:
+        "200":
+          description: 返回活动、个人邀请统计和每页 10 条记录，活动未开放或账号被暂停时不返回分享链接
+        "403":
+          description: 仅支持可信桌面界面
   /beefapi/checkout:
     post:
       tags: [beefapi]

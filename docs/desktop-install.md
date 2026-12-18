@@ -2,10 +2,10 @@
 
 安装包不使用付费代码签名证书。Windows 可能显示“未知发布者”或 SmartScreen 提示；macOS 未经过 Apple 公证，首次打开可能被系统阻止。受组织策略或 Smart App Control 限制的设备可能无法运行。请从千寻聚合官网发布中心或 [smkicat/qianxun-juhe Releases](https://github.com/smkicat/qianxun-juhe/releases) 下载，并核对 SHA256。
 
-## Windows x64 · MyGo v0.3.18
+## Windows x64 · MyGo v0.3.19
 
-1. 确认系统已安装 WebView2。在 [v0.3.18 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.18) 下载 `QianxunJuhe-v0.3.18-windows-amd64-setup.exe` 和 `SHA256SUMS.txt`。在下载目录运行 `Get-FileHash .\QianxunJuhe-v0.3.18-windows-amd64-setup.exe -Algorithm SHA256`，核对文件名及完整校验值。
-2. 先从托盘菜单退出运行中的 MyGo。选择当前用户可写的空目录，例如 `D:\QianxunJuhe-v0.3.18`，优先使用 SSD。安装器默认使用 `%LOCALAPPDATA%\Programs\QianxunJuheMyGo`。如果目标中已有文件，请另选目录，切勿清空原目录。
+1. 确认系统已安装 WebView2。在 [v0.3.19 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.19) 下载 `QianxunJuhe-v0.3.19-windows-amd64-setup.exe` 和 `SHA256SUMS.txt`。在下载目录运行 `Get-FileHash .\QianxunJuhe-v0.3.19-windows-amd64-setup.exe -Algorithm SHA256`，核对文件名及完整校验值。
+2. 先从托盘菜单退出运行中的 MyGo。选择当前用户可写的空目录，例如 `D:\QianxunJuhe-v0.3.19`，优先使用 SSD。安装器默认使用 `%LOCALAPPDATA%\Programs\QianxunJuheMyGo`。如果目标中已有文件，请另选目录，切勿清空原目录。
 3. 在开始菜单打开「千寻聚合 MyGo」，也可运行安装目录中的 `QianxunMyGo.exe`。首次启动时标题栏显示「正在打开工作区」。机械硬盘初次创建数据目录可能需要十几秒。进入空工作区后，点击侧栏的「项目」进入项目库，点击下方问号可打开新手引导，账号、项目和模型均需重新设置。旧版可继续独立使用。
 4. 登录时等系统浏览器打开，按提示确认授权。浏览器未弹出时可复制登录链接。授权过期后可重新连接。进入「存储设置」检查剩余空间，按需下载深度捕捉组件。
 
@@ -13,7 +13,8 @@
 
 ### 找到新工具
 
-- 在「账号与登录」或画布顶部余额面板点击「去充值」，核对账号，选择金额和支付方式，点击「生成付款码」后用手机扫码。支付结果、余额和近期记录在客户端内更新。关闭弹窗后，可从充值记录继续支付未过期的扫码订单。
+- 在「个人中心」或画布顶部余额面板点击「去充值」，核对账号，选择金额和支付方式，点击「生成付款码」后用手机扫码。支付结果、余额和近期记录在客户端内更新。关闭弹窗后，可从充值记录继续支付未过期的扫码订单。
+- 打开「个人中心 → 邀请推广」，复制邀请码或推广链接，也可让好友扫码注册，或生成并保存分享海报。邀请人数、抵扣券奖励和发放明细在客户端内查看。活动开放时可分享，奖励金额与资格以网关为准。邀请奖励为模型抵扣券，不可提现。
 
 - 从 v0.3.15 起，首次登录后，如果账号提供 DeepSeek V4.1 Flash 文本模型，客户端会优先选用它。在「模型配置」中可以修改默认文本模型。助手模型可独立设置，也可选择「跟随默认文本模型」。
 

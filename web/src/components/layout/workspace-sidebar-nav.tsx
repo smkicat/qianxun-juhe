@@ -69,7 +69,7 @@ function buildNav(features: FeatureAvailability): { groups: WorkspaceNavGroup[];
         },
     ];
 
-    return { groups, footer: [{ id: "settings:account", title: "账号与登录", icon: UserRound, to: "/settings?section=account" }] };
+    return { groups, footer: [{ id: "settings:account", title: "个人中心", icon: UserRound, to: "/settings?section=account" }] };
 }
 
 function WorkspaceSwitcher({ collapsed, onNavigate, onExpand, onCollapse }: { collapsed: boolean; onNavigate: () => void; onExpand: () => void; onCollapse: () => void }) {

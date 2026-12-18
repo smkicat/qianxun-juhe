@@ -57,6 +57,15 @@ test("account screen reports opening, cancellation, expiry, rejection and succes
                 : { trade_no: "TYL0000000000000000000000000002", amount_cents: 100, created_at: Math.floor(Date.now()/1000), payment_method: "cpcn_alipay_scan", status: input.action === "reconcile" ? "success" : "pending", checkout: { qr_code: "https://qr.alipay.com/example" } };
             return route.fulfill({ json: { code: 0, data } });
         }
+        if (pathname === "/api/beefapi/invitations") {
+            return route.fulfill({ json: { code: 0, data: {
+                accountId: account.id, tokenId: "9", link: "https://example.invalid/sign-up?aff=TEST2026",
+                campaign: { active: true, managed: true, inviter: 7, invitee: 8, days: 0, ends: 0 },
+                stats: { code: "TEST2026", blocked: false, totals: { count: 1, issued: 0, review: 1, pending: 0 },
+                    balance: { face: "0", remaining: "0", frozen: "0", used: "0" } },
+                records: { total: 1, items: [{ id: 1, status: "review", incoming: false, invitee_name: "林**", created_at: 1700000000 }] },
+            } } });
+        }
         if (pathname === "/api/beefapi/topups") {
             historyReads++;
             if (historyReads === 1) return route.fulfill({ status: 503, json: { code: 503, msg: "暂不可用" } });
@@ -106,7 +115,7 @@ test("account screen reports opening, cancellation, expiry, rejection and succes
         expect(historyReads).toBe(0);
         connection = { state: "connected", hasCredential: true, account, tokenId: "9" };
         await button("退出登录").waitFor();
-        expect(await button("打开千寻账户").count()).toBe(1);
+        expect(await button("打开千寻账户").count()).toBe(0);
         await status("暂时无法读取记录");
         await button("刷新充值记录").click();
         await page.getByText("待支付", { exact: true }).waitFor();
@@ -133,7 +142,20 @@ test("account screen reports opening, cancellation, expiry, rejection and succes
         await dialog.getByRole("button", { name: /完\s*成/ }).click();
         await page.evaluate(() => window.dispatchEvent(new Event("focus")));
         await page.getByText("支付成功", { exact: true }).waitFor();
+        await page.getByRole("tab", { name: "邀请推广" }).click();
+        await page.getByText("TEST2026", { exact: true }).waitFor();
+        await page.getByText("邀请好友 · 林**").waitFor();
+        await page.getByText("你得 ￥7.00，好友得 ￥8.00").waitFor();
+        await button("复制邀请码").click();
+        await button("复制推广链接").click();
+        await button("生成分享海报").click();
+        await dialog.getByAltText("邀请好友海报").waitFor();
+        expect(await dialog.getByAltText("邀请好友海报").evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({state:"hidden"});
+        expect(checkoutPage).toBe("");
         await button("退出登录").click();
+        await page.getByText("TEST2026", { exact: true }).waitFor({ state: "hidden" });
         await page.getByLabel("充值记录", { exact: true }).waitFor({ state: "hidden" });
         expect(await page.getByText("￥10.10", { exact: true }).count()).toBe(0);
         expect(starts).toBe(4);

@@ -1,6 +1,13 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.19",
+        changes: [
+            "「账号与登录」升级为「个人中心」，在「我的钱包」中充值，在「邀请推广」中复制链接、邀请码和分享海报。",
+            "可直接查看邀请人数、抵扣券奖励和发放明细，按奖励状态筛选。支持浅色和深色模式。",
+        ],
+    },
+    {
         version: "v0.3.18",
         changes: [
             "充值时，选中的金额和支付方式会显示蓝色边框、底色和对勾。浅色和深色模式下都能看清当前选择。",

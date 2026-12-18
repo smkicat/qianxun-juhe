@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"infinite-canvas/backend/internal/app"
@@ -42,6 +43,32 @@ func RegisterBeefAPIConnectionRoutes(r *gin.RouterGroup, svc *app.Service) {
 	}
 	r.GET("/beefapi/account", accountRead(false))
 	r.GET("/beefapi/topups", accountRead(true))
+	r.GET("/beefapi/invitations", func(c *gin.Context) {
+		c.Header("Cache-Control", "private, no-store")
+		if !trustedDesktopUI(c) || c.GetHeader("X-Beeftv-Client") != "" {
+			fail(c, http.StatusForbidden, errors.New("请在客户端个人中心查看邀请信息"))
+			return
+		}
+		if _, err := workspaceForLocalRequest(c, svc); err != nil {
+			fail(c, http.StatusUnauthorized, err)
+			return
+		}
+		if !enforceRateLimit(c, "beefapi-invitations", 30, time.Minute) {
+			return
+		}
+		connection, err := requestBeefAPI(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+		result, err := connection.Invitations(c.Request.Context(), page, c.Query("status"))
+		if err != nil {
+			failService(c, app.BadAuthRequest(err.Error()))
+			return
+		}
+		ok(c, result)
+	})
 	r.POST("/beefapi/checkout", func(c *gin.Context) {
 		c.Header("Cache-Control", "private, no-store")
 		if !trustedDesktopUI(c) || c.GetHeader("X-Beeftv-Client") != "" {
