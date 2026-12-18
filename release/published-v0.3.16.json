@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "version": "v0.3.16",
+  "commit": "1646dab0248abc6e19cdcd4cb956f916b9925981",
+  "releaseId": 487759912,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.16-source.tar.gz",
+      "size": 77557665,
+      "sha256": "42086f422c7bb343d711a88eb77bffad8d7433c392d6e260f25a653a815440fc",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.16/QianxunJuhe-v0.3.16-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.16/QianxunJuhe-v0.3.16-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.16-windows-amd64-setup.exe",
+      "size": 161447182,
+      "sha256": "220f577bf75a61162ad16b8efa85555ac10e70e5faad6f0807025f78814cdb12",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.16/QianxunJuhe-v0.3.16-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.16/QianxunJuhe-v0.3.16-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "archivedMainSHA256": "d7160d2ea960c7abf2554fa278b147fadc2e0415f03be87a3efab21813d09872",
+    "archivedCLISHA256": "720012716a96e992a92913d672f8c899fdcb102bfed89521444e9932567b196d",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "mediaRuntimeFilesVerified": true,
+    "programBytes": 426827976,
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installationEnvironment": "GitHub Actions windows-2022 and local Windows, clean NSIS /S install",
+    "verifiedNativeBuildRun": 50278692998,
+    "verifiedQualityRun": 50278681399,
+    "verifiedDirectorRun": 50278681273,
+    "verifiedPreviewRun": 50281034564,
+    "sourceArchiveCommitVerified": true,
+    "webView2NativeTest": "TestFreshDesktop in Windows build job",
+    "localCheck": "Installed application opened the website checkout in Chrome. A separate WebView2 test using the installed UI and an existing device session verified live order fields and refresh.",
+    "productionLoginVerified": false,
+    "newPaidModelCalls": 0,
+    "newPayments": 0,
+    "inPlaceUpgrade": false
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}

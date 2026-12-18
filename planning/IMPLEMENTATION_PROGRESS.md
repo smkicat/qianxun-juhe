@@ -6,7 +6,11 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
-## 充值页与账户充值记录（开发版）
+## Windows MyGo v0.3.16 充值页与账户充值记录
+
+本版由 [GitHub Actions](https://github.com/smkicat/qianxun-juhe/actions/runs/50278692998) 构建。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50278681399)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50278681273) 和 [预发布校验](https://github.com/smkicat/qianxun-juhe/actions/runs/50281034564) 通过。安装包及源码信息见[发布记录](../release/published-v0.3.16.json)。
+
+已部署网关只读查询。使用经校验的 GitHub 安装包在 Windows 空目录安装，点击「去充值」后在 Chrome 检查官网收银台、微信和支付宝选项及近期记录。另在独立 WebView2 测试窗口载入已安装的界面，使用已有设备会话验证生产订单的显示与刷新。未向全新安装迁移凭据，未创建新订单或付款。
 
 客户端「账号与登录」及画布余额面板通过系统浏览器打开官网 `/wallet/checkout`。需同时上线网关的 `GET /v1/qianxuntv/connection?include_topups=true` 才能在客户端读取充值记录。该字段缺失时提示前往官网查看，不能按零笔处理。口径与官网收银台一致，限当前账号近 30 天最多 20 笔正式收银台订单。付款与结算由官网负责。
 
