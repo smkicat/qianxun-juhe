@@ -113,10 +113,16 @@ test("account screen reports opening, cancellation, expiry, rejection and succes
         expect(await page.getByText("￥10.10", { exact: true }).count()).toBe(1);
         await button("去充值").click();
         const dialog = page.getByRole("dialog");
+        await button("微信支付").waitFor();
+        expect(await button("微信支付").getAttribute("aria-pressed")).toBe("true");
         await button("支付宝").click();
+        expect(await button("微信支付").getAttribute("aria-pressed")).toBe("false");
+        expect(await button("支付宝").getAttribute("aria-pressed")).toBe("true");
         await page.locator("#checkout-amount").fill("0.01");
+        expect(await dialog.locator('[aria-pressed="true"]').count()).toBe(1);
         expect(await button("生成付款码").isDisabled()).toBe(true);
         await page.locator("#checkout-amount").fill("1");
+        expect(await button("￥1").getAttribute("aria-pressed")).toBe("true");
         expect(creates).toBe(0);
         await button("生成付款码").click();
         await dialog.locator(".ant-qrcode svg, svg.ant-qrcode").first().waitFor();

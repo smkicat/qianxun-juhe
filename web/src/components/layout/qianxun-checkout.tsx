@@ -93,7 +93,7 @@ export function QianxunCheckout({ accountId, tokenId, name, trade, close }: Prop
 
     const qr = order?.checkout;
     return <AppModal open title="账户充值" width={444} footer={null} onCancel={close} maskClosable={request.action !== "create" || !busy}>
-        <div className="thin-scrollbar max-h-[74vh] space-y-4 overflow-y-auto pt-1">
+        <div className="qianxun-checkout-form thin-scrollbar max-h-[74vh] space-y-4 overflow-y-auto pt-1">
             <p className="m-0 truncate text-sm text-foreground/70">充值账号　{name}（ID {accountId}）</p>
             {order ? <div className="flex flex-col items-center gap-3 text-center">
                 <strong className="text-3xl tabular-nums">￥{(order.amount_cents / 100).toFixed(2)}</strong>
@@ -111,7 +111,7 @@ export function QianxunCheckout({ accountId, tokenId, name, trade, close }: Prop
             </div> : busy ? <div role="status" className="flex items-center justify-center gap-3 py-10"><Spin size="small" />{request.action === "methods" ? "正在读取支付方式…" : request.action === "create" ? "正在生成付款码…" : "正在查询订单…"}</div>
                 : request.action === "methods" && methods.length ? <>
                     <div className="space-y-2">
-                        <label htmlFor="checkout-amount">充值金额（元）</label>
+                        <label className="block" htmlFor="checkout-amount">充值金额（元）</label>
                         <div className="grid grid-cols-3 gap-2">
                             {[1, 10, 20, 50, 100, 200].map(value => <Button key={value} aria-pressed={cents === value * 100} type={cents === value * 100 ? "primary" : "default"} onClick={() => setAmount(String(value))}>￥{value}</Button>)}
                         </div>
@@ -119,7 +119,7 @@ export function QianxunCheckout({ accountId, tokenId, name, trade, close }: Prop
                         {!valid && <div role="alert" className="text-xs">请输入 1 至 10,000 元，最多两位小数</div>}
                     </div>
                     <div className="space-y-2">
-                        <span>支付方式</span>
+                        <span className="block">支付方式</span>
                         <div className="flex gap-2">
                             {methods.map(item => <Button key={item} className="flex-1" aria-pressed={method === item} type={method === item ? "primary" : "default"} onClick={() => setMethod(item)}>{names.get(item)}</Button>)}
                         </div>

@@ -697,6 +697,41 @@
     --product-accent-violet: #c4b5fd;
     --product-accent-cyan: #7ec4e0;
 }
+/* The shared pressed-button rule reads these tokens in both workspace and canvas dialogs. */
+.qianxun-checkout-form {
+    --checkout-accent: var(--palette-status-loading);
+    --control-selected-bg: color-mix(in srgb, var(--checkout-accent) 13%, var(--background));
+    --control-selected-hover-bg: color-mix(in srgb, var(--checkout-accent) 19%, var(--background));
+    --control-selected-fg: color-mix(in srgb, var(--checkout-accent) 72%, var(--foreground));
+    --control-selected-border: var(--checkout-accent);
+}
+.qianxun-checkout-form .ant-btn[aria-pressed] {
+    position: relative;
+    min-width: 0;
+    padding-inline: 18px;
+}
+.qianxun-checkout-form .ant-btn[aria-pressed="true"] {
+    outline: 2px solid var(--checkout-accent) !important;
+    outline-offset: -2px !important;
+    font-weight: 650;
+}
+.qianxun-checkout-form .ant-btn[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 10px;
+    top: 50%;
+    width: 6px;
+    height: 11px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-60%) rotate(45deg);
+    pointer-events: none;
+}
+.qianxun-checkout-form .ant-btn[aria-pressed]:focus-visible {
+    outline: 2px dashed var(--foreground) !important;
+    outline-offset: -4px !important;
+}
+
 .app-product-workspace [data-category="drama"] { --category-accent: var(--product-accent-blue); }
 .app-product-workspace [data-category="ecommerce"] { --category-accent: var(--product-accent-orange); }
 .app-product-workspace [data-category="creative"] { --category-accent: var(--product-accent-pink); }

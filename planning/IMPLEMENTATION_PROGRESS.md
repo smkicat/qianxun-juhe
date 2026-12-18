@@ -6,7 +6,15 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## Windows MyGo v0.3.18 充值选中样式
+
+将本机已验证的充值选中样式纳入客户端源码。金额和支付方式分别显示蓝框、底色与对勾，保留键盘焦点提示。已在浅色和深色模式下验证切换及悬停效果。待 GitHub Actions 构建和发布校验。
+
 ## Windows MyGo v0.3.17 客户端内扫码充值
+
+发布后本机复核。使用官网已创建的 1 元支付宝待支付订单，在正式客户端的充值记录中选择「继续支付」，确认同一订单进入付款弹窗并显示倒计时。独立桌面测试窗口验证了二维码渲染、查单和再次打开，客户端取得的付款内容与官网截图中的二维码一致。未新建订单或实际付款。该结果仅验证已有订单，首笔客户端支付宝订单缺码原因仍未确定。
+
+本机和源码另行调整了充值金额及支付方式的选中样式，保留通用按钮行为。选中时有蓝色描边、底色和对勾，切换与金额输入同步。此样式改动未包含在已发布的 v0.3.17 安装包中。
 
 本版由 [GitHub Actions](https://github.com/smkicat/qianxun-juhe/actions/runs/50284171130) 构建。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50284160002)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50284160049) 和 [预发布校验](https://github.com/smkicat/qianxun-juhe/actions/runs/50285737784) 通过。已核对安装包、源码与提交并完成 Windows 空目录安装，见[发布记录](../release/published-v0.3.17.json)。
 

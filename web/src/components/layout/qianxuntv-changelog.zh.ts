@@ -1,6 +1,13 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.18",
+        changes: [
+            "充值时，选中的金额和支付方式会显示蓝色边框、底色和对勾。浅色和深色模式下都能看清当前选择。",
+            "修复点击后选中边框不明显的问题。输入自定义金额时，快捷金额会同步更新。",
+        ],
+    },
+    {
         version: "v0.3.17",
         changes: [
             "现在可以在客户端内选择金额，用微信或支付宝扫码充值。可用方式以账号实际开通的渠道为准。",
