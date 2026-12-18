@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "version": "v0.3.19",
+  "commit": "1202b6e8111b2ba8773aebc6abc8718214a66061",
+  "releaseId": 488275362,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.19-source.tar.gz",
+      "size": 77576577,
+      "sha256": "a1848976abfa5f03af659a0a1d9d001525c060742f87c87e1405b9cc3616ba9c",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.19/QianxunJuhe-v0.3.19-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.19/QianxunJuhe-v0.3.19-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.19-windows-amd64-setup.exe",
+      "size": 161471912,
+      "sha256": "69be90438a96509adc61d4a5caa2ce5176279619f9af967fbe1085525bca9b51",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.19/QianxunJuhe-v0.3.19-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.19/QianxunJuhe-v0.3.19-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "archivedMainSHA256": "3181457e427f44806cdc56ca083d976234f350bcfae08b7309f44fcae956a129",
+    "archivedCLISHA256": "ba25473a1241b238f5a0ff110769e049a80b3b623a82145b89c77b1de942cc78",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "mediaRuntimeFilesVerified": true,
+    "programBytes": 427902917,
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installationEnvironment": "GitHub Actions windows-2022 and local Windows temporary NSIS /S install",
+    "verifiedNativeBuildRun": 50349126353,
+    "verifiedQualityRun": 50349108507,
+    "verifiedDirectorRun": 50349108459,
+    "verifiedPreviewRun": 50355098733,
+    "sourceArchiveCommitVerified": true,
+    "webView2NativeTest": "TestFreshDesktop in Windows build job",
+    "localCheck": "Temporary clean install. Installed UI in isolated WebView2 host with existing device session verified personal center, invitation URL, QR, reward records and poster against production. No credentials migrated.",
+    "productionLoginVerified": false,
+    "newPendingOrders": 0,
+    "newPaidModelCalls": 0,
+    "newPayments": 0,
+    "inPlaceUpgrade": false
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}

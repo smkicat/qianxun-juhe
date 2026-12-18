@@ -8,7 +8,11 @@
 
 ## Windows MyGo v0.3.19 个人中心与邀请推广
 
-邀请入口直接读取网关活动和当前设备所属账号的邀请数据。客户端使用相同的注册推广链接，按网关设置显示活动规则、邀请记录和奖励券。仅在活动开放且账号有邀请权限时展示分享操作。待构建和验收。
+邀请入口直接读取网关活动和当前设备所属账号的邀请数据。客户端使用相同的注册推广链接，按网关设置显示活动规则、邀请记录和奖励券。仅在活动开放且账号有邀请权限时展示分享操作。
+
+[Windows 构建](https://github.com/smkicat/qianxun-juhe/actions/runs/50349126353)、[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50349108507)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50349108459) 和 [预发布校验](https://github.com/smkicat/qianxun-juhe/actions/runs/50355098733) 均通过。安装包和源码见[发布记录](../release/published-v0.3.19.json)。在 Windows 临时空目录安装，用隔离桌面测试窗口载入随包界面，通过现有设备授权读取线上邀请链接和记录并生成海报。没有迁移账号、发出邀请或触发奖励。浅色、深色、窄窗口及导出的海报使用测试数据，二维码均解码为同一预期链接。
+
+个人邀请接口仅允许受信任的桌面界面访问。服务端校验设备和用户身份，按当前用户查询与脱敏，不开放管理员查询、合伙人分账或提现。设备换号、授权撤销、普通密钥、停用活动与暂停权限均有针对性检查。授权规则参考 [OWASP ASVS 5.0.0 V8](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md) 的 8.2.1、8.2.2、8.3.1，以及 [认证](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)、[会话](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) 和 [授权](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) 指南。网关在 SQLite 3.50.4、MySQL 8.0.46、PostgreSQL 16.9 上执行 `go test ./controller -run '^TestQianxunDesktop(GrantSecurity|DatabaseMatrix)$' -count=1 -v` 通过。
 
 ## Windows MyGo v0.3.18 充值选中样式
 
