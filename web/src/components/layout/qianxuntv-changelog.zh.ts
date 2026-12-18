@@ -1,6 +1,13 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.17",
+        changes: [
+            "现在可以在客户端内选择金额，用微信或支付宝扫码充值。可用方式以账号实际开通的渠道为准。",
+            "支付后自动刷新余额和记录。关闭付款码后，可在充值记录里继续支付或查询结果。",
+        ],
+    },
+    {
         version: "v0.3.16",
         changes: [
             "可从「账号与登录」和画布顶部余额面板打开官网收银台。请在付款前核对浏览器中的账号。",

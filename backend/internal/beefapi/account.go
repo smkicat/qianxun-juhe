@@ -81,11 +81,11 @@ func (s *Service) TopUpHistory(ctx context.Context) (*TopUpHistory, error) {
 		return nil, err
 	}
 	if view.TopUps == nil || len(view.TopUps) > 20 {
-		return nil, errors.New("暂时无法读取充值记录，请在官网充值页查看")
+		return nil, errors.New("暂时无法读取充值记录，请稍后重试")
 	}
 	for _, order := range view.TopUps {
 		if !checkoutTrade.MatchString(order.TradeNo) || order.AmountCents <= 0 || order.AmountCents > 1_000_000 || order.CreatedAt <= 0 || order.CreatedAt > 253402300799 || order.Status == "" {
-			return nil, errors.New("充值记录信息不完整，请在官网充值页核对")
+			return nil, errors.New("充值记录信息不完整，请刷新后核对")
 		}
 	}
 	return &TopUpHistory{AccountID: view.Account.ID.String(), TokenID: view.TokenID.String(), Items: view.TopUps}, nil
@@ -106,8 +106,6 @@ func (s *Service) AccountOverview(ctx context.Context) (*AccountOverview, error)
 func (s *Service) OpenAccountPage(page string) error {
 	var path string
 	switch page {
-	case "checkout":
-		path = "/wallet/checkout"
 	case "wallet":
 		path = "/wallet"
 	case "usage":

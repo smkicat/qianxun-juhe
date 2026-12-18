@@ -42,6 +42,37 @@ func RegisterBeefAPIConnectionRoutes(r *gin.RouterGroup, svc *app.Service) {
 	}
 	r.GET("/beefapi/account", accountRead(false))
 	r.GET("/beefapi/topups", accountRead(true))
+	r.POST("/beefapi/checkout", func(c *gin.Context) {
+		c.Header("Cache-Control", "private, no-store")
+		if !trustedDesktopUI(c) || c.GetHeader("X-Beeftv-Client") != "" {
+			fail(c, http.StatusForbidden, errors.New("请在千寻聚合客户端内充值"))
+			return
+		}
+		if _, err := workspaceForLocalRequest(c, svc); err != nil {
+			fail(c, http.StatusUnauthorized, err)
+			return
+		}
+		if !enforceRateLimit(c, "beefapi-checkout", 30, time.Minute) {
+			return
+		}
+		var input beefapi.CheckoutRequest
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+		if c.ContentType() != "application/json" || c.ShouldBindJSON(&input) != nil {
+			fail(c, http.StatusBadRequest, errors.New("充值请求格式不正确"))
+			return
+		}
+		connection, err := requestBeefAPI(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		result, err := connection.Checkout(c.Request.Context(), input)
+		if err != nil {
+			failService(c, app.BadAuthRequest(err.Error()))
+			return
+		}
+		ok(c, result)
+	})
 	r.POST("/beefapi/connection/open-account", func(c *gin.Context) {
 		if _, err := workspaceForLocalRequest(c, svc); err != nil {
 			fail(c, http.StatusUnauthorized, err)

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Popover } from "antd";
 import { ArrowUpRight, LoaderCircle, RefreshCw, Wallet } from "lucide-react";
 import { Link } from "react-router";
+import { canResume, QianxunCheckout } from "./qianxun-checkout";
 
 import { getBeefAPIConnection, getQianxunAccountOverview, getQianxunTopUps, loginProgressLabel, openQianxunAccountPage, type QianxunAccountPage, type QianxunTopUp } from "@/services/api/beefapi-connection";
 
@@ -33,7 +34,7 @@ function topUpStatus(order: QianxunTopUp) {
     }
 }
 
-function TopUpHistory({ accountId, tokenId, openCheckout }: { accountId: string; tokenId: string; openCheckout: () => void }) {
+function TopUpHistory({ accountId, tokenId, openCheckout }: { accountId: string; tokenId: string; openCheckout: (trade: string) => void }) {
     const client = useQueryClient();
     const history = useQuery({
         queryKey: ["qianxun-account", accountId, tokenId, "topups"],
@@ -55,7 +56,7 @@ function TopUpHistory({ accountId, tokenId, openCheckout }: { accountId: string;
             <Button type="text" size="small" aria-label="刷新充值记录" icon={<RefreshCw className="size-3.5" />} loading={history.isFetching} onClick={() => void history.refetch()} />
         </div>
         {history.isPending ? <p role="status" className="mt-2 text-xs">正在读取充值记录…</p>
-            : !orders ? <p role="status" className="mt-2 text-xs text-foreground/70">暂时无法读取记录，请重试或<Button type="link" size="small" onClick={openCheckout}>在官网查看记录</Button></p>
+            : !orders ? <p role="status" className="mt-2 text-xs text-foreground/70">暂时无法读取记录，请刷新后重试</p>
             : !orders.length ? <p className="mt-2 text-xs text-foreground/60">近 30 天暂无在线充值记录</p>
             : <ul className="thin-scrollbar m-0 max-h-60 list-none overflow-y-auto p-0">
                 {orders.map(order => <li key={order.trade_no} className="border-b border-border py-3 text-xs last:border-0">
@@ -63,6 +64,7 @@ function TopUpHistory({ accountId, tokenId, openCheckout }: { accountId: string;
                         <strong className="text-sm tabular-nums">{formatQianxunBalance((order.amount_cents / 100).toFixed(2))}</strong>
                         <span>{paymentMethods.get(order.payment_method) ?? "在线充值"}</span>
                         <span className="ml-auto">{topUpStatus(order)}</span>
+                        {topUpStatus(order) === "待支付" && canResume(order.payment_method) && <Button size="small" type="link" onClick={() => openCheckout(order.trade_no)}>继续支付</Button>}
                     </div>
                     <div className="mt-1 flex flex-wrap justify-between gap-x-3 gap-y-1 text-foreground/65">
                         <time>{orderTime.format(order.created_at * 1000)}</time>
@@ -95,6 +97,7 @@ export function QianxunAccountOverview(props: { compact?: boolean }) {
     const { message } = App.useApp();
     const connection = useQianxunConnection();
     const [popoverOpen, setPopoverOpen] = useState(false);
+    const [payment, setPayment] = useState<{ accountId: string; tokenId: string; trade: string }>();
     const progress = loginProgressLabel(connection.data);
     const connected = !connection.isError && Boolean(connection.data?.hasCredential && ["connected", "catalog_failed"].includes(connection.data.state));
     const account = useQuery({
@@ -110,13 +113,20 @@ export function QianxunAccountOverview(props: { compact?: boolean }) {
     const showHistory = connected && (!props.compact || popoverOpen);
     const accountId = connection.data?.account?.id;
     const tokenId = connection.data?.tokenId;
+    const openCheckout = (trade: string) => {
+        if (!connected || !accountId || !tokenId) return;
+        setPopoverOpen(false);
+        setPayment({ accountId, tokenId, trade });
+    };
+    const modal = connected && payment && payment.accountId === accountId && payment.tokenId === tokenId
+        ? <QianxunCheckout {...payment} name={connection.data?.account?.display_name || connection.data?.account?.username} close={() => setPayment(undefined)} /> : null;
     const openPage = (page: QianxunAccountPage) => {
         void openQianxunAccountPage(page).catch(error => message.error(error instanceof Error ? error.message : "无法打开账户页面"));
     };
     const content = <section className="min-w-0" aria-label="千寻账户余额与记录" aria-busy={account.isFetching}>
         <div className="mb-3 flex items-center justify-between gap-4">
             <strong className="mr-auto text-sm">千寻账户</strong>
-            <Button type="primary" size="small" onClick={() => openPage("checkout")}>去充值<ArrowUpRight className="size-3.5" /></Button>
+            {connected && accountId && tokenId && <Button type="primary" size="small" onClick={() => openCheckout("")}>去充值</Button>}
             <Button type="text" size="small" aria-label="刷新余额" icon={<RefreshCw className="size-3.5" />} loading={account.isFetching || connection.isFetching} onClick={() => { void connection.refetch(); if (connected) void account.refetch(); }} />
         </div>
         {connected ? <>
@@ -129,13 +139,13 @@ export function QianxunAccountOverview(props: { compact?: boolean }) {
         <nav className="mt-4 grid grid-cols-2 gap-2" aria-label="账户记录">
             {accountPages.map(item => <Button key={item.page} className="!h-auto !min-h-8 !whitespace-normal" onClick={() => openPage(item.page)}>{item.label}<ArrowUpRight className="size-3.5 shrink-0" /></Button>)}
         </nav>
-        <p className="mt-3 mb-0 text-xs leading-5 text-foreground/70">充值在官网完成，请核对浏览器登录的千寻账号。第三方渠道费用请到对应平台查看。</p>
-        {showHistory && accountId && tokenId ? <TopUpHistory accountId={accountId} tokenId={tokenId} openCheckout={() => openPage("checkout")} /> : null}
+        {connected && <p className="mt-3 mb-0 text-xs leading-5 text-foreground/70">扫码付款后，余额与充值记录会自动更新。</p>}
+        {showHistory && accountId && tokenId ? <TopUpHistory accountId={accountId} tokenId={tokenId} openCheckout={openCheckout} /> : null}
     </section>;
-    if (!props.compact) return <div className="settings-section mb-4 p-4">{content}</div>;
-    return <Popover trigger="click" placement="bottomRight" onOpenChange={setPopoverOpen} content={<div className="max-h-[70vh] w-80 max-w-[calc(100vw-3rem)] overflow-y-auto">{content}</div>}>
+    if (!props.compact) return <div className="settings-section mb-4 p-4">{content}{modal}</div>;
+    return <><Popover open={popoverOpen} trigger="click" placement="bottomRight" onOpenChange={setPopoverOpen} content={<div className="max-h-[70vh] w-80 max-w-[calc(100vw-3rem)] overflow-y-auto">{content}</div>}>
         <Button size="small" className="!h-8 !max-w-[22rem]" aria-label={progress || "千寻账户余额与记录"} icon={progress ? <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" /> : <Wallet className="size-4 shrink-0" />}>
             <span className="max-w-60 truncate text-xs">{progress || (wallet ? `${points} · 抵扣券 ${vouchers}` : "账户余额与记录")}</span>
         </Button>
-    </Popover>;
+    </Popover>{modal}</>;
 }

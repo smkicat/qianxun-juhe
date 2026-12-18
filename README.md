@@ -7,19 +7,19 @@
 
 千寻聚合是一款开源的 AI 视频创作桌面工作台。你可以从一句创意开始，在画布上整理分镜、角色和参考素材，生成视频与配音，再用本机时间线剪辑并导出成片。
 
-**[下载 Windows x64 · v0.3.16](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.16/QianxunJuhe-v0.3.16-windows-amd64-setup.exe)** · [校验文件](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.16/SHA256SUMS.txt) · [发布说明与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.16) · [图文教程](https://qianxunjuhe.com/guide/client-qianxun)
+**[下载 Windows x64 · v0.3.17](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.17/QianxunJuhe-v0.3.17-windows-amd64-setup.exe)** · [校验文件](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.17/SHA256SUMS.txt) · [发布说明与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.17) · [图文教程](https://qianxunjuhe.com/guide/client-qianxun)
 
-## v0.3.16 更新
+## v0.3.17 更新
 
-- **去充值**。从「账号与登录」或画布顶部的余额面板打开官网收银台。请在付款前核对浏览器中的账号。
-- **充值记录**。登录后可查看近 30 天内最近 20 笔在线充值订单。返回客户端时刷新余额和记录，也可手动刷新。
+- **客户端内充值**。在「账号与登录」或画布顶部余额面板点击「去充值」，核对账号，选择金额和支付方式，点击「生成付款码」后用手机扫码。支付结果、余额和近期记录在客户端内更新。关闭弹窗后，可从充值记录继续支付未过期的扫码订单。
+- **充值记录**。登录后可查看近 30 天内最近 20 笔在线充值订单。可手动查询付款结果。
 
 ## 安装与更新
 
-Windows x64 需要 WebView2。安装包未签名，系统可能提示「未知发布者」。请在下载目录运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.16/SHA256SUMS.txt) 中同名文件的校验值核对。
+Windows x64 需要 WebView2。安装包未签名，系统可能提示「未知发布者」。请在下载目录运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.17/SHA256SUMS.txt) 中同名文件的校验值核对。
 
 ```powershell
-Get-FileHash .\QianxunJuhe-v0.3.16-windows-amd64-setup.exe -Algorithm SHA256
+Get-FileHash .\QianxunJuhe-v0.3.17-windows-amd64-setup.exe -Algorithm SHA256
 ```
 
 **选择新的空目录安装，并保留原安装目录及其 `data` 文件夹。** 新版使用独立工作区，不会导入以前的项目、素材或账号设置。已有程序运行时，请先保存工作并从系统托盘退出。

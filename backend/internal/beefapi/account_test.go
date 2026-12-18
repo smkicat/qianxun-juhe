@@ -4,8 +4,10 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAccountOverviewUsesCurrentDeviceAndNeverExportsCredential(t *testing.T) {
@@ -58,6 +60,53 @@ func TestAccountOverviewUsesCurrentDeviceAndNeverExportsCredential(t *testing.T)
 	}
 }
 
+func TestCheckoutBindsPaymentIntentToCurrentDevice(t *testing.T) {
+	dir := t.TempDir()
+	secret, err := encryptSecret(dir, "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveState(dir, persistedState{Status: StateConnected, AuthorizationOrigin: ProductionOrigin, ProviderBaseURL: ProductionOrigin, EncryptedAPIKey: secret, Account: &Account{ID: "42"}, TokenID: "9", Acked: true, CatalogOK: true}); err != nil {
+		t.Fatal(err)
+	}
+	const order = "TYLd494abebd0e73efc447577abd85a"
+	const code = "weixin://wxpay/bizpayurl?pr=example"
+	device := "9"
+	calls := 0
+	svc, err := New(Options{DataDir: dir, HTTPClient: &http.Client{Transport: brandTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.Method != "PUT" || r.URL.String() != ProductionOrigin+"/v1/qianxuntv/connection/checkout" || r.Header.Get("Authorization") != "Bearer fixture" {
+			t.Fatal("unexpected checkout destination")
+		}
+		body := `{"success":true,"data":{"trade_no":"` + order + `","amount_cents":100,"created_at":` + strconv.FormatInt(time.Now().Unix(), 10) + `,"payment_method":"cpcn_wechat_scan","status":"pending","checkout":{"qr_code":"` + code + `","qr_image":"https://alipay.com.invalid/example"}}}`
+		return &http.Response{StatusCode: 200, Header: http.Header{"X-Qianxun-Account": {"42"}, "X-Qianxun-Device": {device}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	in := CheckoutRequest{Action: "create", AccountID: "42", TokenID: "9", AmountCents: 100, PaymentMethod: "cpcn_wechat_scan", RequestID: "5be3f766-aac8-43b8-a9a6-f85bd6a922b9"}
+	for range 2 {
+		got, err := svc.Checkout(t.Context(), in)
+		if err != nil || got.TradeNo != order || got.QR == nil || got.QR.Code != code || got.QR.Image != "" {
+			t.Fatal("unexpected payment code or order", err)
+		}
+	}
+	device = "8"
+	if got, err := svc.Checkout(t.Context(), in); err == nil || got != nil {
+		t.Fatal("wrong device")
+	}
+	device = "9"
+	in.AmountCents = 200
+	if got, err := svc.Checkout(t.Context(), in); err == nil || got != nil {
+		t.Fatal("amount mismatch")
+	}
+	in.PaymentMethod = "cpcn_wechat_h5"
+	if _, err := svc.Checkout(t.Context(), in); err == nil || calls != 4 {
+		t.Fatal("browser checkout allowed")
+	}
+}
+
 func TestAccountPageDestinationsAreAllowlistedWithoutSecrets(t *testing.T) {
 	var opened string
 	svc, err := New(Options{DataDir: t.TempDir(), OpenURL: func(url string) error { opened = url; return nil }})
@@ -65,13 +114,13 @@ func TestAccountPageDestinationsAreAllowlistedWithoutSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer svc.Close()
-	for page, path := range map[string]string{"checkout": "/wallet/checkout", "wallet": "/wallet", "usage": "/usage-logs/common", "tasks": "/usage-logs/task", "transactions": "/wallet?view=ledger"} {
+	for page, path := range map[string]string{"wallet": "/wallet", "usage": "/usage-logs/common", "tasks": "/usage-logs/task", "transactions": "/wallet?view=ledger"} {
 		if err := svc.OpenAccountPage(page); err != nil || opened != ProductionOrigin+path {
 			t.Fatalf("destination %s: %v", page, err)
 		}
 	}
 	opened = ""
-	for _, page := range []string{"https://evil.test", "//evil.test", "../admin", "wallet?token=secret"} {
+	for _, page := range []string{"checkout", "https://evil.test", "//evil.test", "../admin", "wallet?token=secret"} {
 		if err := svc.OpenAccountPage(page); err == nil || opened != "" {
 			t.Fatal("arbitrary browser destination accepted")
 		}

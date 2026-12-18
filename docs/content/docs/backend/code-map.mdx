@@ -35,7 +35,7 @@ Wails / local dev
 | 组合根 | `backend/internal/bootstrap` | 打开本地数据、组合窄服务、启停 HTTP 与 worker |
 | 本地应用 | `backend/internal/localapp` | 定义 workspace/project/asset/task/generation/provider-config 端口（旧 Agent 空端口已移除） |
 | 工作区 | `backend/internal/workspace` | 本地身份、模型配置快照；ZIP 导入导出不在此包 |
-| 账户与充值记录 | `backend/internal/beefapi/account.go`、`web/src/components/layout/qianxun-account-overview.tsx` | 校验设备和账号，只读查询余额与近期充值记录，用系统浏览器打开官网收银台 |
+| 账户与充值记录 | `backend/internal/beefapi/account.go`、`backend/internal/beefapi/checkout.go`、`web/src/components/layout/qianxun-checkout.tsx` | 余额、扫码下单和查单、近期充值记录 |
 | 任务域 | `backend/internal/task` | 本地任务命令、列表读模型、生命周期，以及本机 ffmpeg/转写/深度捕捉的准入 |
 | 生成结果交付 | `backend/internal/taskdelivery` | 第一段把生成 dataURL/字节写入本地资源并改写 ResultJSON；第二段在任务成功后物化素材。不发起新的上游生成。远端产物经 `outbound.DownloadResumable` 断点续传下载：无总超时，只有头部与空闲超时，半成品在 `<data>/cache/artifact-downloads` 下按身份复用 |
 | 生成结果绑定 | `backend/internal/taskbinding` | 将已交付产物绑定到原先指定的画布节点；多张图片按创建前记录的 `outputNodeIds` 与输出序号逐项核对，不新建上游任务 |
@@ -56,7 +56,7 @@ Wails / local dev
 
 ## 硬边界
 
-- 登录授权和付款在官网完成。桌面端不接收支付凭据，不创建充值订单或执行结算。
+- 登录授权在官网完成。客户端用当前设备授权申请付款码，网关确认支付及结算。
 - 内置 BeefAPI 密钥保存在本机加密连接存储中；其他手动渠道密钥仍在本地模型配置中。密钥不进入画布快照或日志响应。
 - 外部 API 是生成能力，不是 SaaS 数据面；不得在“本地化清理”中删除 Provider、Protocol、自定义渠道或插件扩展点。
 - worker 并发策略由任务运行时管理，架构整理不得顺带改变其行为。

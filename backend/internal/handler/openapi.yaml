@@ -151,6 +151,28 @@ paths:
       responses:
         "200":
           description: 信封 data 包含 accountId、tokenId 和 items，订单字段为 trade_no、payment_method、amount_cents、status 和 created_at（秒）
+  /beefapi/checkout:
+    post:
+      tags: [beefapi]
+      summary: 仅可信桌面界面可查询渠道、创建扫码订单和查询支付结果
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accountId, tokenId, action]
+              properties:
+                accountId: { type: string }
+                tokenId: { type: string }
+                action: { type: string, enum: [methods, create, status, reconcile] }
+                amount_cents: { type: integer, minimum: 100, maximum: 1000000 }
+                request_id: { type: string, format: uuid }
+                payment_method: { type: string, enum: [cpcn_wechat_scan, cpcn_alipay_scan, cpcn_aggregate_qr] }
+                trade_no: { type: string }
+      responses:
+        "200":
+          description: 可用扫码方式 methods 或当前账号的订单信息及有效付款码
   /beefapi/connection/open-account:
     post:
       tags: [beefapi]
@@ -165,7 +187,7 @@ paths:
               properties:
                 page:
                   type: string
-                  enum: [checkout, wallet, usage, tasks, transactions]
+                  enum: [wallet, usage, tasks, transactions]
       responses:
         "200":
           description: 已请求系统浏览器打开指定页面

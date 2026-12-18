@@ -25,6 +25,7 @@ test("account screen reports opening, cancellation, expiry, rejection and succes
     let connection: BeefAPIConnectionSummary = { state: "disconnected", hasCredential: false };
     let starts = 0;
     let checkoutPage = "";
+    let creates = 0;
     let historyReads = 0;
     const opening = Promise.withResolvers<void>();
     const verificationUri = "https://example.invalid/desktop-auth";
@@ -44,6 +45,17 @@ test("account screen reports opening, cancellation, expiry, rejection and succes
         if (pathname === "/api/beefapi/connection/open-account") {
             checkoutPage = route.request().postDataJSON().page;
             return route.fulfill({ json: { code: 0, data: { opened: true } } });
+        }
+        if (pathname === "/api/beefapi/checkout") {
+            const input = route.request().postDataJSON();
+            if (input.action === "create") {
+                creates++;
+                expect(input.amount_cents).toBe(100);
+                expect(input.payment_method).toBe("cpcn_alipay_scan");
+            }
+            const data = input.action === "methods" ? { methods: ["cpcn_wechat_scan", "cpcn_alipay_scan"] }
+                : { trade_no: "TYL0000000000000000000000000002", amount_cents: 100, created_at: Math.floor(Date.now()/1000), payment_method: "cpcn_alipay_scan", status: input.action === "reconcile" ? "success" : "pending", checkout: { qr_code: "https://qr.alipay.com/example" } };
+            return route.fulfill({ json: { code: 0, data } });
         }
         if (pathname === "/api/beefapi/topups") {
             historyReads++;
@@ -99,10 +111,20 @@ test("account screen reports opening, cancellation, expiry, rejection and succes
         await button("刷新充值记录").click();
         await page.getByText("待支付", { exact: true }).waitFor();
         expect(await page.getByText("￥10.10", { exact: true }).count()).toBe(1);
-        const opened = page.waitForResponse(response => response.url().endsWith("/connection/open-account"));
         await button("去充值").click();
-        await opened;
-        expect(checkoutPage).toBe("checkout");
+        const dialog = page.getByRole("dialog");
+        await button("支付宝").click();
+        await page.locator("#checkout-amount").fill("0.01");
+        expect(await button("生成付款码").isDisabled()).toBe(true);
+        await page.locator("#checkout-amount").fill("1");
+        expect(creates).toBe(0);
+        await button("生成付款码").click();
+        await dialog.locator(".ant-qrcode svg, svg.ant-qrcode").first().waitFor();
+        await button("我已支付，查询结果").click();
+        await dialog.getByText("支付成功", { exact: true }).waitFor();
+        expect(creates).toBe(1);
+        expect(checkoutPage).toBe("");
+        await dialog.getByRole("button", { name: /完\s*成/ }).click();
         await page.evaluate(() => window.dispatchEvent(new Event("focus")));
         await page.getByText("支付成功", { exact: true }).waitFor();
         await button("退出登录").click();

@@ -6,6 +6,10 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## Windows MyGo v0.3.17 客户端内扫码充值
+
+账号面板和画布余额入口改为客户端弹窗。Go 校验设备、金额、渠道和订单，网关沿用收银台的幂等下单、回调及主动查单。前端不持有设备凭据，重试沿用原请求标识。待 Actions 构建和安装验证。
+
 ## Windows MyGo v0.3.16 充值页与账户充值记录
 
 本版由 [GitHub Actions](https://github.com/smkicat/qianxun-juhe/actions/runs/50278692998) 构建。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50278681399)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50278681273) 和 [预发布校验](https://github.com/smkicat/qianxun-juhe/actions/runs/50281034564) 通过。安装包及源码信息见[发布记录](../release/published-v0.3.16.json)。
