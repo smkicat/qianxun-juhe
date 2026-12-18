@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "version": "v0.3.17",
+  "commit": "257b0cac465b9feb3df62abe8c6e4bbea64591c0",
+  "releaseId": 487792376,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.17-source.tar.gz",
+      "size": 77566571,
+      "sha256": "c29a67d71a646ed93f953a56e804c628f4dac7a231620f2c4f7fd842f4e5af43",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.17/QianxunJuhe-v0.3.17-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.17/QianxunJuhe-v0.3.17-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.17-windows-amd64-setup.exe",
+      "size": 161464993,
+      "sha256": "988014764d9b606b9d988031af0424943209d295262388e4f484e1240b22f573",
+      "url": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.17/QianxunJuhe-v0.3.17-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.17/QianxunJuhe-v0.3.17-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "archivedMainSHA256": "c6d9e909e7387eccda33e2c2ddea58ef575e904ac672cdc54793d46f876bcd5d",
+    "archivedCLISHA256": "c081ec3c7fb555b930c9c66a15d12b46893aebdd297bb91cedbc9df52de0bb7e",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "mediaRuntimeFilesVerified": true,
+    "programBytes": 426873873,
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installationEnvironment": "GitHub Actions windows-2022 and local Windows, clean NSIS /S install",
+    "verifiedNativeBuildRun": 50284171130,
+    "verifiedQualityRun": 50284160002,
+    "verifiedDirectorRun": 50284160049,
+    "verifiedPreviewRun": 50285737784,
+    "sourceArchiveCommitVerified": true,
+    "webView2NativeTest": "TestFreshDesktop in Windows build job",
+    "localCheck": "Installed UI under an isolated WebView2 test host with an existing authorized device session. Both CNY 1 orders appeared once in history. WeChat QR rendered and reopened. Alipay order confirmed pending by processor query, no verified QR returned. Simulated Alipay rendering and payment completion passed.",
+    "productionLoginVerified": false,
+    "newPendingOrders": 2,
+    "newPaidModelCalls": 0,
+    "newPayments": 0,
+    "inPlaceUpgrade": false
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}

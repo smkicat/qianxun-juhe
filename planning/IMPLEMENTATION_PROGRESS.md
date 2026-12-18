@@ -8,7 +8,11 @@
 
 ## Windows MyGo v0.3.17 客户端内扫码充值
 
-账号面板和画布余额入口改为客户端弹窗。Go 校验设备、金额、渠道和订单，网关沿用收银台的幂等下单、回调及主动查单。前端不持有设备凭据，重试沿用原请求标识。待 Actions 构建和安装验证。
+本版由 [GitHub Actions](https://github.com/smkicat/qianxun-juhe/actions/runs/50284171130) 构建。[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50284160002)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/50284160049) 和 [预发布校验](https://github.com/smkicat/qianxun-juhe/actions/runs/50285737784) 通过。已核对安装包、源码与提交并完成 Windows 空目录安装，见[发布记录](../release/published-v0.3.17.json)。
+
+从账号面板或画布余额入口打开扫码弹窗。Go 校验设备、金额、渠道和订单，网关沿用收银台的幂等下单、回调及主动查单。在隔离的 WebView2 窗口载入安装包界面，通过已有授权验证了两笔 1 元待支付订单的显示与刷新。微信付款码显示和重新打开通过。支付宝下单未得到已验证的付款码，原单查单确认为待支付，界面提示付款码不可用。支付宝出码与支付成功仅通过模拟测试。未扫码或扣款，未验证真实到账。
+
+网关验证依据为 [OWASP ASVS 5.0.0 V8](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md) 的 8.2.1、8.2.2、8.3.1，以及 [认证](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)、[会话管理](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) 和 [交易授权](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html) 指南。已验证未登录访问被拒绝、普通 API 密钥不能下单、订单归属校验、同一请求标识重试与过期授权拒绝。网关基于线上源码仅合入本轮改动，在 SQLite 3.50.4、MySQL 8.0.46 和 PostgreSQL 16.15 上执行 `go test ./controller -run '^TestQianxunDesktop(GrantSecurity|DatabaseMatrix)$' -count=1 -v` 通过。
 
 ## Windows MyGo v0.3.16 充值页与账户充值记录
 
