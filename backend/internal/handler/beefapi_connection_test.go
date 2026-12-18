@@ -60,6 +60,11 @@ func TestBeefAPIConnectionRoutesRequireWorkspaceAndHideSecrets(t *testing.T) {
 		t.Fatalf("connection summary leaked apiKey: %#v", envelope.Data)
 	}
 	recorder = httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/beefapi/topups?user_id=42", nil))
+	if recorder.Code == http.StatusOK || recorder.Code == http.StatusNotFound || recorder.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("unexpected disconnected history response %d", recorder.Code)
+	}
+	recorder = httptest.NewRecorder()
 	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/beefapi/connection/models", strings.NewReader(`{"apiKey":"client-forged","models":[{"id":"seedance-2.0-portrait"}]}`)))
 	if recorder.Code == http.StatusOK || strings.Contains(recorder.Body.String(), "client-forged") {
 		t.Fatal("disconnected catalog endpoint accepted or exposed client credentials")

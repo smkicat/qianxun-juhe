@@ -1,6 +1,13 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.16",
+        changes: [
+            "可从「账号与登录」和画布顶部余额面板打开官网收银台。请在付款前核对浏览器中的账号。",
+            "新增充值记录，显示近 30 天内最近 20 笔在线订单的金额、方式、时间、状态和订单号。返回客户端后自动刷新。",
+        ],
+    },
+    {
         version: "v0.3.15",
         changes: [
             "首次登录后，账号支持的情况下优先使用 DeepSeek V4.1 Flash 作为默认文本模型。刷新模型列表会保留手动选择，助手模型仍可单独设置。",

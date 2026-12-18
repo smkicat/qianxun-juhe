@@ -61,7 +61,19 @@ export type QianxunAccountOverview = {
     wallet: { enabled: boolean; available_cash: string; frozen_cash: string; voucher: string; frozen_voucher: string };
 };
 
-export type QianxunAccountPage = "wallet" | "usage" | "tasks" | "transactions";
+export type QianxunAccountPage = "checkout" | "wallet" | "usage" | "tasks" | "transactions";
+
+export type QianxunTopUp = {
+    trade_no: string;
+    amount_cents: number;
+    payment_method: string;
+    created_at: number;
+    status: string;
+};
+
+export function getQianxunTopUps(signal?: AbortSignal) {
+    return http.get<{ accountId: string; tokenId: string; items: QianxunTopUp[] }>("/beefapi/topups", { signal });
+}
 
 export function getQianxunAccountOverview(signal?: AbortSignal) {
     return http.get<QianxunAccountOverview>("/beefapi/account", { signal });

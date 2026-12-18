@@ -60,6 +60,7 @@ type connectionView struct {
 	TokenID wireID          `json:"token_id"`
 	KeyName string          `json:"key_name"`
 	Wallet  *WalletOverview `json:"wallet,omitempty"`
+	TopUps  []TopUpRecord   `json:"topups"`
 }
 
 type modelsPayload struct {
@@ -230,13 +231,16 @@ func (s *Service) cancelRemote(deviceCode string) error {
 }
 
 func (s *Service) remoteConnection(apiKey string) (connectionView, int, error) {
-	return s.readRemoteConnection(s.lifecycle, apiKey, false)
+	return s.readRemoteConnection(s.lifecycle, apiKey, "")
 }
 
-func (s *Service) readRemoteConnection(ctx context.Context, apiKey string, includeWallet bool) (connectionView, int, error) {
+func (s *Service) readRemoteConnection(ctx context.Context, apiKey, section string) (connectionView, int, error) {
 	endpoint := TokenBaseURL(s.Origin()) + "/qianxuntv/connection"
-	if includeWallet {
+	switch section {
+	case "wallet":
 		endpoint += "?include_wallet=true"
+	case "topups":
+		endpoint += "?include_topups=true"
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {

@@ -12,27 +12,36 @@ import (
 )
 
 func RegisterBeefAPIConnectionRoutes(r *gin.RouterGroup, svc *app.Service) {
-	r.GET("/beefapi/account", func(c *gin.Context) {
-		if _, err := workspaceForLocalRequest(c, svc); err != nil {
-			fail(c, http.StatusUnauthorized, err)
-			return
+	accountRead := func(topups bool) gin.HandlerFunc {
+		return func(c *gin.Context) {
+			if _, err := workspaceForLocalRequest(c, svc); err != nil {
+				fail(c, http.StatusUnauthorized, err)
+				return
+			}
+			c.Header("Cache-Control", "no-store")
+			if !enforceRateLimit(c, "beefapi-account", 30, time.Minute) {
+				return
+			}
+			connection, err := requestBeefAPI(c, svc)
+			if err != nil {
+				failService(c, err)
+				return
+			}
+			var result any
+			if topups {
+				result, err = connection.TopUpHistory(c.Request.Context())
+			} else {
+				result, err = connection.AccountOverview(c.Request.Context())
+			}
+			if err != nil {
+				failService(c, app.BadAuthRequest(err.Error()))
+				return
+			}
+			ok(c, result)
 		}
-		c.Header("Cache-Control", "no-store")
-		if !enforceRateLimit(c, "beefapi-account", 30, time.Minute) {
-			return
-		}
-		connection, err := requestBeefAPI(c, svc)
-		if err != nil {
-			failService(c, err)
-			return
-		}
-		account, err := connection.AccountOverview(c.Request.Context())
-		if err != nil {
-			failService(c, app.BadAuthRequest(err.Error()))
-			return
-		}
-		ok(c, account)
-	})
+	}
+	r.GET("/beefapi/account", accountRead(false))
+	r.GET("/beefapi/topups", accountRead(true))
 	r.POST("/beefapi/connection/open-account", func(c *gin.Context) {
 		if _, err := workspaceForLocalRequest(c, svc); err != nil {
 			fail(c, http.StatusUnauthorized, err)

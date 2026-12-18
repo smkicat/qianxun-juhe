@@ -143,6 +143,32 @@ paths:
       responses:
         "200":
           description: 信封 data 为连接摘要
+  /beefapi/topups:
+    get:
+      tags: [beefapi]
+      summary: 查询当前设备所绑定账号的近期在线充值记录
+      description: 近 30 天最近 20 笔官网收银台订单，金额单位为人民币分。不接受账号、订单或密钥参数。上游不支持时返回错误。
+      responses:
+        "200":
+          description: 信封 data 包含 accountId、tokenId 和 items，订单字段为 trade_no、payment_method、amount_cents、status 和 created_at（秒）
+  /beefapi/connection/open-account:
+    post:
+      tags: [beefapi]
+      summary: 在系统浏览器打开固定的官网账户页面
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [page]
+              properties:
+                page:
+                  type: string
+                  enum: [checkout, wallet, usage, tasks, transactions]
+      responses:
+        "200":
+          description: 已请求系统浏览器打开指定页面
   /beefapi/connection/start:
     post:
       tags: [beefapi]

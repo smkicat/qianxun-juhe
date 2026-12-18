@@ -6,6 +6,14 @@
 
 按实际发生的操作更新本文件，区分规划、代码实现、测试通过和正式发布。本轮范围包括 GitHub 构建与正式发布，不购买签名服务。
 
+## 充值页与账户充值记录（开发版）
+
+客户端「账号与登录」及画布余额面板通过系统浏览器打开官网 `/wallet/checkout`。需同时上线网关的 `GET /v1/qianxuntv/connection?include_topups=true` 才能在客户端读取充值记录。该字段缺失时提示前往官网查看，不能按零笔处理。口径与官网收银台一致，限当前账号近 30 天最多 20 笔正式收银台订单。付款与结算由官网负责。
+
+- 网关复用桌面设备校验和个人订单查询。按 [OWASP ASVS 5.0.0 V8](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md) 的 8.2.1–8.2.3、8.3.1 核对功能、数据归属、字段范围和服务端授权。参考 [Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)、[Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) 与 [Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)。不在浏览器链接中传设备凭据，历史响应禁止缓存。未进行完整安全认证。
+- 在隔离数据库中设置测试连接，执行 `go test ./controller -run '^TestQianxunDesktop(GrantSecurity|DatabaseMatrix)$' -count=1 -v`，SQLite 3.50.4、MySQL 8.0.46、PostgreSQL 16.15 通过。覆盖未授权、普通 API Key、改密失效、伪造用户参数、其他账号、过期和模拟渠道订单。测试容器已移除。
+- 桌面 Go 测试验证身份与设备不匹配、异常金额、空记录、缺失字段及收银台目标地址。前端类型检查、账户面板和浏览器测试通过，覆盖读取失败重试、待支付、返回刷新、支付成功和退出隐藏。官网充值页公开路径返回 HTTP 200，未进行生产支付或生产订单读取。
+
 ## 2026-12-13 · Windows MyGo v0.3.15 发布验收
 
 [GitHub 发布页](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.15) 对应提交 `8c3ec540079b10b3f089ec03e67b40fd8c667feb`。安装包和源码归档的校验值见[发布记录](../release/published-v0.3.15.json)。本次为 Windows x64 独立安装，保留原图标和许可文件，未使用代码签名证书。

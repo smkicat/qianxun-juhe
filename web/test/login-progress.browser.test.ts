@@ -24,6 +24,8 @@ test("account screen reports opening, cancellation, expiry, rejection and succes
     page.on("pageerror", (error) => errors.push(error.message));
     let connection: BeefAPIConnectionSummary = { state: "disconnected", hasCredential: false };
     let starts = 0;
+    let checkoutPage = "";
+    let historyReads = 0;
     const opening = Promise.withResolvers<void>();
     const verificationUri = "https://example.invalid/desktop-auth";
     const account = { id: "test-account", display_name: "本地测试" };
@@ -39,6 +41,16 @@ test("account screen reports opening, cancellation, expiry, rejection and succes
         }
         if (pathname === "/api/beefapi/connection/cancel") connection = { state: "cancelled", hasCredential: false };
         if (pathname === "/api/beefapi/connection/disconnect") connection = { state: "disconnected", hasCredential: false };
+        if (pathname === "/api/beefapi/connection/open-account") {
+            checkoutPage = route.request().postDataJSON().page;
+            return route.fulfill({ json: { code: 0, data: { opened: true } } });
+        }
+        if (pathname === "/api/beefapi/topups") {
+            historyReads++;
+            if (historyReads === 1) return route.fulfill({ status: 503, json: { code: 503, msg: "暂不可用" } });
+            const order = { trade_no: "TYL0000000000000000000000000001", amount_cents: 1010, payment_method: "cpcn_alipay_scan", created_at: Math.floor(Date.now()/1000), status: historyReads === 2 ? "pending" : "success" };
+            return route.fulfill({ json: { code: 0, data: { accountId: account.id, tokenId: "9", items: [order] } } });
+        }
         if (pathname.startsWith("/api/beefapi/connection")) return route.fulfill({ json: { code: 0, data: connection } });
         if (pathname === "/api/beefapi/account") return route.fulfill({ json: { code: 0, data: { account, wallet: {} } } });
         if (pathname === "/api/workspace/model-config") {
@@ -79,9 +91,23 @@ test("account screen reports opening, cancellation, expiry, rejection and succes
         connection = { state: "pending", hasCredential: true, verificationUri };
         await status("正在完成登录");
         expect(await page.getByLabel("登录授权链接").count()).toBe(0);
-        connection = { state: "connected", hasCredential: true, account };
+        expect(historyReads).toBe(0);
+        connection = { state: "connected", hasCredential: true, account, tokenId: "9" };
         await button("退出登录").waitFor();
         expect(await button("打开千寻账户").count()).toBe(1);
+        await status("暂时无法读取记录");
+        await button("刷新充值记录").click();
+        await page.getByText("待支付", { exact: true }).waitFor();
+        expect(await page.getByText("￥10.10", { exact: true }).count()).toBe(1);
+        const opened = page.waitForResponse(response => response.url().endsWith("/connection/open-account"));
+        await button("去充值").click();
+        await opened;
+        expect(checkoutPage).toBe("checkout");
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await page.getByText("支付成功", { exact: true }).waitFor();
+        await button("退出登录").click();
+        await page.getByLabel("充值记录", { exact: true }).waitFor({ state: "hidden" });
+        expect(await page.getByText("￥10.10", { exact: true }).count()).toBe(0);
         expect(starts).toBe(4);
         expect(errors).toEqual([]);
     } finally {

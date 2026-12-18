@@ -7,19 +7,19 @@
 
 千寻聚合是一款开源的 AI 视频创作桌面工作台。你可以从一句创意开始，在画布上整理分镜、角色和参考素材，生成视频与配音，再用本机时间线剪辑并导出成片。
 
-**[下载 Windows x64 · v0.3.15](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.15/QianxunJuhe-v0.3.15-windows-amd64-setup.exe)** · [校验文件](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.15/SHA256SUMS.txt) · [发布说明与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.15) · [图文教程](https://qianxunjuhe.com/guide/client-qianxun)
+**[下载 Windows x64 · v0.3.16](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.16/QianxunJuhe-v0.3.16-windows-amd64-setup.exe)** · [校验文件](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.16/SHA256SUMS.txt) · [发布说明与源码](https://github.com/smkicat/qianxun-juhe/releases/tag/v0.3.16) · [图文教程](https://qianxunjuhe.com/guide/client-qianxun)
 
-## v0.3.15 更新
+## v0.3.16 更新
 
-- **默认文本模型**。首次登录千寻账号后，如果账号可用模型中包含 DeepSeek V4.1 Flash，客户端会优先选择它。刷新模型列表时保留你手动选择的模型。助手模型可独立设置，也可选择「跟随默认文本模型」。
-- **更新日志**。点击侧栏左下角的版本号，直接查看本次更新。点击下方版本号可展开历史记录。
+- **去充值**。从「账号与登录」或画布顶部的余额面板打开官网收银台。请在付款前核对浏览器中的账号。
+- **充值记录**。登录后可查看近 30 天内最近 20 笔在线充值订单。返回客户端时刷新余额和记录，也可手动刷新。
 
 ## 安装与更新
 
-Windows x64 需要 WebView2。安装包未签名，系统可能提示「未知发布者」。请在下载目录运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.15/SHA256SUMS.txt) 中同名文件的校验值核对。
+Windows x64 需要 WebView2。安装包未签名，系统可能提示「未知发布者」。请在下载目录运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.16/SHA256SUMS.txt) 中同名文件的校验值核对。
 
 ```powershell
-Get-FileHash .\QianxunJuhe-v0.3.15-windows-amd64-setup.exe -Algorithm SHA256
+Get-FileHash .\QianxunJuhe-v0.3.16-windows-amd64-setup.exe -Algorithm SHA256
 ```
 
 **选择新的空目录安装，并保留原安装目录及其 `data` 文件夹。** 新版使用独立工作区，不会导入以前的项目、素材或账号设置。已有程序运行时，请先保存工作并从系统托盘退出。
@@ -31,7 +31,7 @@ macOS 提供 [Apple Silicon 和 Intel 预览版](https://qianxunjuhe.com/downloa
 ## 从创意到成片
 
 1. 在首页输入创意，选择起步模板和导演风格，点击「创建项目」生成可编辑的草稿。也可以直接打开自由画布。
-2. 打开「账号与登录」，在系统浏览器完成授权。返回「模型配置」查看可用模型，或添加自己的第三方服务。
+2. 打开「账号与登录」，在系统浏览器完成授权。首次登录且账号支持时，默认文本模型优先选择 DeepSeek V4.1 Flash。可在「模型配置」中更改模型或添加第三方服务。
 3. 在画布中连接文本、图片、视频或音频节点，核对模型和参考素材后提交。可在「任务中心」查看进度并返回对应画布。
 4. 选中视频节点，点击「进入剪辑」。调整片段顺序、音量和字幕后导出 MP4，或单独导出 SRT 字幕和 FCPXML 工程包。
 
