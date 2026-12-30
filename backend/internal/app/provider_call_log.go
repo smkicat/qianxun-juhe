@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"strings"
 
+	"infinite-canvas/backend/internal/generation"
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/providerpreset"
 )
 
 // EnrichAPICallLog extracts provider recovery identifiers, usage and failure
@@ -104,7 +106,22 @@ func (s *Service) enrichAPICallLogPayload(log *model.ApiCallLog, payload map[str
 		}
 		log.CachedTokens = firstInt64(usage, "cachedContentTokenCount")
 	}
-	if extracted, err := firstJSONString(payload, "task_id", "id", "request_id", "name"); err == nil {
+	// DashScope request_id identifies a single HTTP exchange. Only output.task_id
+	// can be used to resume generation, even if the response is incomplete.
+	if log.Capability == "video" && providerpreset.IsBeefAPIEndpoint(log.UpstreamURL) &&
+		(log.Path == generation.HappyWanSubmitPath || strings.HasPrefix(log.Path, "/api/v1/tasks/")) {
+		output, _ := payload["output"].(map[string]any)
+		if log.Path == generation.HappyWanSubmitPath {
+			id, _ := output["task_id"].(string)
+			if log.Status == model.ApiCallStatusSucceeded && generation.ValidHappyWanTaskID(id) {
+				log.ProviderRequestID = id
+			}
+		}
+		log.ProviderStatus = strings.ToLower(stringField(output, "task_status"))
+		if log.ProviderStatus == "canceled" {
+			log.ProviderStatus = "cancelled"
+		}
+	} else if extracted, err := firstJSONString(payload, "task_id", "id", "request_id", "name"); err == nil {
 		log.ProviderRequestID = firstNonEmpty(nestedTaskID, extracted, log.ProviderRequestID)
 	} else {
 		log.ProviderRequestID = firstNonEmpty(nestedTaskID, log.ProviderRequestID)

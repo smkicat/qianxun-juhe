@@ -95,6 +95,11 @@ type Config struct {
 	VQuality                 string                    `json:"vquality"`
 	VideoGenerateAudio       string                    `json:"videoGenerateAudio"`
 	VideoWatermark           string                    `json:"videoWatermark"`
+	VideoSmartDuration       string                    `json:"videoSmartDuration,omitempty"`
+	VideoReturnLastFrame     string                    `json:"videoReturnLastFrame,omitempty"`
+	VideoDynamicRange        string                    `json:"videoDynamicRange,omitempty"`
+	VideoOutputFormat        string                    `json:"videoOutputFormat,omitempty"`
+	VideoReferenceTaskType   string                    `json:"videoReferenceTaskType,omitempty"`
 	ArkPrivateAssetUpload    string                    `json:"videoArkPrivateAssetUpload"`
 	AudioVoice               string                    `json:"audioVoice"`
 	AudioFormat              string                    `json:"audioFormat"`

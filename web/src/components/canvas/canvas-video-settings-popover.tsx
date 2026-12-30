@@ -7,7 +7,8 @@ import { VideoSettingsPanel, videoResolutionLabel, videoSecondsLabel, videoSizeL
 import { canvasThemes } from "@/lib/canvas-theme";
 import { modelCapabilityConfigFor, resolveVideoRatioValue, resolveVideoResolutionValue } from "@/lib/model-capabilities";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
-import type { AiConfig } from "@/stores/use-config-store";
+import { resolveModelRequestConfig, type AiConfig } from "@/stores/use-config-store";
+import { happyWanVideoOptions, hostedHappyWan } from "@/lib/beefapi-video-contracts";
 import type { VideoSettingsConstraints } from "@/lib/video-settings-constraints";
 
 type CanvasVideoSettingsPopoverProps = {
@@ -30,11 +31,12 @@ export function CanvasVideoSettingsPopover({ config, onConfigChange, buttonClass
     const resolutionSupported = Boolean(videoProfile?.resolutions.length);
     const sizeSupported = Boolean(videoProfile?.ratios.length);
     const resolution = videoProfile ? resolveVideoResolutionValue(videoProfile, config.vquality) : "";
-    const size = videoProfile ? resolveVideoRatioValue(videoProfile, config.size) : "";
+    const happyWan = hostedHappyWan(resolveModelRequestConfig(config, config.model)) ? happyWanVideoOptions(config) : undefined;
+    const size = videoProfile ? resolveVideoRatioValue(videoProfile, happyWan?.size ?? config.size) : "";
     const summary = [
         ...(resolutionSupported ? [videoResolutionLabel(resolution)] : []),
         ...(sizeSupported ? [taskConstraints?.ratioLabel || videoSizeLabel(size)] : []),
-        taskConstraints?.durationLocked ? "随原视频时长" : videoSecondsLabel(config.videoSeconds, videoProfile),
+        taskConstraints?.durationLocked || happyWan?.videoReferenceTaskType === "edit" ? "随原视频时长" : happyWan?.videoSmartDuration === "true" ? "智能时长" : videoSecondsLabel(config.videoSeconds, videoProfile),
     ].join(" · ");
     const displaySummary = summaryOverride || summary;
 

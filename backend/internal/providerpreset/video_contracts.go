@@ -14,6 +14,7 @@ import (
 var videoContractJSON []byte
 
 type VideoContract struct {
+	HappyWan            bool                   `json:"happyWan,omitempty"`
 	Models              []string               `json:"models"`
 	AllowSuffix         bool                   `json:"allowSuffix"`
 	Protocol            string                 `json:"protocol"`

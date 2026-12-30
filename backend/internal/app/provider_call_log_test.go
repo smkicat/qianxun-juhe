@@ -7,6 +7,22 @@ import (
 	"infinite-canvas/backend/internal/model"
 )
 
+func TestHappyWanRecoveryStoresOfficialTaskInsteadOfTraceID(t *testing.T) {
+	const create = "/api/v1/services/aigc/video-generation/video-synthesis"
+	for _, tc := range []struct{ path, body, want string }{
+		{create, `{"request_id":"trace","output":{"task_id":"original","task_status":"PENDING"}}`, "original"},
+		{create, `{"request_id":"trace"}`, ""},
+		{create, `{"request_id":"trace","output":{"task_id":"../invalid"}}`, ""},
+		{"/api/v1/tasks/original", `{"request_id":"trace-2","output":{"task_id":"other","task_status":"RUNNING"}}`, "original"},
+	} {
+		log := &model.ApiCallLog{Capability: "video", Status: model.ApiCallStatusSucceeded, Path: tc.path, UpstreamURL: "https://qianxunjuhe.com" + tc.path}
+		(&Service{}).EnrichAPICallLog(log, []byte(tc.body))
+		if log.ProviderRequestID != tc.want {
+			t.Fatalf("recovery ID %q, want %q", log.ProviderRequestID, tc.want)
+		}
+	}
+}
+
 func TestEnrichAPICallLogRecordsStablePaymentRequiredCode(t *testing.T) {
 	log := &model.ApiCallLog{Status: model.ApiCallStatusFailed, StatusCode: 402}
 	(&Service{}).EnrichAPICallLog(log, []byte(`{"error":{"message":"insufficient balance api-key=secret"}}`))

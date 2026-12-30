@@ -7,6 +7,41 @@ import (
 	"testing"
 )
 
+func TestHappyWanHostedProfileSupportsLongVideoAndMixedReferences(t *testing.T) {
+	input := canvasGenerationInput{Mode: "video", Prompt: "test", Config: providerConfig{
+		BaseURL: "https://qianxunjuhe.com", Model: "happywan-prime", InterfaceType: "newapi", Size: "adaptive",
+		VideoSeconds: "45", VQuality: "4k", CapabilityConfig: DefaultModelCapabilityConfigForModel("newapi", "other"),
+	}}
+	for range 50 {
+		input.ReferenceImages = append(input.ReferenceImages, providerMedia{URL: "https://example.org/ref.jpg"})
+	}
+	for range 10 {
+		input.ReferenceVideos = append(input.ReferenceVideos, providerMedia{URL: "https://example.org/ref.mp4", DurationMs: 4500})
+		input.ReferenceAudios = append(input.ReferenceAudios, providerMedia{URL: "https://example.org/ref.mp3", DurationMs: 4500})
+	}
+	s := &Service{}
+	if err := s.validateResolvedVideoCapability(&input); err != nil {
+		t.Fatal(err)
+	}
+	input.ReferenceVideos[0].DurationMs++
+	if err := s.validateResolvedVideoCapability(&input); err == nil {
+		t.Fatal("accepted more than 45 seconds of input video")
+	}
+	input.ReferenceVideos[0].DurationMs--
+	input.Config.Model = "happywan"
+	if err := s.validateResolvedVideoCapability(&input); err == nil {
+		t.Fatal("standard model accepted 4K")
+	}
+	input.Config.VQuality = "1080p"
+	if err := s.validateResolvedVideoCapability(&input); err != nil {
+		t.Fatal(err)
+	}
+	input.ReferenceImages = append(input.ReferenceImages, providerMedia{URL: "https://example.org/extra.jpg"})
+	if err := s.validateResolvedVideoCapability(&input); err == nil {
+		t.Fatal("accepted more than 50 images")
+	}
+}
+
 func TestSourcedSeedanceGenerationKeepsServerLimitsAndAudio(t *testing.T) {
 	version := "gateway-version"
 	profile := DefaultModelCapabilityConfigForModel("newapi", "seedance-2.0")

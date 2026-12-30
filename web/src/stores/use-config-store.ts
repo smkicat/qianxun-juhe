@@ -417,6 +417,11 @@ export type AiConfig = {
     vquality: string;
     videoGenerateAudio: string;
     videoWatermark: string;
+    videoSmartDuration?: string;
+    videoReturnLastFrame?: string;
+    videoDynamicRange?: string;
+    videoReferenceTaskType?: string;
+    videoOutputFormat?: string;
     videoArkPrivateAssetUpload: string;
     systemPrompt: string;
     models: string[];
@@ -839,9 +844,24 @@ function reconcileChannelModelProfiles(channel: ModelChannel): ModelChannel {
 
 function beefApiVideoCapabilityConfig(model: string, protocol: ModelProtocol, current?: ModelCapabilityConfig, sourced = false): ModelCapabilityConfig | undefined {
     const profile = beefApiSeedanceCapabilityConfig(model, current, sourced);
-    if (sourced) return profile;
     const contract = beefAPIVideoContract(model);
     const limits = contract?.maxReferences;
+    if (contract?.happyWan && contract.duration && limits) {
+        const defaults = defaultModelCapabilityConfig(protocol, model);
+        const video = defaults.video!;
+        return { ...defaults, ...profile, video: { ...video,
+            resolutions: contract.resolutions!, defaultResolution: "720p",
+            ratios: contract.ratios!, defaultRatio: "adaptive",
+            operations: contract.operations!, defaultOperation: "text_to_video",
+            duration: { ...video.duration, selection: "range", step: 1, ...contract.duration },
+            generateAudio: { supported: true, default: true }, watermark: { supported: true, default: false },
+            references: { ...video.references, promptMaxChars: 25000, maxImages: limits.image!, maxImageBytes: 30 << 20,
+                maxVideos: limits.video!, maxVideoBytes: 200 << 20, maxAudios: limits.audio!, maxAudioBytes: 15 << 20,
+                minVideoDurationSeconds: 2, maxVideoDurationSeconds: 45, maxVideoTotalDurationSeconds: 45,
+                minAudioDurationSeconds: 2, maxAudioDurationSeconds: 45, maxAudioTotalDurationSeconds: 45 },
+        } };
+    }
+    if (sourced) return profile;
     if (!limits) return profile;
     const resolved = profile || defaultModelCapabilityConfig(protocol, model);
     if (!resolved.video) return resolved;

@@ -150,6 +150,27 @@ func legacyImageSizeValues() []string {
 	}
 }
 
+// HappyWanCapability is scoped to the hosted gateway. A custom New API
+// channel can assign the same model name to a different protocol.
+func HappyWanCapability(contract providerpreset.VideoContract) *VideoCapabilityConfig {
+	d := contract.Duration
+	return &VideoCapabilityConfig{
+		References: VideoReferenceConfig{
+			PromptMaxChars: 25000, MaxImages: contract.MaxReferences["image"], MaxImageBytes: 30 << 20,
+			MaxVideos: contract.MaxReferences["video"], MaxVideoBytes: 200 << 20,
+			MaxAudios: contract.MaxReferences["audio"], MaxAudioBytes: 15 << 20,
+			MinVideoDuration: 2, MaxVideoDuration: 45, MaxVideoTotalDuration: 45,
+			MinAudioDuration: 2, MaxAudioDuration: 45, MaxAudioTotalDuration: 45,
+		},
+		Duration: VideoDurationConfig{Selection: "range", Min: d.Min, Max: d.Max, Step: 1, Default: d.Default},
+		Ratios:   contract.Ratios, DefaultRatio: "adaptive",
+		Resolutions: contract.Resolutions, DefaultResolution: "720p",
+		GenerateAudio: VideoBooleanConfig{Supported: true, Default: true},
+		Watermark:     VideoBooleanConfig{Supported: true},
+		Operations:    contract.Operations, DefaultOperation: "text_to_video",
+	}
+}
+
 func DefaultModelCapabilityConfigForModel(protocol string, modelName string) *ModelCapabilityConfig {
 	// 文本模型是否支持视觉输入不能从协议或模型名可靠推断，默认关闭，由管理员按真实上游能力开启。
 	streaming := true

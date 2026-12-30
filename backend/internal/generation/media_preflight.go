@@ -70,7 +70,8 @@ func ValidateMediaTransport(ctx context.Context, input Input) error {
 						continue
 					}
 				}
-			} else if address, err := url.Parse(strings.TrimSpace(media.URL)); err == nil && address.Scheme == "https" && address.Hostname() != "" && address.User == nil {
+			} else if address, err := url.Parse(strings.TrimSpace(media.URL)); err == nil && address.Hostname() != "" && address.User == nil &&
+				(address.Scheme == "https" || address.Scheme == "asset" && input.Mode == "video" && IsHostedHappyWan(ctx, input.Config)) {
 				continue
 			}
 			blocked = append(blocked, fmt.Sprintf("%s %d", group.label, i+1))

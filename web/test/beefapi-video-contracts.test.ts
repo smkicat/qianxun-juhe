@@ -5,6 +5,62 @@ import { defaultModelCapabilityConfig, modelCapabilityConfigFor } from "../src/l
 import { createVideoGenerationsTask } from "../src/services/api/video-provider-newapi";
 import { createVideoTransport } from "../src/services/api/video-transport";
 import { videoResponseTools } from "../src/services/api/video-response";
+import { backendProviderConfig } from "../src/services/api/generation-task";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { VideoSettingsPanel } from "../src/components/video-settings-panel";
+import { canvasThemes } from "../src/lib/canvas-theme";
+import { buildGenerationConfig } from "../src/lib/canvas/canvas-generation-config";
+import { CanvasNodeType, type CanvasNodeData } from "../src/types/canvas";
+
+test("HappyWan canvas controls follow resolution and keep edit options on submission", () => {
+    const name = "happywan-prime";
+    const model = `beefapi::${name}`;
+    const channel = createModelChannel({ id: "beefapi", baseUrl: "https://qianxunjuhe.com", models: [name] });
+    const config = normalizeConfigSnapshot({config: {...defaultConfig, model, videoModel: model, channels: [channel]}}).config;
+    const render = (vquality: string) => renderToStaticMarkup(createElement(VideoSettingsPanel, {
+        config: { ...config, model, vquality }, theme: canvasThemes.dark, onConfigChange: () => {},
+    }));
+    const hd = render("1080");
+    expect(hd).toContain("智能时长");
+    expect(hd).toContain("返回尾帧");
+    expect(hd).toContain("MOV");
+    expect(hd).not.toContain("HDR");
+    expect(hd).not.toContain("DCI");
+    const fourK = render("2160");
+    expect(fourK).toContain("DCI");
+    expect(fourK).toContain("HDR");
+    expect(fourK).not.toContain("MOV");
+    const node = { id: "video", type: CanvasNodeType.Video, metadata: { model, vquality: "4k", size: "16:9", seconds: "45",
+        videoReferenceTaskType: "edit", videoDynamicRange: "hdr", videoOutputFormat: "mov", videoReturnLastFrame: "true", generateAudio: "false" } } as CanvasNodeData;
+    const resolved = buildGenerationConfig(config, node, "video");
+    expect(backendProviderConfig(resolved, "video")).toMatchObject({ model: name, size: "adaptive", videoSmartDuration: "true",
+        videoSeconds: "45", videoDynamicRange: "hdr", videoGenerateAudio: "false", videoOutputFormat: "mp4", videoReturnLastFrame: "true" });
+});
+
+test("Hosted HappyWan repairs stale profiles and sends only compatible output settings", () => {
+    for (const model of ["happywan", "happywan-prime"]) {
+        const channel = createModelChannel({ id: "beefapi", baseUrl: "https://qianxunjuhe.com/v1", models: [model],
+            modelProfiles: [{ model, capability: "text", protocol: "chat-completion" }] });
+        const selected = `beefapi::${model}`;
+        const config = normalizeConfigSnapshot({config: { ...defaultConfig, model: selected, channels: [channel], videoSeconds: "45",
+            videoReferenceTaskType: "edit", videoDynamicRange: "hdr", videoOutputFormat: "mov", videoGenerateAudio: "false" }}).config;
+        expect(resolveModelRequestConfig(config, selected).interfaceType).toBe("newapi");
+        const profile = modelCapabilityConfigFor(config, selected).video!;
+        expect(profile.duration).toMatchObject({ min: 2, max: 45 });
+        expect(profile.references).toMatchObject({ maxImages: 50, maxVideos: 10, maxAudios: 10, maxVideoTotalDurationSeconds: 45 });
+        expect(profile.resolutions.includes("4k")).toBe(model === "happywan-prime");
+        const options = backendProviderConfig({ ...config, model: selected, vquality: model === "happywan" ? "720" : "2160" }, "video");
+        expect(options).toMatchObject({ model, videoReferenceTaskType: "edit", size: "adaptive", videoSmartDuration: "true",
+            videoDynamicRange: model === "happywan" ? "sdr" : "hdr", videoOutputFormat: model === "happywan" ? "mov" : "mp4", videoGenerateAudio: "false" });
+    }
+    expect(beefAPIVideoContract("happywan-prime-other")).toBeUndefined();
+    const channel = createModelChannel({ id: "custom", baseUrl: "https://other.example", models: ["happywan"],
+        modelProfiles: [{ model: "happywan", capability: "video", protocol: "openai-videos" }] });
+    const config = normalizeConfigSnapshot({config: { ...defaultConfig, model: "custom::happywan", channels: [channel] }}).config;
+    expect(resolveModelRequestConfig(config, "custom::happywan").interfaceType).toBe("openai-videos");
+    expect(backendProviderConfig(config, "video")).not.toHaveProperty("videoSmartDuration");
+});
 
 test("Seedance repaired catalog exposes audio control and sends explicit false", async () => {
     const model = "seedance-2.0-fast";

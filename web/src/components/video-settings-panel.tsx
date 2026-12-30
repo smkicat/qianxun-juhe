@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { happyWanVideoOptions, hostedHappyWan } from "@/lib/beefapi-video-contracts";
 import type { VideoSettingsConstraints } from "@/lib/video-settings-constraints";
 import { Switch } from "@/components/ui/base/switch";
 
@@ -22,7 +23,7 @@ const sizeOptions = [
 type VideoSettingsPanelProps = {
     taskConstraints?: VideoSettingsConstraints;
     config: AiConfig;
-    onConfigChange: (key: "vquality" | "size" | "videoSeconds" | "videoGenerateAudio" | "videoWatermark" | "videoArkPrivateAssetUpload", value: string) => void;
+    onConfigChange: (key: "vquality" | "size" | "videoSeconds" | "videoGenerateAudio" | "videoWatermark" | "videoArkPrivateAssetUpload" | "videoSmartDuration" | "videoReferenceTaskType" | "videoDynamicRange" | "videoOutputFormat" | "videoReturnLastFrame", value: string) => void;
     theme: CanvasTheme;
     showTitle?: boolean;
     className?: string;
@@ -30,7 +31,8 @@ type VideoSettingsPanelProps = {
 
 export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = true, className = "w-[292px] space-y-3", taskConstraints }: VideoSettingsPanelProps) {
     const profile = modelCapabilityConfigFor(config, config.model).video!;
-    if (resolveModelRequestConfig(config, config.model).interfaceType === "volcengine-jimeng-video") {
+    const request = resolveModelRequestConfig(config, config.model);
+    if (request.interfaceType === "volcengine-jimeng-video") {
         return <JiMengVideoSettingsPanel config={config} profile={profile} onConfigChange={onConfigChange} theme={theme} showTitle={showTitle} className={className} />;
     }
     if (isSeedanceVideoConfig(config)) {
@@ -39,7 +41,12 @@ export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = 
 
     const seconds = normalizeVideoValue(profile, { seconds: config.videoSeconds }).seconds;
     const resolution = resolveVideoResolutionValue(profile, config.vquality);
-    const ratio = resolveVideoRatioValue(profile, config.size);
+    const happyWan = hostedHappyWan(request) ? happyWanVideoOptions(config) : undefined;
+    const referenceType = happyWan?.videoReferenceTaskType || "auto";
+    const fixedRatio = referenceType === "edit" || referenceType === "extend";
+    const smart = happyWan?.videoSmartDuration === "true";
+    const fourK = isVideoResolutionMatch(resolution, "4k");
+    const ratio = resolveVideoRatioValue(profile, happyWan?.size ?? config.size);
     const dimensions = videoDimensionsForRatioAndResolution(ratio, resolution);
     const sizeSupported = profile.ratios.length > 0;
     const configuredResolutions = sortVideoResolutionOptions(profile.resolutions).map((value) => ({ value, label: formatVideoResolutionLabel(value) }));
@@ -61,7 +68,19 @@ export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = 
                         </div>
                     </SettingGroup>
                 ) : null}
-                {sizeSupported ? (
+                {happyWan ? (
+                    <SettingGroup title="参考模式" color={theme.node.muted}>
+                        <div className="grid grid-cols-4 gap-1.5">
+                            {Object.entries({ auto: "自动", reference: "参考", edit: "编辑", extend: "延长" }).map(([key, label]) => (
+                                <OptionPill key={key} selected={referenceType === key} theme={theme} onClick={() => onConfigChange("videoReferenceTaskType", key)}>{label}</OptionPill>
+                            ))}
+                        </div>
+                        {fixedRatio ? <p className="text-[length:var(--fs-caption)]" style={{ color: theme.node.muted }}>
+                            {referenceType === "edit" ? "请添加参考视频，比例和时长随原视频。" : "仅可添加视频，比例随原视频。"}
+                        </p> : null}
+                    </SettingGroup>
+                ) : null}
+                {sizeSupported && !fixedRatio ? (
                     <SettingGroup title={taskConstraints?.ratioLabel ? "比例" : "尺寸"} color={theme.node.muted}>
                         {taskConstraints?.ratioLabel ? (
                             <div className="rounded-md px-2.5 py-2" style={{ background: theme.toolbar.itemHover }}>
@@ -78,7 +97,7 @@ export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = 
                             </div>
                         ) : null}
                         <div className="grid grid-cols-3 gap-1.5">
-                            {profile.ratios.map((value) => (
+                            {profile.ratios.filter((value) => !happyWan || fourK || !["uhd", "dci"].includes(value)).map((value) => (
                                 <button
                                     key={value}
                                     type="button"
@@ -88,21 +107,31 @@ export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = 
                                     onClick={() => onConfigChange("size", value)}
                                 >
                                     <SizePreview width={ratioPreview(value).width} height={ratioPreview(value).height} color={theme.node.text} />
-                                    <span>{value}</span>
+                                    <span>{happyWan ? (value === "adaptive" ? "自适应" : value.toUpperCase()) : value}</span>
                                 </button>
                             ))}
                         </div>
                         </>}
                     </SettingGroup>
                 ) : null}
-                <SettingGroup title="秒数" color={theme.node.muted}>
-                    <VideoDurationControl profile={profile} value={Number(seconds)} theme={theme} onChange={(value) => onConfigChange("videoSeconds", String(value))} />
-                </SettingGroup>
+                {referenceType !== "edit" ? <SettingGroup title="秒数" color={theme.node.muted}>
+                    {happyWan ? <SwitchRow label="智能时长" checked={!!smart} theme={theme} onChange={(checked) => onConfigChange("videoSmartDuration", String(checked))} /> : null}
+                    {!smart ? <VideoDurationControl profile={profile} value={Number(seconds)} theme={theme} onChange={(value) => onConfigChange("videoSeconds", String(value))} /> : null}
+                </SettingGroup> : null}
                 {profile.generateAudio.supported || profile.watermark.supported ? (
                     <SettingGroup title="输出" color={theme.node.muted}>
+                        {happyWan ? <div className="grid grid-cols-2 gap-1.5">
+                            {(fourK ? ["sdr", "hdr"] : ["mp4", "mov"]).map((value) => (
+                                <OptionPill key={value} selected={value === (fourK ? config.videoDynamicRange || "sdr" : config.videoOutputFormat || "mp4")} theme={theme}
+                                    onClick={() => onConfigChange(fourK ? "videoDynamicRange" : "videoOutputFormat", value)}>
+                                    {fourK ? "MP4 · " : ""}{value.toUpperCase()}
+                                </OptionPill>
+                            ))}
+                        </div> : null}
                         <div className="grid grid-cols-2 gap-3 rounded-md px-2" style={{ background: theme.toolbar.itemHover }}>
                             {profile.generateAudio.supported ? <SwitchRow label="生成声音" checked={generateAudio} theme={theme} onChange={(checked) => onConfigChange("videoGenerateAudio", String(checked))} /> : null}
                             {profile.watermark.supported ? <SwitchRow label="添加水印" checked={watermark} theme={theme} onChange={(checked) => onConfigChange("videoWatermark", String(checked))} /> : null}
+                            {happyWan ? <SwitchRow label="返回尾帧" checked={happyWan.videoReturnLastFrame === "true"} theme={theme} onChange={(checked) => onConfigChange("videoReturnLastFrame", String(checked))} /> : null}
                         </div>
                     </SettingGroup>
                 ) : null}
@@ -214,6 +243,7 @@ export function videoResolutionLabel(value: string) {
 }
 
 export function videoSizeLabel(value: string) {
+    if (value === "uhd" || value === "dci") return value.toUpperCase();
     const ratio = normalizeSeedanceRatio(value);
     if (value === "adaptive" || value === "auto") return "自适应";
     // The compact summary must mirror the selected value (for example 16:9),

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"infinite-canvas/backend/internal/model"
+	"infinite-canvas/backend/internal/modelcatalog"
 	"infinite-canvas/backend/internal/providerpreset"
 )
 
@@ -45,6 +46,18 @@ func (s *Service) resolveVideoCapability(ctx context.Context, input *canvasGener
 		}
 	}
 	channelID := strings.TrimSpace(input.Config.ChannelID)
+	if providerpreset.IsBeefAPIEndpoint(input.Config.BaseURL) {
+		if contract, ok := providerpreset.BeefAPIVideoContract(input.Config.Model); ok && contract.HappyWan {
+			if channelID != "" {
+				if _, err := s.repo.ChannelModelByKey(channelID, providerChannelModelKey(input.Config)); err != nil {
+					return errors.New("当前系统渠道模型未配置或已停用")
+				}
+			}
+			input.VideoCapability = modelcatalog.HappyWanCapability(contract)
+			input.Config.CapabilityConfig = &modelcatalog.ModelCapabilityConfig{Video: input.VideoCapability}
+			return nil
+		}
+	}
 	if channelID == "" {
 		profile := input.Config.CapabilityConfig
 		if profile == nil || profile.Video == nil {

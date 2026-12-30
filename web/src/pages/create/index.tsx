@@ -20,7 +20,10 @@ import type { BackendGenerationResult } from "@/services/api/generation-task";
 import type { Skill } from "@/services/api/skills";
 import type { GenerationTask } from "@/services/api/task-center";
 import { acceptSavedCreationConversation, conversationHasConflict, deleteCreationConversation, hasParkedCreationConversationDraft, loadCreationConversations, loadLocalCreationConversationDrafts, pendingCreationTaskIds, removeCreationConversationSnapshot, restoreParkedCreationConversation, saveCreationConversations, updateCreationConversationSnapshot } from "@/services/creation-conversation-store";
-import { resolveModelChannel, selectableModelsByCapability, useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
+import { resolveModelChannel, resolveModelRequestConfig, selectableModelsByCapability, useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
+import { CanvasVideoSettingsPopover } from "@/components/canvas/canvas-video-settings-popover";
+import { hostedHappyWan } from "@/lib/beefapi-video-contracts";
+import type { HappyWanSettings } from "./creation-types";
 import { useCreationPreferencesStore } from "@/stores/use-creation-preferences-store";
 import { useAssetStore, type Asset } from "@/stores/use-asset-store";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
@@ -114,6 +117,7 @@ export default function CreatePage() {
     const [seconds, setSeconds] = useState("6");
     const [quality, setQuality] = useState("auto");
     const [videoQuality, setVideoQuality] = useState(config.vquality || "720");
+    const [happyWanSettings, setHappyWanSettings] = useState<HappyWanSettings>({});
     const [count, setCount] = useState(String(Math.max(1, Math.min(4, Number(config.count) || 1))));
     const [textStreaming, setTextStreaming] = useState(() => readComposerPref(TEXT_STREAMING_PREF_KEY, true));
     const [textThinking, setTextThinking] = useState(() => readComposerPref(TEXT_THINKING_PREF_KEY, false));
@@ -163,9 +167,14 @@ export default function CreatePage() {
 				: {},
 	}), [attachments, config.transparentBackground, config.videoGenerateAudio, config.videoWatermark, count, hasPrompt, mode, quality, ratio, seconds, videoQuality]);
     const selectedModel = resolveCompatibleModel(config, preferredModel, modelRequirements) || preferredModel;
+    const videoRequest = mode === "video" && selectedModel ? resolveModelRequestConfig(config, selectedModel) : undefined;
+    const happyWan = videoRequest && hostedHappyWan(videoRequest);
     const imageProfile = useMemo(() => modelCapabilityConfigFor(config, selectedModel).image!, [config, selectedModel]);
     const videoProfile = useMemo(() => modelCapabilityConfigFor(config, selectedModel).video!, [config, selectedModel]);
-    const maxReferences = mode === "video" ? videoProfile.operations.includes("image_to_video") ? videoProfile.references.maxImages : 0 : mode === "image" ? imageProfile.references.maxImages : 6;
+    const videoReferenceLimit = happyWan
+        ? videoProfile.references.maxImages + videoProfile.references.maxVideos + videoProfile.references.maxAudios
+        : videoProfile.operations.includes("image_to_video") ? videoProfile.references.maxImages : 0;
+    const maxReferences = mode === "video" ? videoReferenceLimit : mode === "image" ? imageProfile.references.maxImages : 6;
     const referenceImageSize = useMemo(() => {
         const imageAttachments = attachments.filter(isImageAttachment);
         if (imageAttachments.length !== 1) return undefined;
@@ -244,9 +253,8 @@ export default function CreatePage() {
         setSeconds(normalized.seconds);
         setRatio(normalized.ratio);
         setVideoQuality(normalized.resolution.replace(/p$/i, ""));
-        const maxReferences = videoProfile.operations.includes("image_to_video") ? videoProfile.references.maxImages : 0;
-        if (attachments.length > maxReferences) setAttachments((current) => current.slice(0, maxReferences));
-    }, [composerPreferencesHydrated, composerPreferencesInitialized, mode, selectedModel, videoProfile]);
+        if (attachments.length > videoReferenceLimit) setAttachments((current) => current.slice(0, videoReferenceLimit));
+    }, [composerPreferencesHydrated, composerPreferencesInitialized, mode, selectedModel, videoProfile, videoReferenceLimit]);
 
     useEffect(() => {
         const reconciled = reconcileCreationAttachmentLimit(attachments, mentionReferences, maxReferences);
@@ -654,7 +662,7 @@ export default function CreatePage() {
             releaseRetryLock();
             return;
         }
-        const settings = { ratio, seconds, quality, videoQuality, count };
+        const settings = { ratio, seconds, quality, videoQuality, count, ...(happyWan ? { happyWan: happyWanSettings } : {}) };
         const references = selectedCreationReferences(text, mentionReferences);
         // 后端对图片和视频使用不同的参考字段；这里先拆分，避免媒体类型在写入任务时被误判。
         const { referenceImages, referenceVideos, referenceAudios } = splitCreationAttachments(attachments);
@@ -718,6 +726,7 @@ export default function CreatePage() {
         const normalizedVideo = mode === "video" ? normalizeVideoValue(videoProfile, { seconds, ratio, resolution: videoQuality }) : undefined;
         const requestConfig = {
             ...config,
+            ...(happyWan ? happyWanSettings : {}),
             model: selectedModel,
             imageModel: selectedModel,
             videoModel: selectedModel,
@@ -1052,6 +1061,15 @@ export default function CreatePage() {
         setSeconds(nextSettings.seconds);
         setQuality(nextSettings.quality);
         setVideoQuality(nextSettings.videoQuality);
+        if (nextMode === "video") {
+            const saved = nextSettings.happyWan;
+            setHappyWanSettings(saved ? {
+                videoSmartDuration: saved.videoSmartDuration, videoDynamicRange: saved.videoDynamicRange,
+                videoReturnLastFrame: saved.videoReturnLastFrame,
+                videoOutputFormat: saved.videoOutputFormat, videoReferenceTaskType: saved.videoReferenceTaskType,
+                videoGenerateAudio: saved.videoGenerateAudio ?? config.videoGenerateAudio, videoWatermark: saved.videoWatermark ?? config.videoWatermark,
+            } : {});
+        }
         setCount(nextSettings.count);
         if (nextMode === "image") rememberImageSettings({ ratio: nextSettings.ratio, quality: nextSettings.quality, count: nextSettings.count });
         if (nextMode === "video") rememberVideoSettings({ ratio: nextSettings.ratio, seconds: nextSettings.seconds, videoQuality: nextSettings.videoQuality });
@@ -1140,6 +1158,15 @@ export default function CreatePage() {
         modelRequirements,
         imageProfile,
         videoProfile,
+        videoSettings: happyWan ? <CanvasVideoSettingsPopover
+            config={{ ...config, ...happyWanSettings, model: selectedModel, size: ratio, videoSeconds: seconds, vquality: videoQuality }}
+            onConfigChange={(key, value) => {
+                if (key === "size") setComposerRatio(value);
+                else if (key === "videoSeconds") setComposerSeconds(value);
+                else if (key === "vquality") setComposerVideoQuality(value.replace(/p$/i, ""));
+                else setHappyWanSettings((current) => ({ ...current, [key]: value }));
+            }}
+        /> : undefined,
         config,
         onModelChange: (value: string) => updateConfig(mode === "text" ? "textModel" : mode === "image" ? "imageModel" : "videoModel", value),
         ratio,

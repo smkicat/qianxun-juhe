@@ -629,20 +629,21 @@ function canQueryProviderTask(task: GenerationTask) {
 }
 
 function TaskResultMedia({ value, taskType }: { value?: string; taskType: string }) {
-    const urls = resultMediaUrls(value);
-    if (!urls.length) return null;
+    const { urls, lastFrame, unavailable } = resultMediaUrls(value);
+    if (!urls.length && !unavailable) return null;
     return (
         <div>
             <Typography.Text strong>生成结果</Typography.Text>
+            {unavailable ? <Typography.Text type="secondary"> 视频已生成，尾帧暂不可用。</Typography.Text> : null}
             <div className="mt-2 grid max-h-[360px] grid-cols-2 gap-2 overflow-auto rounded-lg bg-stone-950 p-2 md:grid-cols-3">
                 {urls.map((url, index) => {
-                    const isVideo = isVideoResult(url, taskType);
+                    const isVideo = url !== lastFrame && isVideoResult(url, taskType);
                     return (
                         <MediaPreview
                             key={`${url}-${index}`}
                             src={url}
                             kind={isVideo ? "video" : "image"}
-                            alt={`生成结果 ${index + 1}`}
+                            alt={url === lastFrame ? "视频尾帧" : `生成结果 ${index + 1}`}
                             controls={isVideo}
                             className={isVideo ? "task-result-media is-video" : "task-result-media"}
                             fallbackClassName={isVideo ? "task-result-media is-video" : "task-result-media"}
@@ -655,14 +656,20 @@ function TaskResultMedia({ value, taskType }: { value?: string; taskType: string
 }
 
 function resultMediaUrls(value?: string) {
-    if (!value) return [];
-    let parsed: unknown;
+    let parsed: unknown = value;
     try {
-        parsed = JSON.parse(value);
+        if (value) parsed = JSON.parse(value);
     } catch {
         parsed = value;
     }
+    const video = (parsed as { video?: { dataUrl?: string; lastFrame?: { dataUrl?: string }; lastFrameUnavailable?: boolean } } | null)?.video;
+    const lastFrame = video?.lastFrame?.dataUrl;
     const urls: string[] = [];
+    if (lastFrame || video?.lastFrameUnavailable) {
+        for (const media of [video?.dataUrl, lastFrame]) {
+            if (typeof media === "string" && /^\/api\/resources\/[^/]+\/file$/.test(media)) urls.push(media);
+        }
+    }
     const visit = (item: unknown, key = "") => {
         if (typeof item === "string") {
             const isInlineMedia = /^(data:image\/|data:video\/)/.test(item);
@@ -675,7 +682,7 @@ function resultMediaUrls(value?: string) {
         if (item && typeof item === "object") Object.entries(item).forEach(([field, value]) => visit(value, field));
     };
     visit(parsed);
-    return urls.slice(0, 12);
+    return { urls: urls.slice(0, 12), lastFrame, unavailable: video?.lastFrameUnavailable === true };
 }
 
 function isVideoResult(value: string, taskType: string) {

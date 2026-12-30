@@ -265,6 +265,11 @@ export type CanvasNodeMetadata = {
     vquality?: string;
     generateAudio?: string;
     watermark?: string;
+    videoSmartDuration?: string;
+    videoReturnLastFrame?: string;
+    videoDynamicRange?: string;
+    videoReferenceTaskType?: string;
+    videoOutputFormat?: string;
     audioVoice?: string;
     audioFormat?: string;
     audioSpeed?: string;

@@ -176,6 +176,9 @@ func (s *Service) queryFailedVideoTask(ctx context.Context, task *model.Task, cl
 // Query-only: never route recovery through create, even when the original
 // persisted channel metadata names the legacy generations protocol.
 func queryBeefAPIVideoResult(ctx context.Context, input canvasGenerationInput, id string) (map[string]interface{}, string, error) {
+	if generation.IsHostedHappyWan(ctx, input.Config) {
+		return generation.QueryHappyWanTask(ctx, input.Config, id, generation.DefaultVideoPollPolicy())
+	}
 	var state map[string]interface{}
 	if err := getJSON(ctx, input.Config, "/videos/"+id, &state); err != nil {
 		return nil, "", err

@@ -75,6 +75,11 @@ export function buildGenerationConfig(config: AiConfig, node: CanvasNodeData | u
                 : String(node?.metadata?.vquality ?? workflowParameterValue("vquality") ?? config.vquality ?? defaultConfig.vquality),
         videoGenerateAudio: node?.metadata?.generateAudio ?? config.videoGenerateAudio ?? defaultConfig.videoGenerateAudio,
         videoWatermark: node?.metadata?.watermark ?? config.videoWatermark ?? defaultConfig.videoWatermark,
+        videoSmartDuration: node?.metadata?.videoSmartDuration ?? config.videoSmartDuration,
+        videoReturnLastFrame: node?.metadata?.videoReturnLastFrame ?? config.videoReturnLastFrame,
+        videoDynamicRange: node?.metadata?.videoDynamicRange ?? config.videoDynamicRange,
+        videoOutputFormat: node?.metadata?.videoOutputFormat ?? config.videoOutputFormat,
+        videoReferenceTaskType: node?.metadata?.videoReferenceTaskType ?? config.videoReferenceTaskType,
         videoArkPrivateAssetUpload: node?.metadata?.arkPrivateAssetUpload ?? config.videoArkPrivateAssetUpload ?? defaultConfig.videoArkPrivateAssetUpload,
         ...resolveAudioSpeechSettings(preferredModel, {
             audioVoice: node?.metadata?.audioVoice ?? config.audioVoice,

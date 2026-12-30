@@ -1,6 +1,14 @@
 /** 千寻聚合自己的发布记录；上游功能差异单独维护在 planning/FEATURE_MATRIX.md。 */
 export const appChangelogZh: { version: string; changes: string[] }[] = [
     {
+        version: "v0.3.20",
+        changes: [
+            "创作页和画布支持 HappyWan 和 HappyWan Prime。刷新千寻聚合渠道的模型列表后，选择账号可用的模型。",
+            "可选 2–45 秒或智能时长，支持首尾帧、多素材参考、视频编辑和延长。Prime 还支持 4K 和 HDR。",
+            "可在任务详情查看返回的尾帧。恢复任务时沿用原百炼任务 ID，避免重复提交。",
+        ],
+    },
+    {
         version: "v0.3.19",
         changes: [
             "「账号与登录」升级为「个人中心」，在「我的钱包」中充值，在「邀请推广」中复制链接、邀请码和分享海报。",

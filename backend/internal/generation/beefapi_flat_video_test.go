@@ -10,6 +10,131 @@ import (
 	"time"
 )
 
+func TestHappyWanNativeSubmissionAndResume(t *testing.T) {
+	t.Setenv("CANVAS_ALLOW_PRIVATE_UPSTREAMS", "1")
+	media := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" || r.Header.Get("X-DashScope-Async") != "" {
+			t.Error("gateway headers sent to media host")
+		}
+		if r.URL.Path == "/frame.png" {
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write([]byte("\x89PNG\r\n\x1a\n"))
+			return
+		}
+		w.Header().Set("Content-Type", "video/mp4")
+		_, _ = w.Write([]byte("generated video"))
+	}))
+	defer media.Close()
+	creates, polls := 0, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer synthetic" {
+			t.Error("missing platform authorization")
+		}
+		switch r.Method + " " + r.URL.Path {
+		case "POST /api/v1/services/aigc/video-generation/video-synthesis":
+			creates++
+			var body struct {
+				Model string `json:"model"`
+				Input struct {
+					Prompt string
+					Media  []happyWanMedia
+				}
+				Parameters map[string]any
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+			}
+			p := body.Parameters
+			if body.Model != "happywan-prime" || body.Input.Prompt != "test" || len(body.Input.Media) != 1 || body.Input.Media[0].Type != "last_frame" ||
+				p["duration"] != float64(45) || p["audio"] != false || p["watermark"] != false || p["resolution"] != "4K" || p["dynamic_range"] != "hdr" || p["return_last_frame"] != true ||
+				r.Header.Get("X-DashScope-Async") != "enable" || r.Header.Get("Idempotency-Key") != "local-test" {
+				t.Errorf("wrong DashScope payload %#v", body)
+			}
+			_, _ = w.Write([]byte(`{"request_id":"trace","output":{"task_id":"original","task_status":"PENDING"}}`))
+		case "GET /api/v1/tasks/original":
+			polls++
+			if polls == 1 {
+				_, _ = w.Write([]byte(`{"output":{"task_id":"original","task_status":"RUNNING"}}`))
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"output": map[string]string{"task_id": "original", "task_status": "SUCCEEDED", "video_url": media.URL + "/result.mp4", "last_frame_url": media.URL + "/frame.png"}})
+		case "GET /api/v1/tasks/mismatch":
+			_, _ = w.Write([]byte(`{"output":{"task_id":"other","task_status":"SUCCEEDED"}}`))
+		case "GET /api/v1/tasks/failed":
+			_, _ = w.Write([]byte(`{"output":{"task_id":"failed","task_status":"FAILED","message":"rejected"}}`))
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	ctx := WithSubmissionKey(WithEndpoints(context.Background(), Endpoints{BeefAPIVideoBaseURL: server.URL}), "local-test")
+	input := Input{Mode: "video", Prompt: "test", Config: Config{BaseURL: server.URL + "/v1", APIKey: "synthetic", Model: "happywan-prime", InterfaceType: "openai-videos", VideoSeconds: "45", Size: "16:9", VQuality: "2160", VideoDynamicRange: "hdr", VideoGenerateAudio: "false"},
+		ReferenceImages: []Media{{ID: "end", URL: "https://example.com/end.png"}}, Metadata: map[string]any{"videoEndFrameNodeId": "end"}}
+	input.Config.VideoReturnLastFrame = "true"
+	policy := DefaultVideoPollPolicy()
+	policy.Sleep = func(context.Context, time.Duration) error { return nil }
+	for _, attempt := range []context.Context{ctx, EnrichCallMeta(ctx, CallMeta{ProviderRequestID: "original"})} {
+		result, err := RunVideoTaskWithPolicy(attempt, input, policy)
+		if err != nil || result["mode"] != "video" {
+			t.Fatalf("result=%v err=%v", result, err)
+		}
+		video := result["video"].(map[string]any)
+		frame, ok := video["lastFrame"].(map[string]any)
+		if !ok || frame["mimeType"] != "image/png" || !strings.HasPrefix(stringField(frame, "dataUrl"), "data:image/png;") {
+			t.Fatalf("missing frame: %v", video)
+		}
+	}
+	if creates != 1 || polls != 3 {
+		t.Fatalf("creates=%d polls=%d", creates, polls)
+	}
+	for _, id := range []string{"mismatch", "failed", "../other"} {
+		if _, _, err := QueryHappyWanTask(ctx, input.Config, id, policy); err == nil {
+			t.Errorf("accepted invalid or failed task %s", id)
+		}
+	}
+}
+
+func TestHappyWanMediaAndOutputConstraints(t *testing.T) {
+	base := Input{Mode: "video", Prompt: "test", Config: Config{BaseURL: "https://qianxunjuhe.com/v1", Model: "happywan", VideoSeconds: "2", Size: "adaptive", VQuality: "720p"}}
+	if !IsHostedHappyWan(context.Background(), base.Config) || IsHostedHappyWan(context.Background(), Config{BaseURL: "https://example.org", Model: "happywan"}) {
+		t.Fatal("incorrect hosted endpoint match")
+	}
+	video := Media{URL: "https://example.org/v.mp4", DurationMs: 4000}
+	edit := base
+	edit.ReferenceVideos = []Media{video}
+	edit.Config.VideoReferenceTaskType = "edit"
+	edit.Config.VideoSmartDuration = "true"
+	edit.Config.VideoOutputFormat = "mov"
+	body, err := happyWanBody(edit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := body["parameters"].(map[string]any)
+	if p["duration"] != -1 || p["ratio"] != "adaptive" || p["output_format"] != "mov" || p["reference_task_type"] != "edit" {
+		t.Fatalf("wrong edit controls: %#v", p)
+	}
+	for name, mutate := range map[string]func(*Input){
+		"no video":  func(i *Input) { i.Config.VideoReferenceTaskType = "extend" },
+		"4k":        func(i *Input) { i.Config.VQuality = "4k" },
+		"hdr":       func(i *Input) { i.Config.VideoDynamicRange = "hdr" },
+		"too long":  func(i *Input) { i.Config.VideoSeconds = "46" },
+		"too short": func(i *Input) { i.Config.VideoSeconds = "1" },
+		"inline":    func(i *Input) { i.ReferenceImages = []Media{{DataURL: "data:image/png;base64,AAA="}} },
+		"frames mixed": func(i *Input) {
+			i.ReferenceImages = []Media{{ID: "first", URL: "https://example.org/image"}}
+			i.ReferenceVideos = []Media{video}
+			i.Metadata = map[string]any{"videoStartFrameNodeId": "first"}
+		},
+	} {
+		input := base
+		mutate(&input)
+		if _, err := happyWanBody(input); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+}
+
 func TestBeefAPIFlatFrameVideoDispatchAndResume(t *testing.T) {
 	t.Setenv("CANVAS_ALLOW_PRIVATE_UPSTREAMS", "1")
 	for _, name := range []string{"grok-imagine-video-1.5", "kling-video-v3"} {

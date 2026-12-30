@@ -6,7 +6,8 @@ import type { CreationReference } from "./creation-references";
 export type { CreationMode };
 
 export type CreationStatus = "streaming" | "pending" | "done" | "error" | "cancelled";
-export type CreationSettings = { ratio: string; seconds: string; quality: string; videoQuality: string; count: string };
+export type HappyWanSettings = Partial<Record<"videoSmartDuration" | "videoDynamicRange" | "videoOutputFormat" | "videoReturnLastFrame" | "videoReferenceTaskType" | "videoGenerateAudio" | "videoWatermark", string>>;
+export type CreationSettings = { ratio: string; seconds: string; quality: string; videoQuality: string; count: string; happyWan?: HappyWanSettings };
 export type CreationRetryContext = GenerationRetryContext & { retryContextsByBatchIndex?: GenerationRetryContext[] };
 
 export type CreationMessage = {

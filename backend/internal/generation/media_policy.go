@@ -9,6 +9,9 @@ import (
 )
 
 func MediaHydrationPolicyFor(ctx context.Context, input Input) MediaHydrationPolicy {
+	if input.Mode == "video" && IsHostedHappyWan(ctx, input.Config) {
+		return MediaHydrationPolicy{RequireURL: true, PreferHTTPS: true, PreferURL: true}
+	}
 	if input.Config.InterfaceType == "full-video" {
 		return MediaHydrationPolicy{KeepLocal: true}
 	}
@@ -45,6 +48,10 @@ func MediaHydrationPolicyFor(ctx context.Context, input Input) MediaHydrationPol
 // One protocol can accept inline images while requiring URLs for video/audio.
 // Explicit custom-channel choices override that protocol's default only.
 func mediaPolicyForKind(ctx context.Context, input Input, kind string, policy MediaHydrationPolicy) MediaHydrationPolicy {
+	if input.Mode == "video" && IsHostedHappyWan(ctx, input.Config) {
+		policy.ManualURL = input.Config.ReferenceMediaTransport[kind] == "link"
+		return policy
+	}
 	if policy.KeepLocal {
 		return policy // Provider-owned upload flows must retain their local bytes.
 	}
