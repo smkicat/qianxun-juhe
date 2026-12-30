@@ -8,6 +8,8 @@
 
 ## Windows MyGo v0.3.20 HappyWan 视频生成
 
+[Windows 构建](https://github.com/smkicat/qianxun-juhe/actions/runs/52701161400)、[质量检查](https://github.com/smkicat/qianxun-juhe/actions/runs/52701150787)、[浏览器检查](https://github.com/smkicat/qianxun-juhe/actions/runs/52701150809) 和 [预发布校验](https://github.com/smkicat/qianxun-juhe/actions/runs/52702692159) 通过。已核对 GitHub 安装包、源码包及校验清单，确认源码归档提交一致。在独立 Windows 临时目录静默安装，检查了程序和页面中的百炼接口、模型设置、CLI、媒体组件与许可文件。见[发布记录](../release/published-v0.3.20.json)。
+
 创作页与画布共用 HappyWan 视频设置。通过千寻聚合的百炼兼容接口提交，保存官方任务 ID 以供恢复。模拟接口覆盖任务创建、恢复、尾帧、混合素材和 Prime 4K HDR。未使用付费模型做线上生成测试。
 
 ## Windows MyGo v0.3.19 个人中心与邀请推广

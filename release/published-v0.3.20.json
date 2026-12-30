@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "version": "v0.3.20",
+  "commit": "dfec3daa032f9ffadcffc0dd220198e973c71415",
+  "releaseId": 503569549,
+  "artifacts": [
+    {
+      "filename": "QianxunJuhe-v0.3.20-source.tar.gz",
+      "size": 77588281,
+      "sha256": "0c9d76c6a1c48eec2eb34dea69b04133178580d5a90ec7bedf8f6de394cb887b",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.3.20/QianxunJuhe-v0.3.20-source.tar.gz",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.20/QianxunJuhe-v0.3.20-source.tar.gz"
+    },
+    {
+      "filename": "QianxunJuhe-v0.3.20-windows-amd64-setup.exe",
+      "size": 161484276,
+      "sha256": "298e62cf18733dc5050811757bef65fea9201613c718abbcd1a34c40401384a6",
+      "url": "https://video-b.qianxunjuhe.com/software/qianxun-juhe/versions/v0.3.20/QianxunJuhe-v0.3.20-windows-amd64-setup.exe",
+      "githubUrl": "https://github.com/smkicat/qianxun-juhe/releases/download/v0.3.20/QianxunJuhe-v0.3.20-windows-amd64-setup.exe"
+    }
+  ],
+  "windowsAcceptance": true,
+  "windowsEvidence": {
+    "archivedMainSHA256": "9896be957c995395e65b34710578ec2899bf989b14cce7c9682ec74ed7da2998",
+    "archivedCLISHA256": "2bb74ed023fcc1459658dafcc80290bd9d3cb8dbdf96d7d5e52b6f1e2e29600a",
+    "protocolPackages": 86,
+    "existingIconVerified": true,
+    "mediaRuntimeFilesVerified": true,
+    "programBytes": 427948722,
+    "freshInstall": true,
+    "officialInstallerExitCode": 0,
+    "installationEnvironment": "GitHub Actions windows-2022 and local Windows temporary NSIS /S install",
+    "verifiedNativeBuildRun": 52701161400,
+    "verifiedQualityRun": 52701150787,
+    "verifiedDirectorRun": 52701150809,
+    "verifiedPreviewRun": 52702692159,
+    "sourceArchiveCommitVerified": true,
+    "webView2NativeTest": "TestFreshDesktop in Windows build job",
+    "localCheck": "Clean silent install into a temporary directory. Checked packaged HappyWan client controls and native video route, CLI, WebView assets, license files, protocol packages and media binaries.",
+    "productionLoginVerified": false,
+    "newPaidModelCalls": 0,
+    "inPlaceUpgrade": false
+  },
+  "legacyFeeds": "v0.2.4",
+  "macOSPreview": "v0.2.4"
+}
